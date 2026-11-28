@@ -233,10 +233,16 @@ function motionMoments(speeds, F0, fps, times, dur, labels = []) {
   }
   return out;
 }
-/** PSNR of two PNG files, ffmpeg's own words for it ('average:inf' when they are the same). */
-const psnrOf = async (a, b) => ((await ffmpeg(['-hide_banner', '-i', a, '-i', b,
-  '-filter_complex', '[0]format=gbrp[a];[1]format=gbrp[b];[a][b]psnr', '-f', 'null', '-'],
-{ stdio: ['ignore', 'ignore', 'pipe'], anyExit: true })).match(/average:\S+/) || ['no psnr line'])[0];
+/** PSNR of two PNG files, ffmpeg's own word for it: 'inf' when they are the same, else the dB. An answer ffmpeg did not give is an
+ *  error, never a pass. A transparent capture is compared with its alpha plane too (gbrap), or a carried opacity goes unseen. */
+const psnrOf = async (a, b) => {
+  const fmt = ALPHA ? 'gbrap' : 'gbrp';
+  const out = await ffmpeg(['-hide_banner', '-i', a, '-i', b, '-filter_complex', `[0]format=${fmt}[a];[1]format=${fmt}[b];[a][b]psnr`, '-f', 'null', '-'],
+    { stdio: ['ignore', 'ignore', 'pipe'], anyExit: true });
+  const m = /average:(inf|\d+(?:\.\d+)?)/.exec(out);
+  if (!m) throw new Error(`ffmpeg gave no PSNR for ${a} and ${b}: ${out.trim().split('\n').slice(-2).join(' ')}`);
+  return m[1];
+};
 const url = (extra) => {
   const h = [PAGE_HASH, extra].filter(Boolean).join('&');
   return pathToFileURL(PAGE).href + (h ? '#' + h : ''); // 'file://' + a Windows path is no address
@@ -546,7 +552,9 @@ try {
   const checkpointsOr = (n) => (META.checkpoints?.length ? META.checkpoints : evenTimes(n)); // the page's moments, or n even ones
   // The speeds of a range, kept in .speeds.noindex/ beside the page and reused while the page, the range and every
   // file it loads are as they were (sheet, layoutcheck and motioncheck each need them; one pass serves all three).
-  const speedsFile = (name) => resolve(name || join(HERE, '.speeds.noindex', (basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH)).replace(/[^\w.-]+/g, '-').slice(0, 60) + '.json'));
+  // (one file a page and range: two checks of different ranges never read each other's)
+  const speedsFile = (name, F0, F1) => resolve(name || join(HERE, '.speeds.noindex', `${(basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH)).replace(/[^\w.-]+/g, '-').slice(0, 60)}.${F0}-${F1}.json`));
+  const writeAtomic = (file, text) => { mkdirSync(dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; writeFileSync(tmp, text); renameSync(tmp, file); }; // a reader never sees half a file
   async function speedsOf(F0, F1, file) {
     const h = createHash('sha1');
     h.update('speeds-1'); h.update(PAGE_FILE + '#' + PAGE_HASH); h.update(readFileSync(PAGE));
@@ -563,8 +571,7 @@ try {
     heat.stop();
     const { checkpoints, holds, moves } = META;
     const got = { key, page: basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH), fps: FPS, duration: DUR, F0, F1, speeds: speeds.map((x) => +x.toFixed(4)), checkpoints, holds, moves, holdMax: META.holdMax, pause: META.pause };
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(got));
+    writeAtomic(file, JSON.stringify(got));
     return got;
   }
 
@@ -581,7 +588,7 @@ try {
     // the busiest frame between each two checkpoints, which the stills at rest do not show
     let moments = [];
     if (process.env.MOTION !== '0') {
-      const { speeds } = await speedsOf(0, Math.round(FPS * DUR), speedsFile());
+      const { speeds } = await speedsOf(0, Math.round(FPS * DUR), speedsFile(null, 0, Math.round(FPS * DUR)));
       moments = motionMoments(speeds, 0, FPS, points.map((q) => q.t), DUR, points.map((q) => q.label));
     }
     mkdirSync(out, { recursive: true });
@@ -624,7 +631,7 @@ try {
       // grain is a new pattern every frame by design; seek leaves it out on request
       for (const [k, t] of Object.entries(cases)) writeFileSync(join(dir, k + '.png'), await shot(page, t, { loopcheck: true }));
       for (const k of ['lastSub', 'lastFrame']) {
-        console.log(k, await psnrOf(join(dir, 'first.png'), join(dir, k + '.png')));
+        console.log(k, 'average:' + await psnrOf(join(dir, 'first.png'), join(dir, k + '.png')));
       }
       rmSync(dir, { recursive: true, force: true });
     }
@@ -654,7 +661,8 @@ try {
       let db = Infinity;
       if (!after.equals(cold)) {
         writeFileSync(join(dir, `f${k}-after.png`), after); writeFileSync(join(dir, `f${k}-cold.png`), cold);
-        db = Number((await psnrOf(join(dir, `f${k}-cold.png`), join(dir, `f${k}-after.png`))).slice(8));
+        const w = await psnrOf(join(dir, `f${k}-cold.png`), join(dir, `f${k}-after.png`));
+        db = w === 'inf' ? Infinity : Number(w);
         if (db >= limit) { unlinkSync(join(dir, `f${k}-after.png`)); unlinkSync(join(dir, `f${k}-cold.png`)); }
       }
       const fail = db < limit;
@@ -668,12 +676,12 @@ try {
   } else if (mode === 'speeds') {
     const FROM = Number(process.env.FROM || 0), TO = Number(process.env.TO || DUR);
     if (!(FROM >= 0 && TO <= DUR + 1e-9 && TO > FROM)) throw new Error(`FROM/TO must lie within 0..${DUR}`);
-    const F0 = Math.round(FROM * FPS), F1 = Math.round(TO * FPS), file = speedsFile(args.find((a) => !a.startsWith('--')));
+    const F0 = Math.round(FROM * FPS), F1 = Math.round(TO * FPS), file = speedsFile(args.find((a) => !a.startsWith('--')), F0, F1);
     const got = await speedsOf(F0, F1, file), { speeds } = got;
     if (args.includes('--moments') && !got.moments) { // the busiest frames between the page's checkpoints, or between 8 even times
       const pts = checkpointsOr(8);
       got.moments = motionMoments(speeds, F0, FPS, pts.map((q) => q.t), DUR, pts.map((q) => q.label));
-      writeFileSync(file, JSON.stringify(got));
+      writeAtomic(file, JSON.stringify(got));
     }
     console.log(`speeds of ${speeds.length} frames from ${(F0 / FPS).toFixed(2)} s: mean ${(speeds.reduce((a, b) => a + b, 0) / speeds.length).toFixed(2)}, max ${Math.max(...speeds).toFixed(1)}`);
     console.log(`speeds → ${file}`);

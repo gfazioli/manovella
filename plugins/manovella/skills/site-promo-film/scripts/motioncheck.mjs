@@ -22,10 +22,12 @@
 //   holds: [{ t0, t1, label }]    seconds at rest on purpose (an end card, a product left to be read)
 //   moves: [{ t0, t1, label }]    seconds in which something must visibly move
 // and a timeline's checkpoints say it too: a "... settled" checkpoint (film.js's: a scene at rest) allows a
-// hold of up to PROMO_META.holdMax seconds (default 3) round it, and the "a -> b (kind)" checkpoint (a
+// continuous hold of up to PROMO_META.holdMax seconds (default 3) that holds it (a longer one is not allowed by it,
+// however it is centred), and the "a -> b (kind)" checkpoint (a
 // transition half way) is a planned move. Every planned move must show as a spike, a frame at SPIKE (default
 // 1) or more, in the window round it (declared: its own; a transition: 0.25 s either side), or it fails: a
-// cut that was meant to move and did not. Exit 1 on an unplanned hold or a planned move without its spike, 2
+// cut that was meant to move and did not. A window that FROM/TO cuts is not measured (no verdict) unless the
+// part sampled already holds a spike. Exit 1 on an unplanned hold or a planned move without its spike, 2
 // when nothing could be measured.
 //
 // It prints the film's motion as one character a 0.25 s (' .:-=+*#%@', by mean speed, 0.25 up to 8 and
@@ -92,18 +94,20 @@ if (flags.has('--draft')) {
 const cps = S.checkpoints || [];
 const holdMax = Number(env.HOLD_MAX || S.holdMax || L.holdMax), pause = Number(env.PAUSE || S.pause || L.pause);
 const declaredHolds = (S.holds || []).map((h) => [h.t0, h.t1, h.label || 'declared']);
-const rests = cps.filter((c) => /settled|rest/i.test(c.label || '')).map((c) => [c.t - holdMax / 2, c.t + holdMax / 2, c.label]);
-const allowed = [...declaredHolds, ...rests];
+const restTimes = cps.filter((c) => /settled|rest/i.test(c.label || '')).map((c) => c.t);
 const moves = [
   ...(S.moves || []).map((m) => ({ a: m.t0, b: m.t1, label: m.label || 'declared' })),
   ...cps.filter((c) => /→|->/.test(c.label || '')).map((c) => ({ a: c.t - L.moveWindow, b: c.t + L.moveWindow, label: c.label })),
 ];
 
-/** [from, to] minus the intervals the page allowed, the pieces of at least holdMin left. */
+/** What of a hold [from, to] the page did not plan. A declared hold is planned whole, however long. What is left is a pause
+ *  (up to `pause`), or planned when it is one continuous stretch of at most `holdMax` seconds that holds a "settled" checkpoint
+ *  (within half a second of it): the limit is on the stretch itself, never an allowance taken off a longer hold. */
 function unplanned(from, to) {
   let pieces = [[from, to]];
-  for (const [a, b] of allowed) pieces = pieces.flatMap(([x, y]) => (b <= x || a >= y ? [[x, y]] : [[x, Math.min(y, a)], [Math.max(x, b), y]].filter(([p, q]) => q > p)));
-  return pieces.filter(([x, y]) => y - x > pause + 1e-9);
+  for (const [a, b] of declaredHolds) pieces = pieces.flatMap(([x, y]) => (b <= x || a >= y ? [[x, y]] : [[x, Math.min(y, a)], [Math.max(x, b), y]].filter(([p, q]) => q > p)));
+  const settled = (x, y) => restTimes.some((c) => c >= x - 0.5 && c <= y + 0.5);
+  return pieces.filter(([x, y]) => y - x > pause + 1e-9 && !(settled(x, y) && y - x <= holdMax + 1e-9));
 }
 // holds by the speeds
 const holds = [];
@@ -117,7 +121,8 @@ const judge = (list) => list.map((h) => ({ ...h, bad: unplanned(h.from, h.to) })
 const byS = judge(holds), byF = freezes && judge(freezes);
 
 const peak = (a, b) => { let m = 0; for (let k = Math.max(0, Math.floor((a - t0) * fps)); k < Math.min(speeds.length, Math.ceil((b - t0) * fps)); k++) m = Math.max(m, speeds[k]); return m; };
-const checked = moves.filter((m) => m.b > t0 && m.a < t1).map((m) => ({ ...m, peak: peak(m.a, m.b) }));
+// a window the range cuts is judged only by a spike already in the part sampled: no spike there says nothing of the rest
+const checked = moves.filter((m) => m.b > t0 && m.a < t1).map((m) => ({ ...m, peak: peak(m.a, m.b), cut: m.a < t0 - 1e-9 || m.b > t1 + 1e-9 }));
 
 // ---------------------------------------------------------------- said
 const secs = (x) => `${x.toFixed(2)} s`;
@@ -145,9 +150,9 @@ const say = (name, list, advisory = false) => {
 say('speeds', byS);
 say('freezedetect (advisory)', byF, true);
 for (const m of checked) {
-  const spiked = m.peak >= L.spike;
-  if (!spiked) code = 1;
-  console.log(`${spiked ? 'ok  ' : 'FAIL'} move "${m.label}" ${secs(m.a)} to ${secs(m.b)}: ${spiked ? `spike ${m.peak.toFixed(1)}` : `top speed ${m.peak.toFixed(2)}, under ${L.spike}: nothing moves`}`);
+  const spiked = m.peak >= L.spike, unmeasured = m.cut && !spiked;
+  if (!spiked && !unmeasured) code = 1;
+  console.log(`${spiked ? 'ok  ' : unmeasured ? '--  ' : 'FAIL'} move "${m.label}" ${secs(m.a)} to ${secs(m.b)}: ${spiked ? `spike ${m.peak.toFixed(1)}` : unmeasured ? `not measured: the range ${secs(t0)} to ${secs(t1)} cuts it, and no spike in the part seen (top speed ${m.peak.toFixed(2)})` : `top speed ${m.peak.toFixed(2)}, under ${L.spike}: nothing moves`}`);
 }
 if (!checked.length) console.log('--   no planned move to look for (PROMO_META.moves, or a timeline\'s cuts)');
 
@@ -191,5 +196,5 @@ if (!flags.has('--no-png')) {
 }
 rmSync(scratch, { recursive: true, force: true });
 console.log(code ? 'the film holds where it did not plan to, or a planned move does not move: see above (declare a hold in PROMO_META.holds, or fix the motion)'
-  : `${speeds.length} frames (${secs(t0)} to ${secs(t1)}): every hold planned, every planned move a spike`);
+  : `${speeds.length} frames (${secs(t0)} to ${secs(t1)}): every hold planned, every planned move a spike${checked.some((m) => m.cut && m.peak < L.spike) ? ` (${checked.filter((m) => m.cut && m.peak < L.spike).length} cut by the range, not measured)` : ''}`);
 process.exit(code);
