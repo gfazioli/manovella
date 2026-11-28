@@ -187,7 +187,7 @@ claude plugin install manovella@manovella</code></pre>
         <li><b>macOS on Apple Silicon</b>, or <a href="guide/#other-systems">Linux and Windows</a>, with Claude Code, Codex, Copilot CLI or Gemini CLI.</li>
         <li><b>Node</b> (tested with 24.3), <b>ffmpeg</b> (tested with 9.0.2) and <b>Google Chrome</b>, which the renderer drives through <code>playwright-core</code> installed in each film's work folder: nothing else is downloaded. With Homebrew: <code>brew install node ffmpeg</code>.</li>
         <li><b>Xcode Command Line Tools</b> (<code>swiftc</code>), optional: for the Studio's own window and the chip's thermometer. Without them the Studio opens in a Chrome app window, and renders are held on macOS's thermal state.</li>
-        <li><b>Blender, optional</b> (4.2 LTS or later): only to make a 3D model ready for a film or to render a hero shot. A film whose model is already a GLB needs none: three.js is in the kit.</li>
+        <li><b>Blender, optional</b> (4.2 LTS or later): only to make a 3D model ready for a film or to render a hero shot. A model that is already a GLB without Draco or meshopt compression needs none: three.js is in the kit. A compressed one, or any other format, goes through Blender.</li>
         <li><b>Voices, optional</b>: Python 3.13 on a Mac (3.12 elsewhere) and a one-time voice setup. Without them a film speaks with a macOS voice, or not at all.</li>
       </ul>
     </div>

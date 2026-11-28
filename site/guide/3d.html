@@ -58,9 +58,10 @@
           <pre><code>B=&lt;skill&gt;/scripts/blender.mjs
 node $B where                                   # is Blender there, and which
 node $B prepare model.fbx src/models/acme.glb   # or .blend .obj .stl .ply .usd .gltf
-node $B embed src/models/acme.glb               # a GLB that is ready: no Blender</code></pre>
+node $B embed src/models/acme.glb               # an uncompressed GLB: no Blender</code></pre>
         </div>
-        <p>From the film&rsquo;s work folder (<a href="by-hand.html">By hand</a> says where the skill&rsquo;s folder is). <code>prepare</code> runs Blender headless and writes a plain GLB: transforms applied, centred, stood on the ground, its longest side 1, decimated to 60,000 triangles in all (<code>--tris</code>), textures at most 2048 px (<code>--texture</code>), every material as glTF&rsquo;s PBR; a model that moves keeps its animation. It prints the triangles before and after, the materials&rsquo; names, the animations and their lengths, and a note for each thing glTF could not carry (a procedural texture, a shader that was not a Principled BSDF). Beside the GLB it writes the same file as a script, <code>acme.glb.js</code>: a page opened from disk can fetch nothing, so the page loads its model with a script tag.</p>
+        <p>From the film&rsquo;s work folder (<a href="by-hand.html">By hand</a> says where the skill&rsquo;s folder is). <code>prepare</code> runs Blender headless and writes a plain GLB: transforms applied, centred, stood on the ground, its longest side 1, decimated towards 60,000 triangles in all (<code>--tris</code>; a target, not a guarantee: a mesh with shape keys, or one under 64 triangles, is left as it is), textures at most 2048 px (<code>--texture</code>), every material as glTF&rsquo;s PBR; a model that moves keeps its animation. It prints the triangles before and after (read the count it ends with), the materials&rsquo; names, the animations and their lengths, and a note for each thing glTF could not carry (a procedural texture, a shader that was not a Principled BSDF). Beside the GLB it writes the same file as a script, <code>acme.glb.js</code>: a page opened from disk can fetch nothing, so the page loads its model with a script tag.</p>
+        <p>A GLB that is ready needs no Blender: <code>embed</code> writes its script alone. Ready means uncompressed: the kit carries no Draco or meshopt decoder, so the page refuses a GLB compressed with either, and such a model goes through <code>prepare</code>, like any other format.</p>
         <p>Only a film with 3D gets the 3D files in its <code>src/</code>: <code>three/</code> (three.js 0.187 as one script, 647 KB, with its MIT licence), <code>space.js</code> and the model&rsquo;s script. Nothing is downloaded for them.</p>
 
         <h2 id="page">In the page</h2>
@@ -98,7 +99,7 @@ SHOT.draw(ctx, CAM(t), { shift: [330, 20] });</code></pre>
         </ul>
 
         <h2 id="hero">A hero shot from Blender</h2>
-        <p>For what <code>space.js</code> does not draw: glass and refraction, light that bounces, a simulation, a depth of field. Blender renders the shot as PNGs with alpha, at the film&rsquo;s frame rate, shutter and size, and the page draws them by <code>t</code>:</p>
+        <p>For what <code>space.js</code> does not draw: glass and refraction, light that bounces, a simulation, a depth of field. Blender renders the shot as PNGs with alpha, at the film&rsquo;s frame rate, shutter and size, with a <code>sequence.js</code> beside them:</p>
         <div class="code">
           <button class="copy" type="button">copy</button>
           <pre><code># a frame or two first
@@ -107,10 +108,18 @@ node $B render scene.blend src/hero --frames 1-2 --size 640x360 --samples 24
 node $B render scene.blend src/hero --seconds 2 \
   --fps 60 --shutter 360 --size 1920x1080</code></pre>
         </div>
+        <p>It writes <code>src/hero/0001.png</code> and on, and <code>sequence.js</code> beside them. The page takes three lines, and <code>render</code> prints them when it ends: the script tag first (<code>SPACE.sequence</code> stops without it), the sequence loaded in <code>window.ready</code>, and the draw in <code>seek(t, opts)</code>, like a picture.</p>
+        <div class="code">
+          <button class="copy" type="button">copy</button>
+          <pre><code>&lt;script src="hero/sequence.js"&gt;&lt;/script&gt;
+const HERO = await SPACE.sequence('hero');                   // in window.ready
+HERO.draw(ctx, (opts.frame ?? t) - t0, { x, y, w, h });      // in seek(t, opts)</code></pre>
+        </div>
+        <p><code>opts.frame</code> is the moment of the frame a subframe belongs to, which picks the picture: a shutter that opens before the frame would otherwise blend two pictures, each blurred already. <code>t</code> still places and fades it, and <code>t0</code> is when the shot starts in the film.</p>
         <ul>
           <li><b>A model gets a stage of its own</b> (a camera, a studio light, a ground that only catches the shadow, a turntable); a <code>.blend</code> is rendered through its own camera, lights and animation.</li>
           <li><b>Its motion blur is Blender&rsquo;s own</b>, set to the film&rsquo;s shutter: a frame of the sequence is a picture, and the engine can blur how the picture moves across the frame, not what moves inside it.</li>
-          <li><b>The page draws it</b> with <code>SPACE.sequence('hero')</code>, by <code>t</code>, like a picture. Every frame is loaded before the page is ready: about 1.5 MB of memory a 1920 &times; 1080 frame, so keep a shot to a few seconds.</li>
+          <li><b>Every frame is loaded before the page is ready</b>: about 1.5 MB of memory a 1920 &times; 1080 frame, so keep a shot to a few seconds.</li>
           <li><b>It renders cool</b>, like <code>render.mjs</code>: a third of the cores, the <code>utility</code> QoS class, the thermal governor between frames, and one render at a time, Chrome&rsquo;s or Blender&rsquo;s.</li>
           <li><b>It writes only into its folder</b>: a <code>.blend</code>&rsquo;s own File Output nodes are switched off first, and said. <code>--resume</code> keeps the frames there only when the model and every setting are what they were rendered with.</li>
         </ul>
@@ -136,7 +145,7 @@ node $B render scene.blend src/hero --seconds 2 \
         </ul>
 
         <h2 id="blender">Blender</h2>
-        <p>Optional, and yours: Manovella never installs or downloads it. It is needed only to make a model ready or to render a hero shot; without it <code>blender.mjs</code> stops and says where to get it (blender.org, or <code>brew install --cask blender</code>: free, a download of about 400 MB, 1 GB installed). <b>Blender 4.2 LTS or later</b>; an older one is refused, by its version. Tried with 4.2.23 and 5.3.0 on macOS. When it is not where the system installs it, name it with <code>"blender"</code> in <code>settings.json</code> or <code>MANOVELLA_BLENDER</code> for one run: see <a href="settings.html#blender">Settings</a>.</p>
+        <p>Optional, and yours: Manovella never installs or downloads it. It is needed only to make a model ready (any format but an uncompressed GLB) or to render a hero shot; without it <code>blender.mjs</code> stops and says where to get it (blender.org, or <code>brew install --cask blender</code>: free, a download of about 400 MB, 1 GB installed). <b>Blender 4.2 LTS or later</b>; an older one is refused, by its version. Tried with 4.2.23 and 5.3.0 on macOS. When it is not where the system installs it, name it with <code>"blender"</code> in <code>settings.json</code> or <code>MANOVELLA_BLENDER</code> for one run: see <a href="settings.html#blender">Settings</a>.</p>
         <p>Where your agent has a Blender MCP server, a model can be built or adjusted in a Blender left open while you watch; the result is saved as a <code>.blend</code>, and <code>prepare</code> takes it from there. Nothing in the kit needs it.</p>
 
         <h2 id="studio">In the Studio</h2>

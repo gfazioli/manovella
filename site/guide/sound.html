@@ -96,7 +96,7 @@ node voice.mjs --setup chatterbox orpheus</code></pre>
 node words.mjs story.json        # each word's start and end, into narration.js</code></pre>
         </div>
         <p><code>words.mjs</code> has Whisper (base) hear each recording, on your machine, matches what it heard to the story&rsquo;s sentence letter by letter (so a name it misspells still lands on its own word) and writes <code>words: [{ w, t, end }]</code> beside each step&rsquo;s time in <code>narration.js</code>. In the page, <code>FILM.word(NARRATION, 'open', 'menu')</code> is the film second that word starts, and <code>step.word('menu')</code> the same in a scene&rsquo;s own time. It works on a model&rsquo;s takes, a macOS voice and your own recordings, and says when under 80 % of a sentence&rsquo;s letters were heard: the recording is not the sentence.</p>
-        <p>Measured against Kokoro&rsquo;s own word times (English, 41 words): a word&rsquo;s start is within a median 30 ms, 60 ms at the 90th percentile and 127 ms at the worst; its end is looser, since a word before a pause keeps part of it. The model is a download made by <code>--setup words</code> and by nothing else: about 150 MB through MLX on an Apple Silicon Mac, about 290 MB through PyTorch on the CPU elsewhere (see <a href="privacy.html#plugin">Privacy</a>).</p>
+        <p>Measured against Kokoro&rsquo;s own word times (English, 41 words): a word&rsquo;s start is within a median 30 ms, 60 ms at the 90th percentile and 127 ms at the worst; its end is looser, since a word before a pause keeps part of it. The model is a download: about 150 MB through MLX on an Apple Silicon Mac, about 290 MB through PyTorch on the CPU elsewhere, fetched by <code>--setup words</code>, or by the first run of <code>words.mjs</code> when it is not on the machine yet (see <a href="privacy.html#plugin">Privacy</a>).</p>
 
         <h2 id="subtitles">Subtitles</h2>
         <p>A film that speaks can carry subtitles: <code>captions.srt</code> and <code>captions.vtt</code> are written beside the voice, and the page draws the subtitle of the moment (<code>FILM.captions</code>). In the brief, <code>captions</code> is <code>both</code> (burned in and as files), <code>burned</code>, <code>file</code> or <code>none</code>. A pause written as <code>[[slnc 280]]</code> in a sentence, and a model&rsquo;s sounds such as <code>[chuckle]</code>, are left out of the subtitles.</p>
@@ -116,7 +116,7 @@ AUDIO=mix.wav AUDIO_AT=0 AUDIO_LUFS=-16 node render.mjs video film.mp4</code></p
           <thead><tr><th>Sound</th><th>On</th><th>Peak</th></tr></thead>
           <tbody>
             <tr><td class="k">A click</td><td>each of the page&rsquo;s clicks</td><td>&minus;18 dBFS</td></tr>
-            <tr><td class="k">A breath</td><td>each cut of a timeline, over the transition&rsquo;s length</td><td>&minus;24 dBFS</td></tr>
+            <tr><td class="k">A breath</td><td>each cut of a timeline: as long as the transition, kept between 0.2 and 0.5 s; a cut of 0.05 s or less gets a single soft thud instead</td><td>&minus;24 dBFS</td></tr>
             <tr><td class="k">A tick</td><td>each letter typed, on a page that declares its typing in <code>SFX</code></td><td>&minus;28 dBFS</td></tr>
           </tbody>
         </table>

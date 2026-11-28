@@ -48,7 +48,7 @@
           <li><b>A coding agent</b>: Claude Code, or <a href="#agents">Codex CLI, GitHub Copilot CLI or Gemini CLI</a>.</li>
           <li><b>Node</b> (tested with 24.3), <b>ffmpeg</b> (tested with 9.0.2) and <b>Google Chrome</b>. The renderer drives Chrome through <code>playwright-core</code>, installed in each film&rsquo;s work folder: nothing else is downloaded. With Homebrew: <code>brew install node ffmpeg</code>.</li>
           <li><b>Xcode Command Line Tools</b> (<code>swiftc</code>), optional: for the Studio&rsquo;s own window and the chip&rsquo;s thermometer. Without them the Studio opens in a Chrome app window, and renders are held on macOS&rsquo;s thermal state.</li>
-          <li><b>Blender, optional</b>: only to make a 3D model ready for a film or to render a hero shot (see <a href="3d.html">3D</a>). Blender 4.2 LTS or later, free: <code>brew install --cask blender</code>, or blender.org. A film whose model is already a GLB needs none: three.js is in the kit, and nothing is downloaded for it.</li>
+          <li><b>Blender, optional</b>: only to make a 3D model ready for a film or to render a hero shot (see <a href="3d.html">3D</a>). Blender 4.2 LTS or later, free: <code>brew install --cask blender</code>, or blender.org. A model that is already a GLB without Draco or meshopt compression needs none: three.js is in the kit, and nothing is downloaded for it. A compressed one, or any other format, goes through Blender.</li>
           <li><b>Voices, optional.</b> Python 3.13 on a Mac (3.12 elsewhere) and a one-time setup (see <a href="sound.html#voice">Sound</a>). Without them a film speaks with a macOS voice, or not at all.</li>
         </ul>
 
