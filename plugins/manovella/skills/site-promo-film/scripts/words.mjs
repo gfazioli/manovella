@@ -35,7 +35,7 @@ import { MLX, python, runWords, WORD_MODELS } from './voice.mjs';
 import { pcm, shown, stepName } from './narrate.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const METHOD = 'letters+onsets-1'; // part of a step's key: the matching or the edges changed, so the words are made again
+const METHOD = 'letters+onsets-2'; // part of a step's key: the matching or the edges changed, so the words are made again
 const LETTER = /[\p{L}\p{N}]/u;
 const letters = (s) => [...String(s).normalize('NFC').toLowerCase()].filter((c) => LETTER.test(c)).join('');
 
@@ -67,10 +67,10 @@ export function alignWords(known, heard) {
   words.forEach((w, wi) => {
     const own = at.slice(pos, pos + k[wi].length).map((j, o) => [o, j]).filter(([, j]) => j >= 0);
     pos += k[wi].length; matched += own.length;
-    if (!own.length) { out.push({ w, t0: null, t1: null }); return; }
+    if (!own.length) { out.push({ w, t0: null, t1: null, m: false }); return; }
     const [o0, j0] = own[0], [o1, j1] = own[own.length - 1], per = (ht[j0][1] - ht[j0][0]) || 0;
     // the word starts where its first MATCHED letter does, less the unmatched letters before it at the pace heard there
-    out.push({ w, t0: Math.max(0, ht[j0][0] - o0 * per), t1: ht[j1][1] + (k[wi].length - 1 - o1) * per });
+    out.push({ w, m: true, h1: ht[j1][1], t0: Math.max(0, ht[j0][0] - o0 * per), t1: ht[j1][1] + (k[wi].length - 1 - o1) * per }); // m: a letter of it was heard
   });
   // a word nothing was heard of: between the neighbours that were, by its share of the letters in the gap
   for (let i = 0; i < out.length; i++) {
@@ -88,7 +88,7 @@ export function alignWords(known, heard) {
     if (out[i].t1 < out[i].t0) out[i].t1 = out[i].t0;
   }
   const r = (x) => +x.toFixed(3);
-  return { words: out.map((o) => ({ w: o.w, t0: r(o.t0), t1: r(o.t1) })), coverage: n ? matched / n : 1 };
+  return { words: out.map((o) => ({ w: o.w, t0: r(o.t0), t1: r(o.t1), m: o.m, h1: o.h1 })), coverage: n ? matched / n : 1 };
 }
 
 /** Each word's edges pulled onto the sound itself. Whisper's times come from attention, 20 ms apart, and a word after a
@@ -103,22 +103,39 @@ export function refine(words, samples, rate = 48000) {
   const sorted = [...db].sort((a, b) => a - b), thr = (sorted[Math.floor(n * 0.95)] ?? 0) - 40, loud = (i) => i >= 0 && i < n && db[i] > thr;
   const r = (x) => +x.toFixed(3);
   return words.map((w, k) => {
-    const a = Math.max(0, Math.floor((w.t0 * rate) / F)), b = Math.min(n - 1, Math.max(a, Math.ceil((w.t1 * rate) / F) - 1));
+    // a word's window ends where the next word that was heard begins: one heard cut short ("Pref" for "Preferences") has
+    // an estimated end that runs over the pause into the next word, whose onset it must not take
+    const nx = words[k + 1], stop = nx && nx.m !== false ? Math.min(w.t1, nx.t0) : w.t1;
+    const a = Math.max(0, Math.floor((w.t0 * rate) / F)), b = Math.min(n - 1, Math.max(a, Math.ceil((stop * rate) / F) - 1));
     let i = a; while (i <= b && !loud(i)) i++;          // the first frame in sound, from the estimated start on
     if (i > b) return w;                                // no sound in the whole span: leave it
     // a pause of 100 ms or more inside the span, with sound after it, is the breath before the word (the word before
     // it was given its tail): the word starts after the last such pause
+    // ... only when some of what was heard of the word lies after that pause (h1: where its last heard letter ends): a word
+    // heard cut short ("Pref" for "Preferences", then a pause, then "Now") has all it heard before the pause, and the sound
+    // after it is the next word's
     for (let q = i, run = 0; q <= b; q++) {
-      if (loud(q)) { if (run >= 20) i = q; run = 0; } else run++;
+      if (loud(q)) { if (run >= 20 && (w.h1 == null || (q * F) / rate < w.h1 + 0.05)) i = q; run = 0; } else run++;
     }
-    let j = b; while (j > i && !loud(j)) j--;           // the last
+    // the end: the last frame in sound, but not past a pause of 100 ms or more that comes after what was heard of the word
+    let j = i;
+    for (let q = i, run = 0; q <= b; q++) {
+      if (loud(q)) { j = q; run = 0; } else if (++run >= 20 && (q * F) / rate > (w.h1 ?? w.t1)) break;
+    }
     const t0 = Math.max((i * F) / rate, k ? words[k - 1].t0 : 0), t1 = Math.max(t0, ((j + 1) * F) / rate);
-    return { w: w.w, t0: r(t0), t1: r(Math.min(t1, w.t1 + 0.1)) };
+    return { w: w.w, t0: r(t0), t1: r(Math.min(t1, w.t1 + 0.1)) }; // (m is the matching's, not the file's)
   });
 }
 
-/** The language Whisper is told: the story's `lang` ("it-IT" → "it"), else Kokoro's "mlx.lang", else it listens and decides. */
-const langOf = (story) => { const l = String(story.lang || '').split(/[-_]/)[0].toLowerCase(); return /^[a-z]{2,3}$/.test(l) ? l : null; };
+/** The language Whisper is told: the story's `lang` ("it-IT" → "it"), else Kokoro's `mlx.lang` ("i" or "it"; its one-letter codes
+ *  are a American English, b British, e Spanish, f French, h Hindi, i Italian, p Brazilian Portuguese, j Japanese, z Mandarin),
+ *  else, for a Kokoro voice, its name's first letter (if_sara); else it listens and decides. */
+export function langOf(story) {
+  const KOKORO = { a: 'en', b: 'en', e: 'es', f: 'fr', h: 'hi', i: 'it', p: 'pt', j: 'ja', z: 'zh' };
+  const code = (l) => { const x = String(l || '').trim().toLowerCase(); return x.length === 1 ? KOKORO[x] || null : /^[a-z]{2,3}([-_]|$)/.test(x) ? x.split(/[-_]/)[0] : null; };
+  const m = story.mlx || {}, kokoro = /kokoro/i.test(String(m.model || ''));
+  return code(story.lang) || code(m.lang) || (kokoro && m.voice ? code(String(m.voice)[0]) : null) || (kokoro && !m.voice ? 'en' : null);
+}
 
 /** No model, no recording of a voice: the matching and the edges, on words and sound made up here. */
 function selftest() {
@@ -131,9 +148,15 @@ function selftest() {
     ['punctuation and case do not matter, and the words keep the story\'s spelling', () => { const a = alignWords('Hello, World!', heard('hello@0 world@0.5')); return a.words[0].w === 'Hello,' && near(a.words[1].t0, 0.5) && a.coverage === 1; }],
     ['accents: "è più" is matched', () => alignWords('è più veloce', heard('e@0 piu@0.2 veloce@0.5')).coverage > 0.7],
     ['a recording that says another sentence has a low coverage', () => alignWords('open the menu bar', heard('zzz@0 qqq@1')).coverage < 0.3],
+    ['the language: lang, then mlx.lang (Kokoro\'s letters too), then a Kokoro voice\'s first letter', () => langOf({ lang: 'it-IT' }) === 'it' && langOf({ mlx: { model: 'kokoro', lang: 'i' } }) === 'it' && langOf({ mlx: { model: 'kokoro', lang: 'fr' } }) === 'fr' && langOf({ mlx: { model: 'kokoro', voice: 'if_sara' } }) === 'it' && langOf({ mlx: { model: 'chatterbox' } }) === null && langOf({ lang: 'en-US', mlx: { lang: 'i' } }) === 'en'],
     ['no words heard gives times for all, in order', () => { const a = alignWords('a b c', []); return a.words.length === 3 && a.words.every((w) => Number.isFinite(w.t0)); }],
     ['refine: a start in the silence before a word moves onto its sound', () => { const x = Int16Array.from({ length: 2 * RATE }, (_, i) => burst(0.5, 0.8)(i)), r = refine([{ w: 'a', t0: 0.2, t1: 0.9 }], x); return near(r[0].t0, 0.5) && near(r[0].t1, 0.8); }],
     ['refine: a start already in sound does not move', () => { const x = Int16Array.from({ length: 2 * RATE }, (_, i) => burst(0, 1)(i)), r = refine([{ w: 'a', t0: 0.3, t1: 0.9 }], x); return near(r[0].t0, 0.3); }],
+    ['refine: a word heard cut short ("Pref" for "Preferences", then a pause) does not take the next word\'s onset as its own', () => {
+      const x = Int16Array.from({ length: 2 * RATE }, (_, i) => burst(0, 0.7)(i) + burst(1.0, 1.3)(i));
+      const al = alignWords('Preferences Now', [{ w: 'Pref', t0: 0, t1: 0.4 }, { w: 'Now', t0: 1.05, t1: 1.3 }]), r = refine(al.words, x);
+      return al.coverage < 0.85 && al.words[0].t1 > 1 && near(r[0].t0, 0) && near(r[0].t1, 0.7) && near(r[1].t0, 1.05);
+    }],
     ['refine: a pause of 100 ms or more inside the span puts the start after it', () => { const x = Int16Array.from({ length: 2 * RATE }, (_, i) => burst(0, 0.5)(i) + burst(0.8, 1.2)(i)), r = refine([{ w: 'and', t0: 0.3, t1: 1.2 }], x); return near(r[0].t0, 0.8); }],
   ];
   let bad = 0;
@@ -184,7 +207,7 @@ function main() {
       const heard = JSON.parse(readFileSync(res, 'utf8'));
       todo.forEach((t, i) => {
         const a = alignWords(t.text, heard[i].words);
-        steps[t.name] = { key: t.key, say: t.text, dur: t.dur, heard: heard[i].text, coverage: +a.coverage.toFixed(3), words: refine(a.words, pcm(t.wav)) };
+        steps[t.name] = { key: t.key, rec: createHash('sha1').update(readFileSync(t.wav)).digest('hex'), say: t.text, dur: t.dur, heard: heard[i].text, coverage: +a.coverage.toFixed(3), words: refine(a.words, pcm(t.wav)) };
       });
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }

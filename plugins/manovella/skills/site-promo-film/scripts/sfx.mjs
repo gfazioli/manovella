@@ -139,16 +139,17 @@ export async function readPage(file, hash = '') {
 
 /** The track: Int16 samples at RATE for `duration` seconds, and the events as laid (their first sample). */
 export function build({ fps, duration, events }, { only = ['click', 'cut', 'key'] } = {}) {
-  const total = Math.ceil(duration * RATE), mix = new Float32Array(total), laid = [];
+  const total = Math.ceil(duration * RATE), mix = new Float32Array(total), laid = [], skipped = [];
   const lin = (kind) => 10 ** (PEAK[kind] / 20);
   events.filter((e) => only.includes(e.kind)).forEach((e, i) => {
     const at = Math.round((e.t + 1 / fps) * RATE); // one frame after the picture event
+    if (!(at >= 0 && at < total)) { skipped.push({ kind: e.kind, label: e.label, event: +e.t.toFixed(4) }); return; } // its sound would start outside the track: not laid, and said
     const x = e.kind === 'click' ? click(i) : e.kind === 'key' ? key(i, e.space) : e.dur > 0.05 ? breath(i, Math.min(0.5, Math.max(0.2, e.dur))) : thud(i);
     const g = lin(e.kind);
     for (let j = 0; j < x.length && at + j < total; j++) mix[at + j] += x[j] * g;
     laid.push({ kind: e.kind, label: e.label, event: +e.t.toFixed(4), frame: Math.round(e.t * fps), sample: at, sound: +(at / RATE).toFixed(5), peak: PEAK[e.kind] });
   });
-  return { samples: Int16Array.from(mix, (v) => Math.max(-32768, Math.min(32767, Math.round(v * 32767)))), laid };
+  return { skipped, samples: Int16Array.from(mix, (v) => Math.max(-32768, Math.min(32767, Math.round(v * 32767)))), laid };
 }
 
 /** No browser: the sounds from events given as numbers, held to what the header promises. */
@@ -162,6 +163,7 @@ function selftest() {
     ['a click peaks at -18 dBFS, within 0.1 dB', () => Math.abs(peakOf(one.samples, one.laid[0].sample, one.laid[0].sample + 2880) + 18) < 0.1],
     ['a cut peaks at -24 dBFS, within 0.1 dB', () => Math.abs(peakOf(one.samples, one.laid[1].sample, one.laid[1].sample + 19200) + 24) < 0.1],
     ['--only leaves the others out', () => build(page, { only: ['click'] }).laid.length === 1],
+    ['an event whose sound starts at or past the end is skipped and reported, not counted', () => { const r = build({ fps: 60, duration: 1, events: [{ kind: 'click', t: 0.5, label: 'in' }, { kind: 'click', t: 1 - 1 / 60, label: 'at the end' }, { kind: 'cut', t: 5, dur: 0.3, label: 'far' }] }); return r.laid.length === 1 && r.skipped.length === 2 && r.skipped[0].label === 'at the end'; }],
     ['the track is as long as the page', () => one.samples.length === 3 * RATE],
   ];
   let bad = 0;
@@ -179,7 +181,8 @@ async function main() {
   const only = String(arg('--only', 'click,cut,key')).split(',').map((s) => s.trim()).filter(Boolean);
   if (only.some((k) => !(k in PEAK))) { console.error(`sfx.mjs: --only takes ${Object.keys(PEAK).join(', ')}`); process.exit(2); }
   if (!existsSync(file)) { console.error(`sfx.mjs: ${file}: no such page`); process.exit(2); }
-  const page = await readPage(file, hash), { samples, laid } = build(page, { only });
+  const page = await readPage(file, hash), { samples, laid, skipped } = build(page, { only });
+  for (const e of skipped) console.error(`sfx.mjs: ${e.kind} "${e.label}" at ${e.event} s: its sound would start outside the ${page.duration} s track, skipped`);
   if (!laid.length) { console.error(`sfx.mjs: ${file} declares nothing to sound (no CLICKS, no timeline cuts, no SFX): nothing written`); process.exit(1); }
   writeFileSync(out, wav(samples));
   if (arg('--json')) writeFileSync(resolve(arg('--json')), JSON.stringify(laid, null, 1) + '\n');

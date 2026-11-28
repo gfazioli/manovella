@@ -226,13 +226,14 @@ function main() {
   const dir = join(out, 'voice'); mkdirSync(dir, { recursive: true });
   const indexFile = join(dir, 'index.json'), index = existsSync(indexFile) ? JSON.parse(readFileSync(indexFile, 'utf8')) : {};
 
+  const files = []; // each step's recording, whose bytes words.mjs fingerprinted when it heard them
   const clips = story.steps.map((s, i) => {
     if (!s.say) return null;
     const base = stepName(s, i);
     if (from) { // your recording of this step
       const hit = readdirSync(from).find((f) => f.replace(/\.[^.]+$/, '') === base);
       if (!hit) throw new Error(`--from ${from}: no recording named ${base}.* for "${s.say.slice(0, 50)}"`);
-      return pcm(join(from, hit));
+      return pcm((files[i] = join(from, hit)));
     }
     const made = createHash('sha1').update(JSON.stringify([s.say, voice, rate, RATE])).digest('hex'), f = join(dir, `${base}.aiff`);
     if (index[base] !== made || !existsSync(f)) { // said only when the sentence, the voice or the pace changed
@@ -240,12 +241,15 @@ function main() {
       execFileSync('say', [...(voice ? ['-v', voice] : []), '-r', String(rate), '--file-format=AIFF', `--data-format=BEI16@${RATE}`, '-o', f, untagged(s.say)]);
       index[base] = made;
     }
-    return pcm(f);
+    return pcm((files[i] = f));
   });
   if (!from) writeFileSync(indexFile, JSON.stringify(index, null, 1) + '\n');
 
   // word times (words.mjs): --words <file>, or the words.json beside the output
   const wf = arg('--words') ? resolve(arg('--words')) : join(out, 'words.json'), heardWords = existsSync(wf) ? JSON.parse(readFileSync(wf, 'utf8')).steps : null;
+  // words stay only on a step whose recording is the one that was heard (its bytes' hash): a new take of the same sentence, as long
+  // as the old one, would otherwise carry the old take's times
+  if (heardWords) for (const [i, f] of Object.entries(files)) { const w = heardWords[stepName(story.steps[i], +i)]; if (w && w.rec !== createHash('sha1').update(readFileSync(f)).digest('hex')) delete heardWords[stepName(story.steps[i], +i)]; }
   const N = plan(story, clips.map((c) => (c ? c.length / RATE : 0)), heardWords);
   if (heardWords) {
     const stale = story.steps.map((s, i) => [s, i]).filter(([s, i]) => s.say && !N.steps[i].words).map(([, i]) => stepName(story.steps[i], i));
