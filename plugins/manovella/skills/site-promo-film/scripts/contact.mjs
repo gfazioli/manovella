@@ -67,7 +67,7 @@ const caption = (f, labels) => {
   const title = /^t\d/.test(k) ? clock(Number(k.slice(1))) : k.replace(/^\d+-/, '');
   return `<b>${esc(title)}</b> ${esc(labels[k] || '')}`;
 };
-const PHONE = 390; // CSS px: a phone's screen width in points, as layoutcheck.mjs takes it
+const PHONE = 390, PHONE_GAP = 16; // CSS px: a phone's screen width in points (layoutcheck.mjs's LIMITS.phone is the same number: no script imports another)
 const STYLE = opts.dark
   ? `body{margin:0;padding:24px;background:#15151b;font:500 15px system-ui;color:#E8E8F0}`
   : `body{margin:0;padding:24px;background:#EFEFF4;font:500 15px system-ui;color:#1A1C24}`;
@@ -75,30 +75,19 @@ const IMG = `figure{margin:0}img{width:100%;display:block;border-radius:8px;box-
 
 /** One folder, `cols` stills a row, each captioned under it. With `fixed` ({ width, height }) the sheet is that size. */
 function grid(dir, cols, o = {}, fixed) {
-  if (opts.phone) return phoneGrid(dir, cols);
   const labels = labelsOf(dir);
   const cells = stills(dir).map((f) => `<figure><img src="${esc(f)}"><figcaption>${caption(f, labels)}</figcaption></figure>`).join('');
-  const font = Number(o.font || 15), gap = Number(o.gap || 18), pad = Number(o.pad || 24);
+  // --phone: every cell one phone screen wide (columns of PHONE px), a small type, a tight gap
+  const font = Number(o.font || (o.phone ? 13 : 15)), gap = Number(o.gap || (o.phone ? PHONE_GAP : 18)), pad = Number(o.pad || (o.phone ? 20 : 24));
   const box = fixed
     ? `html,body{height:100%}body{box-sizing:border-box;width:${fixed.width}px;height:${fixed.height}px;overflow:hidden;padding:${pad}px;font-size:${font}px}.g{height:100%;align-content:space-between}`
     : `body{padding:${pad}px;font-size:${font}px}`;
   return `<!doctype html><meta charset=utf-8><style>
 ${STYLE}
 ${box}
-.g{display:grid;grid-template-columns:repeat(${cols},1fr);gap:${gap}px}
+.g{display:grid;grid-template-columns:repeat(${cols},${o.phone ? PHONE + 'px' : '1fr'});gap:${gap}px;justify-content:start}
 ${IMG}
 figcaption{padding:7px 2px 0;line-height:1.25}b{margin-right:6px}</style><div class=g>${cells}</div>`;
-}
-
-/** One folder, `cols` stills a row, each as wide as a phone's screen (390 CSS px), captioned in a small type. */
-function phoneGrid(dir, cols) {
-  const labels = labelsOf(dir), cells = stills(dir).map((f) => `<figure><img src="${esc(f)}"><figcaption>${caption(f, labels)}</figcaption></figure>`).join('');
-  return `<!doctype html><meta charset=utf-8><style>
-${STYLE}
-body{padding:20px;font-size:13px}
-.g{display:grid;grid-template-columns:repeat(${cols},${PHONE}px);gap:22px 16px;justify-content:start}
-${IMG}
-img{border-radius:6px}figcaption{padding:6px 2px 0;line-height:1.25}b{margin-right:6px}</style><div class=g>${cells}</div>`;
 }
 
 /** What [{ label, dir }] share by file name, and what one of them lacks. */
@@ -194,6 +183,6 @@ if (args[0] === '--compare') {
   const fixed = given ? { width: +w, height: +h } : null;
   if (opts.phone && (given || ['font', 'gap', 'pad'].some((k) => k in opts))) die('--phone sets its own size, type and gaps: not with --size, --font, --gap or --pad');
   const cols = Number(colsArg || (opts.phone ? 4 : 3));
-  await shoot(grid(dir, cols, opts, fixed), dir, out, fixed, opts.phone ? 2 : 1, opts.phone ? cols * PHONE + (cols - 1) * 16 + 40 : 1920);
+  await shoot(grid(dir, cols, opts, fixed), dir, out, fixed, opts.phone ? 2 : 1, opts.phone ? cols * PHONE + (cols - 1) * PHONE_GAP + 40 : 1920);
   if (!process.exitCode) console.log('contact sheet →', out);
 }
