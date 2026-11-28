@@ -30,9 +30,9 @@
 //     it, or a moment with no product (box null), is not judged.
 // Two checks look at every 1/30 s instead of at moments (STEP, in seconds, changes it):
 //   - marks: the boxes the page keeps clear (a logo, the product's window). The page names them in
-//     PROMO_META.marks, [{ name, box: [x, y, w, h], from?, to? }] for one that stays put, and/or
-//     window.__marks(t), called after seek(t), returning [{ name, box }] at t, in frame pixels, and/or a box
-//     FILM.mark gives as it draws (its third argument). No headline may
+//     PROMO_META.marks, [{ name, box: [x, y, w, h], from?, to? }] in frame pixels for one that stays put, and/or
+//     the box FILM.mark gives as it draws (its third argument: { g, box } in g's transform) for one that moves.
+//     No headline may
 //     cross a mark, nor any text drawn into its box by something other than the mark. Who draws a text is
 //     FILM.mark(name, () => { … }) (film.js): what runs inside is the mark's own, and its text may lie in
 //     its box. Text drawn BEFORE the mark's first stroke passes under it, which is the fix this rule asks for
@@ -56,8 +56,9 @@
 // buffer, half way through a cut) is listed and not judged: its pixels are not the frame's. Neither are a
 // headline under a scene fading out, and one whose ring is mostly another headline: neither says anything of
 // contrast. A page whose headlines were all seen and none judged has not been checked: exit 2.
-// The moments in motion come from `render.mjs speeds` beside this file (MOTION=0: without them; they cost
-// a pass over the film at a quarter of its size).
+// The moments in motion come from `render.mjs speeds --moments` beside this file (MOTION=0: without them). That
+// is a pass over the film at a quarter of its size, kept in .speeds.noindex/ beside the page and shared with
+// motioncheck.mjs and `render.mjs sheet`: a second run on an unchanged page reads it (FRESH=1 measures again).
 //
 // The frame is copied into a canvas of its own and read there, never with getImageData on the film's
 // canvas: a second read moves that canvas to software raster.
@@ -74,7 +75,7 @@ import { chromium } from 'playwright-core';
 import { spawnSync } from 'node:child_process';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 // Google Chrome; else Edge on Windows, Chromium on Linux (Chrome has no arm64 build there); MANOVELLA_CHROME names any.
 // Off macOS WebGL is drawn in software where there is no GPU (render.mjs says why). Copied here: this file imports no sibling.
 async function launchChrome(opts = {}) {
@@ -95,7 +96,8 @@ const PLATFORMS = {
   'Instagram Reels': { top: 0.14, bottom: 0.35, left: 0.06, right: 0.06 },
   'YouTube Shorts': { top: 288 / 1920, bottom: 672 / 1920, left: 48 / 1080, right: 192 / 1080 },
 };
-const LIMITS = { safe: 0.05, overlap: 2, phone: 390, minPt: 9, ring: 6, large: 24, minLarge: 3, min: 4.5, product: 170, vertical: 9 / 16, platforms: PLATFORMS };
+const LIMITS = { safe: 0.05, overlap: 2, phone: 390, // phone: a phone's width in points; contact.mjs --phone's PHONE is the same number (no script imports another)
+   minPt: 9, ring: 6, large: 24, minLarge: 3, min: 4.5, product: 170, vertical: 9 / 16, platforms: PLATFORMS };
 const STEP = Number(process.env.STEP || 1 / 30), READ = { perWord: 0.3, base: 0.5 }, MOTION_ON = process.env.MOTION !== '0';
 const browser = await launchChrome();
 let code = 0;
@@ -107,13 +109,10 @@ try {
     // ---- who draws what: every text drawn on a 2D canvas, with the rectangular clips it was drawn in,
     // and the order the frame's strokes came in (a mark's first paint, against a text drawn before it)
     window.__texts = []; window.__markFirst = {}; window.__order = 0; window.__inType = false;
+    if (!window.FILM?.bboxOf) return { ...window.PROMO_META, stale: false, hasTypeDraw: false }; // a page without film.js has neither marks nor TYPE
     const CP = CanvasRenderingContext2D.prototype, S = new WeakMap(), scope = () => (window.FILM?.markScope ? window.FILM.markScope() : null);
     const st = (g) => S.get(g) || (S.set(g, { clip: null, path: null, stack: [] }), S.get(g));
-    const bbox = (g, x, y, w, h) => {
-      const m = g.getTransform(), xs = [], ys = [];
-      for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) { xs.push(m.a * px + m.c * py + m.e); ys.push(m.b * px + m.d * py + m.f); }
-      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-    };
+    const bbox = (g, x, y, w, h) => { const [bx, by, bw, bh] = window.FILM.bboxOf(g, [x, y, w, h]); return [bx, by, bx + bw, by + bh]; };
     const meet = (a, b) => (!a ? b : [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
     const wrap = (name, before) => { const o = CP[name]; CP[name] = function (...a) { before.call(this, ...a); return o.apply(this, a); }; };
     wrap('save', function () { const s = st(this); s.stack.push([s.clip, s.path]); });
@@ -145,10 +144,7 @@ try {
       TYPE.draw = (g, t, spec) => {
         const e = TYPE.extent(spec, t);
         if (e) {
-          const m = g.getTransform(), xs = [], ys = [];
-          for (const [x, y] of [[e.x, e.y], [e.x + e.width, e.y], [e.x, e.y + e.height], [e.x + e.width, e.y + e.height]]) {
-            xs.push(m.a * x + m.c * y + m.e); ys.push(m.b * x + m.d * y + m.f);
-          }
+          const m = g.getTransform(), box = bbox(g, e.x, e.y, e.width, e.height);
           const style = spec.style || 'rise', ink = spec.color ?? [26, 28, 36]; // type.js's own default ink
           // the colours drawn at t: swap's slot in the accent (its line may be nothing else), a
           // 'color' emphasis from when it begins (type.js: just after the arrival settles)
@@ -164,7 +160,7 @@ try {
             ui: !!spec.ui, begun: !!TYPE.extent(spec, t - 0.05), // extent opens 50 ms before the arrival
             leaving: spec.out != null && t >= spec.out, // its style may draw it invisible then
             scope: scope(), order: window.__order,
-            box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+            box });
         }
         window.__inType = true; // the glyphs it draws are the headline's, noted above, not texts of their own
         try { return draw(g, t, spec); } finally { window.__inType = false; }
@@ -176,25 +172,23 @@ try {
   });
   if (!meta.width) throw new Error(`${file} has no PROMO_META: not a film page`);
   if (meta.stale) throw new Error(`${file} loads a type.js without TYPE.extent: copy the kit's type.js beside it`);
-  const ratio = meta.width / meta.height, vertical = Math.abs(ratio - LIMITS.vertical) < 0.02;
   const rest = meta.checkpoints?.length ? meta.checkpoints
     : Array.from({ length: 8 }, (_, i) => ({ t: +((i + 0.5) * meta.duration / 8).toFixed(2), label: '' }));
   // the moments in motion: render.mjs's speed pass, the busiest frame between two checkpoints
   let moments = [];
   const renderMjs = join(dirname(fileURLToPath(import.meta.url)), 'render.mjs');
   if (MOTION_ON && existsSync(renderMjs)) {
-    const out = join(dirname(resolve(file)), '.layoutcheck.noindex', 'speeds.json');
-    const r = spawnSync(process.execPath, [renderMjs, 'speeds', out], { env: { ...process.env, PAGE: target, FROM: '', TO: '' }, stdio: ['ignore', 'ignore', 'inherit'] });
-    if (r.status === 0) { moments = JSON.parse(readFileSync(out, 'utf8')).moments || []; rmSync(dirname(out), { recursive: true, force: true }); }
+    const r = spawnSync(process.execPath, [renderMjs, 'speeds', '--moments'], { env: { ...process.env, PAGE: target, FROM: '', TO: '' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+    const kept = /^speeds → (.+)$/m.exec(r.stdout || '')?.[1];
+    if (r.status === 0 && kept) moments = JSON.parse(readFileSync(kept, 'utf8')).moments || [];
     else console.log('the speed pass failed (above): only the checkpoints are looked at');
   } else if (MOTION_ON) console.log('render.mjs is not beside layoutcheck.mjs: only the checkpoints are looked at (it finds the moments in motion)');
   const points = [...rest.map((p) => ({ ...p, rest: true })), ...moments.map((p) => ({ ...p, rest: false }))].sort((a, b) => a.t - b.t);
   let seen = 0, judged = 0, sized = 0, products = 0;
   for (const { t, label, rest: atRest } of points) {
     const { rows, product } = await page.evaluate(async ([tt, L]) => {
-      if (!window.__heads) { await window.seek(tt); return { rows: [], product: window.PROMO_META.box ?? null }; }
-      window.__heads = [];
-      await window.seek(tt);
+      await window.seek(tt); // (instrumented: it clears what the last frame drew)
+      if (!window.__heads) return { rows: [], product: window.PROMO_META.box ?? null };
       const product = window.PROMO_META.box ?? null;
       const frame = document.querySelector('canvas'), W = frame.width, H = frame.height;
       const own = document.createElement('canvas'); own.width = W; own.height = H;
@@ -288,14 +282,13 @@ try {
       shown.push(`  ${bad ? 'FAIL' : 'ok  '} the product ${Math.round(visible)} px wide in the frame (${Math.round(product[2])} px drawn)${bad ? `, under ${Math.round(min)} px: a dot on a phone (a nearer camera, a bigger product)` : `, over the ${Math.round(min)} px minimum`}`);
     }
     if (!shown.length) continue;
-    console.log(`${t.toFixed(2).padStart(6)} s  ${atRest ? label || '' : label}`);
+    console.log(`${t.toFixed(2).padStart(6)} s  ${label || ''}`);
     for (const l of shown) console.log(l);
   }
   // ---- every 1/30 s: marks and reading time
-  const marked = Array.isArray(meta.marks) && meta.marks.length, dynamic = await page.evaluate(() => typeof window.__marks === 'function');
-  const drawn = await page.evaluate(() => !!window.FILM?.markDrawn), lookAtMarks = marked || dynamic || drawn, declares = marked || dynamic, lookAtReading = meta.hasTypeDraw;
+  const declares = Array.isArray(meta.marks) && meta.marks.length, hasMarks = declares || await page.evaluate(() => !!window.FILM?.markDrawn), lookAtReading = meta.hasTypeDraw;
   let crossings = 0, unjudged = 0, markNames = new Set();
-  if (lookAtMarks || lookAtReading) {
+  if (hasMarks || lookAtReading) {
     const live = new Map(), crossed = new Map(); // a headline's runs on screen; the times a text is in a mark's box
     const gap = STEP * 2.5;
     const samples = Math.floor(meta.duration / STEP + 1e-6);
@@ -305,7 +298,6 @@ try {
         await window.seek(tt);
         const frame = document.querySelector('canvas'), W = frame.width, H = frame.height;
         let marks = (M || []).filter((m) => (m.from == null || tt >= m.from) && (m.to == null || tt < m.to)).map((m) => ({ name: m.name, box: m.box }));
-        if (typeof window.__marks === 'function') marks = marks.concat(window.__marks(tt) || []);
         marks = marks.concat((window.FILM?.markDrawn || []).filter((m) => m.canvas === frame).map((m) => ({ name: m.name, box: m.box }))); // marks that said where they were as they drew
         marks = marks.filter((m) => m.box && m.box[2] > 0 && m.box[3] > 0).map((m) => ({ name: m.name, box: [m.box[0], m.box[1], m.box[0] + m.box[2], m.box[1] + m.box[3]] }));
         const first = window.__markFirst, hit = [];
@@ -329,7 +321,7 @@ try {
         }
         const heads = (window.__heads || []).filter((h) => h.alpha >= 0.5 && !h.ui).map((h) => h.lines.join(' '));
         return { hit, marks: marks.map((m) => m.name), buffers, heads: [...new Set(heads)] };
-      }, [t, marked ? meta.marks : [], LIMITS.overlap]);
+      }, [t, declares ? meta.marks : [], LIMITS.overlap]);
       for (const n of s.marks) markNames.add(n);
       unjudged += s.buffers;
       for (const h of s.hit) {
@@ -344,7 +336,7 @@ try {
         live.set(text, e);
       }
     }
-    if (lookAtMarks && (declares || markNames.size)) {
+    if (hasMarks && (declares || markNames.size)) {
       console.log(`marks: ${[...markNames].join(', ') || 'none drawn'}, ${samples} frames every ${(STEP * 1000).toFixed(0)} ms${unjudged ? ` (${unjudged} texts drawn into buffers, not judged)` : ''}`);
       if (!markNames.size) console.log('  --   the page names marks, but none had a box in any frame: nothing checked');
       for (const e of crossed.values()) {

@@ -21,11 +21,12 @@
  *
  * Marks: what the film keeps clear (the logo, the product's window), checked by scripts/layoutcheck.mjs
  *   FILM.mark(name, () => { … })         run the mark's own drawing: the text it draws may lie inside its box
- *                                        (the mark's name is PROMO_META.marks' or window.__marks(t)'s); any other
+ *                                        (the mark's name is PROMO_META.marks' or FILM.mark's own box); any other
  *                                        text drawn into the box, a headline or a card's title, fails the check
  *                                        unless it is drawn before the mark, which then covers it
- *   FILM.mark(name, draw, { g, box })    also says where the mark is: box [x, y, w, h] in g's transform as it stands,
- *                                        for a mark drawn where the page has no box of its own to give (FILM.markDrawn)
+ *   FILM.mark(name, draw, { g, box })    also says where the mark is: box [x, y, w, h] in g's transform as it stands
+ *                                        (a mark that moves: PROMO_META.marks is for one that stays put)
+ *   FILM.bboxOf(g, [x, y, w, h]) → [x, y, w, h]   a box in g's transform, as the canvas's pixels see it
  *   FILM.markScope() → name | null       the mark being drawn now
  *
  * Long films: scenes on a timeline, with transitions and chapters
@@ -917,17 +918,19 @@ void main(){
   // Who is drawing: layoutcheck.mjs reads this to tell a mark's own text from text drawn across it.
   let markName = null;
   const markDrawn = []; // [{ name, box: [x, y, w, h] in the canvas's pixels, canvas }] for the marks that said where they are
+  /** A box [x, y, w, h] in g's current transform → the box that covers it on the canvas, in pixels. */
+  const bboxOf = (g, [x, y, w, h]) => {
+    const m = g.getTransform(), xs = [], ys = [];
+    for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) { xs.push(m.a * px + m.c * py + m.e); ys.push(m.b * px + m.d * py + m.f); }
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+  };
   const mark = (name, draw, at) => {
-    if (at) { // at: { g, box: [x, y, w, h] in g's current transform }: the box on the canvas, which layoutcheck.mjs reads
-      const m = at.g.getTransform(), [x, y, w, h] = at.box, xs = [], ys = [];
-      for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) { xs.push(m.a * px + m.c * py + m.e); ys.push(m.b * px + m.d * py + m.f); }
-      markDrawn.push({ name, canvas: at.g.canvas, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)] });
-    }
+    if (at) markDrawn.push({ name, canvas: at.g.canvas, box: bboxOf(at.g, at.box) }); // at: { g, box } in g's current transform; layoutcheck.mjs reads it
     const prev = markName; markName = name;
     try { return draw(); } finally { markName = prev; }
   };
 
-  const exported = { mark, markDrawn, markScope: () => markName, stage, draw, load, tint, pyramid, trilinear, spr, track, settle, camera, ease5, beats, timeline, selective, knockout, typed, captions, narrated };
+  const exported = { mark, markDrawn, bboxOf, markScope: () => markName, stage, draw, load, tint, pyramid, trilinear, spr, track, settle, camera, ease5, beats, timeline, selective, knockout, typed, captions, narrated };
   exported.TRANSITIONS = Object.fromEntries(Object.entries(TRANSITIONS).map(([k, v]) => [k, v[0]]));
   exported.GL_TRANSITIONS = Object.keys(GLT); // the kinds drawn by a shader: one WebGL2 context a page between them
   window.FILM = Object.assign(window.FILM || {}, exported);
