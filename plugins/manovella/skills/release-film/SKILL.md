@@ -11,9 +11,10 @@ mostly know the product already. Same engine, different job: the state *before* 
 every claim is bounded by a tag, and the film is one episode of a series.
 
 **This skill extends `site-promo-film`, in the sibling directory `../site-promo-film/`.
-Read its SKILL.md first**: direction, the look, bans, build rules, canvas traps, stills
-before the render, render and verify all apply unchanged. This file carries only what a
-release adds.
+Read its SKILL.md first**: the contract, the storyboards' numbers, direction, the look, bans,
+build rules, canvas traps, stills before the render, the reviewer, render and verify all apply
+unchanged, and its `references/` hold the detail a step names (read one when that step says so).
+This file carries only what a release adds.
 
 | File | What it is |
 | --- | --- |
@@ -74,7 +75,10 @@ default:
 7. **Music**: none by default. Release clips autoplay muted, so the text carries everything.
 
 Then **one storyboard** on the beat grid when the product has a kit (the style is settled,
-only the content is a choice), **three** when this is its first film. Wait for a go.
+only the content is a choice), **three** when this is its first film. Each is written in numbers,
+with the film's BANNED list and its DONE list (site-promo-film §0, *The brief and the storyboards,
+in numbers*); a release film's DONE adds two: every string on screen hits `git grep -nF` at the ref
+(§2), and `clickcheck.mjs` exits 0 (§3b). Wait for a go.
 
 ## 2 — Source: the app, at the ref
 
@@ -224,5 +228,6 @@ moves flicker 37–76 % less, at no render cost.
   (site-promo-film §8): the release's headline in the title, its benefit lines and the upgrade
   guide's URL in the description, the version among the tags.
 - **Report**: the specs, the YouTube title, description and tags ready to paste, the ref and commit every
-  string was checked against, and what was verified (loopcheck, clickcheck, probe, frames extracted
-  from the mp4 at every click time).
+  string was checked against, and what was verified: each check of the DONE list with its number
+  (loopcheck, seekcheck, clickcheck, layoutcheck, motioncheck, the probe, frames extracted from the
+  mp4 at every click time) and what the reviewer found (site-promo-film §6b).

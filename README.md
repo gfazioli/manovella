@@ -94,8 +94,13 @@ The full catalogue, with every look, format, part and transition in pictures, is
 ## How a film is made
 
 1. **Ask**, in words or in the Studio: what film, of what, for where.
-2. **Three storyboards**, on three different formats, on the music's beat grid. You pick one.
+2. **Three storyboards**, on three different formats, on the music's beat grid, written in numbers
+   (frames per beat, each spring's damping, durations in seconds and frames), each with the film's
+   banned list and the checks it must pass. You pick one.
 3. **Stills and a contact sheet** of the first real frames, the looks sheet if the look is open.
+   Before you are asked for the go, a reviewer that did not build the film (a fresh subagent, a
+   fresh session, or you) reads the sheet, the motion graph and a draft against the brief, and the
+   builder fixes what it finds or says why not.
 4. **A draft** at a sixteenth of the work (`PREVIEW=1`), then **the masters**: `.mp4` (H.264 or
    HEVC), `.mov` (ProRes 422 HQ), `.webm` or `.gif`, every aspect asked for, a cover per aspect,
    chapter marks for a long film. On the look `transparent`, rendered with `ALPHA=1`, a film comes out

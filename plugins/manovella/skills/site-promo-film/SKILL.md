@@ -159,6 +159,44 @@ Then show **three storyboards** as tables on the beat grid (time · beats · wha
 happens), each on a different format from §2, recommend one, and let them pick or
 tweak it. No code before that.
 
+### The brief and the storyboards, in numbers
+
+A word like "snappy" or "a short hold" is read differently each time; a number can be checked. Say
+the brief back, and write every storyboard, with:
+
+- **The clock**: the duration in seconds and in frames (`s × fps`), the fps, the size in pixels and,
+  with a track, its BPM (`beats.mjs`, §7) and the **frames per beat, `fps × 60 / BPM`** (60 fps at
+  120 BPM: 30 frames, 0.5 s). When that is not a whole number (128 BPM: 28.125), the grid stays in
+  seconds, `B(n)`, and the frames fall where they do: `seek(t)` takes any `t`. A film without music
+  still has a grid: pick its BPM.
+- **The motion**: each kind of move's spring, as its frequency `f` and damping `ζ` (0.78–0.92, §3),
+  with its settle time, `ln(5·10⁴) / (ζ·2π·f)` s (§5); the pace (0.8, 1 or 1.25); the shutter in
+  degrees.
+- **The type**: each headline's words, its size in px (the phone minimum is `9 × width / 390`, §3)
+  and its time on screen against `0.3 s × words + 0.5 s`.
+- **BANNED**, a list for this film: §3's bans, what the user ruled out, and what the product's
+  previous film used (its format, its transition family, its look: §2).
+- **DONE**, the checks this film must pass, each with its number. One that does not apply is left
+  out, with the reason:
+
+  | Check | Passes when |
+  | --- | --- |
+  | `layoutcheck.mjs` | exit 0: every headline inside the safe area (5 % of the short side), at least 9 pt on a phone 390 pt wide (45 px in a 1920-wide film, 25 px in a 1080-wide one), contrast 3:1 (4.5:1 under 24 px), up `0.3 s × words + 0.5 s`, across no mark; the product at least 170 px wide at 1080p |
+  | `motioncheck.mjs` | exit 0: no unplanned hold over 1.5 s, every planned move a spike |
+  | `clickcheck.mjs`, a film with a cursor | exit 0: at each click the clicked point under 5 px/s on screen, the cursor under 2 pt of travel in the 0.4 s before the press and the 0.2 s after it |
+  | `render.mjs seekcheck` | 12 frames, each 100 dB PSNR or more, cold against after the frame before |
+  | `render.mjs loopcheck`, a loop | PSNR inf |
+  | `render.mjs beats`, a track with a beat | exit 0: the page's `B(n)` within 35 ms of the track's beats |
+  | the reviewer (§6b) | every finding fixed, or answered in one line |
+  | the finished file (§7) | the render ends with its probe passed (size, frames = fps × duration, BT.709 tags, sound); three to five frames pulled from the mp4 and one at every click time, looked at; `deliver.mjs --for x` exit 0 for a film that goes to X (§8) |
+
+A storyboard's rows, here at 60 fps and 120 BPM (30 frames a beat), with an invented headline:
+
+| t (s) | frames | beats | what happens | motion | type | proved by |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.0–2.0 | 0–119 | 0–3 | title card: logo lockup, URL; the loop point | a planned hold, 2.0 s (`holds`) | none | `loopcheck` inf |
+| 2.0–6.0 | 120–359 | 4–11 | the camera pushes to the quota bar; the headline lands on beat 4; the cursor leaves at 3.0 s, rests from 5.0 s, clicks on beat 11 (5.5 s) | camera f 1.4, ζ 0.9: settled in 1.4 s; cursor f 0.85 / 0.75 | `rise`, 5 words, 64 px, up 4.0 s (2.0 s needed) | `motioncheck`: a spike at 2.0 s; `clickcheck` at 5.5 s; `layoutcheck` |
+
 ## 1 — Pull the real brand, and keep it honest
 
 - Palette and tokens, display and UI fonts, the logo as vector (it has to morph),
@@ -467,11 +505,34 @@ the viewer will not see. Run `node layoutcheck.mjs <page>` too (headlines, the p
 the busiest frames between checkpoints), and `node motioncheck.mjs <page>` (no unplanned hold, every
 move a spike). The stills `sheet` takes include the busiest frame between each two checkpoints
 (`MOTION=0` leaves them out): look at those first, a crossing happens there. For a vertical cut look
-at it as a phone does: `node contact.mjs sheet sheet-phone.png --phone`. Fix and re-render. Then show the user the contact
+at it as a phone does: `node contact.mjs sheet sheet-phone.png --phone`. Fix and re-render, then have it reviewed (§6b). Then show the user the contact
 sheet with one line per scene — and the looks sheet (§4) while the look is still
 open — and **wait for a go** before the full render. Review material stays in the work
 folder, already in `~/Downloads`: end with its `open` command, never a copy in the delivery.
 Scratch files too (a probe's output, a list, a test still): in the work folder, never in `/tmp`.
+
+## 6b — The reviewer is not the builder
+
+Whoever built a film has stopped seeing it. After your own checks pass and before the user is asked
+for the go, someone who did not build it reviews it against the brief.
+
+- **Make the draft**: `PREVIEW=1 node render.mjs video ../<name>-draft.mp4` (§2b). The motion
+  graph is `motion.png`, which `motioncheck.mjs` wrote beside the page (§6).
+- **The reviewer receives** only these: the brief as it was said back, with its BANNED and DONE
+  lists (§0), and the storyboard that was picked; the contact sheet, and for a vertical cut the
+  phone sheet (`contact.mjs … --phone`); `motion.png`; the draft; the checks' output. Not the
+  page's source, and not your notes or conclusions.
+- **Who**: in Claude Code, a fresh subagent, its prompt those files' paths and "review this film
+  against this brief and say what you would change". In an agent without subagents, a fresh session
+  started in the work folder with that prompt and nothing of this conversation (`codex exec`, a new
+  chat). Where neither can run, the user, given the same files and the same question.
+- **The reviewer returns** a list: each finding with its time or its still, the line of the brief
+  or the BANNED entry it goes against, and the change it would make; then each row of the
+  storyboard, met or not. A reviewer that cannot play a video pulls frames from the draft
+  (`ffmpeg -i <name>-draft.mp4 -vf fps=2 draft-frames/%03d.png`).
+- **The builder fixes or argues**: each finding is fixed (then the stills and the checks again) or
+  answered in one line with why it stays. Show the user the findings and the answers with the
+  contact sheet (§6), and wait for the go.
 
 ## 7 — Render and verify
 
