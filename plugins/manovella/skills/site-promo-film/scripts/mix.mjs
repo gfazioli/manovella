@@ -26,7 +26,8 @@
 //   bar that starts mid-wave). render.mjs fades the film's last 0.6 s again, which changes nothing here.
 // - --sfx: sfx.mjs's track of small sounds (clicks, cuts, keys), on the film's clock from 0 like the voice. It is
 //   added as it is, after the balance above: not ducked, not part of the loudness the music is set by, at the
-//   levels sfx.mjs made it (peaks -18 to -28 dBFS, under a voice that peaks near -3). --sfx-gain moves it, in dB.
+//   levels sfx.mjs made it (peaks -18 to -28 dBFS, under a voice that peaks near -3). --sfx-gain moves it, in dB. The mix
+//   runs as long as the effects when they outlast the voice; an explicit --length wins, and says what it cuts.
 // - The voice is laid in the middle of both channels, the music keeps its stereo, 48 kHz 16-bit. Were
 //   their sum to clip, the whole mix is turned down by one gain, said: render.mjs sets the loudness
 //   after, so only the balance made here matters.
@@ -35,14 +36,32 @@
 // under the voice the music sat while it spoke, and while it did not. A music track shorter than the
 // mix is said, and the rest is silence: pick a longer track, a later --at, or a shorter film.
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { pcm, wav } from './narrate.mjs';
 
 const RATE = 48000, FRAME = 480; // 10 ms frames for the envelope
 const argv = process.argv.slice(2);
 const arg = (n, d = null) => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] != null ? argv[i + 1] : d; };
 const stop = (code, m) => { console.error(`mix.mjs: ${m}`); process.exit(code); };
+if (argv[0] === '--selftest') { // the length: the effects outlast the voice, an explicit --length wins and says what it cuts
+  const T = mkdtempSync(join(tmpdir(), 'mix-selftest-')), tone = Int16Array.from({ length: Math.round(1.6 * RATE) }, (_, i) => Math.round(6000 * Math.sin(i * 0.05) * Math.sin(i * 0.0007)));
+  const fx = new Int16Array(4 * RATE); for (let i = 0; i < 400; i++) fx[Math.round(3.2 * RATE) + i] = 9000; // a click at 3.2 s, after a 1.6 s voice
+  writeFileSync(join(T, 'v.wav'), wav(tone)); writeFileSync(join(T, 'fx.wav'), wav(fx));
+  spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'anoisesrc=d=6:c=pink:a=0.1', '-ac', '2', '-ar', '48000', join(T, 'm.wav')]);
+  const mix = (...extra) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--voice', join(T, 'v.wav'), '--music', join(T, 'm.wav'), '--sfx', join(T, 'fx.wav'), '--out', join(T, 'o.wav'), ...extra], { encoding: 'utf8' });
+  const secs = () => (readFileSync(join(T, 'o.wav')).length - 44) / 4 / RATE;
+  const a = mix(), sa = secs(), b = mix('--length', '2.5'), sb = secs();
+  const cases = [
+    ['without --length the mix runs as long as the effects: a click after the voice is in it', a.status === 0 && Math.abs(sa - 4) < 0.01],
+    ['an explicit --length wins', b.status === 0 && Math.abs(sb - 2.5) < 0.01],
+    ['  and says the effects were cut', /cuts the effects/.test(b.stdout) && !/cuts the effects/.test(a.stdout)],
+  ];
+  let bad = 0; for (const [n, ok] of cases) { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'}  ${n}`); }
+  rmSync(T, { recursive: true, force: true }); console.log(bad ? `\n${bad} failed` : '\nall passed'); process.exit(bad ? 1 : 0);
+}
 const VOICE = arg('--voice'), MUSIC = arg('--music'), OUT = arg('--out');
 if (!VOICE || !MUSIC || !OUT) stop(2, 'usage: mix.mjs --voice narration.wav --music track.mp3 --out mix.wav [--at <s>] [--under 14] [--lift 6] [--length <s>] [--tail <s>] [--fade 1.5] [--sfx sfx.wav] [--sfx-gain 0]');
 const SFX = arg('--sfx'), SFX_GAIN = Number(arg('--sfx-gain', 0)), AT = Number(arg('--at', 0)), UNDER = Number(arg('--under', 14)), LIFT = Number(arg('--lift', 6)), FADE = Number(arg('--fade', 1.5)), TAIL = Number(arg('--tail', 0));
@@ -66,7 +85,15 @@ const voice = pcm(resolve(VOICE));
 // The voice goes into both channels at full level, which R128 hears 3 LU louder than the same samples
 // as mono: it is measured as it will be heard, both channels, or --under would come out 3 LU too far.
 const dual = (mono) => { const s = new Int16Array(mono.length * 2); for (let i = 0; i < mono.length; i++) s[i * 2] = s[i * 2 + 1] = mono[i]; return s; };
-const len = Math.round((arg('--length') != null ? Number(arg('--length')) : voice.length / RATE + TAIL) * RATE);
+// sfx.mjs's sounds, in both channels, on the film's clock (read before the length: they can run past the voice)
+const sfx = SFX ? pcm(resolve(SFX)) : null, sg = 10 ** (SFX_GAIN / 20);
+if (sfx && !sfx.some((x) => x !== 0)) stop(3, `${SFX} is silent`);
+// the mix is as long as the voice (and --tail), or as the effects when they run past it (a click after the last word); --length wins either way
+const len = Math.round((arg('--length') != null ? Number(arg('--length')) : Math.max(voice.length / RATE + TAIL, sfx ? sfx.length / RATE : 0)) * RATE);
+if (sfx && arg('--length') != null) {
+  let last = sfx.length - 1; while (last >= 0 && sfx[last] === 0) last--;
+  if (last >= len) console.log(`--length ${(len / RATE).toFixed(2)} s cuts the effects: the track has sound until ${((last + 1) / RATE).toFixed(2)} s`);
+}
 if (!(len > RATE)) stop(2, `a mix of ${(len / RATE).toFixed(2)} s: give it a voice, or --length, of a second or more`);
 const music = pcm(resolve(MUSIC), 2, ['-ss', String(AT), '-t', String(len / RATE)]);
 const have = music.length / 2;
@@ -106,9 +133,6 @@ for (let i = 0; i < len; i++) {
   const f = i / FRAME, a = Math.min(n - 1, Math.floor(f)), b = Math.min(n - 1, a + 1), g = gain[a] + (gain[b] - gain[a]) * (f - a);
   lin[i] = i < have ? 10 ** (g / 20) * Math.max(0, Math.min(1, i / inN, (len - i) / fadeN, (have - i) / inN)) : 0;
 }
-// sfx.mjs's sounds, in both channels, on the film's clock
-const sfx = SFX ? pcm(resolve(SFX)) : null, sg = 10 ** (SFX_GAIN / 20);
-if (sfx && !sfx.some((x) => x !== 0)) stop(3, `${SFX} is silent`);
 // the sum, in floats, the voice in both channels; one gain down for the whole of it, were it to clip
 const mix = new Float32Array(len * 2);
 let peak = 0;

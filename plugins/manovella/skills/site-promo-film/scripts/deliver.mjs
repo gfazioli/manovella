@@ -115,7 +115,10 @@ function workRoot() {
 const WORK_ROOT = workRoot();
 const DRY = process.env.DRY === '1';
 
-const fail = (msg) => { console.error('refused: ' + msg); process.exit(1); };
+// A refusal is thrown and said at the command's boundary (the bottom of this file), so every try/finally on the way up runs:
+// a failed mux leaves no temporary folder behind
+class Refusal extends Error {}
+const fail = (msg) => { throw new Refusal(msg); };
 const run = (cmd, argv, opts = {}) => spawnSync(cmd, argv, { encoding: 'utf8', ...opts });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
@@ -235,6 +238,36 @@ function faststart(file) {
   } finally { closeSync(fd); }
   return null;
 }
+/** The ids of the tracks the file's chapters are kept in: the `chap` references of its `trak`s' `tref` boxes. A Set (empty when there are
+ *  none), or null when the file is not an ISO one or its `moov` cannot be read. */
+function chapterRefs(file) {
+  const total = statSync(file).size, h = Buffer.alloc(16), fd = openSync(file, 'r'), ids = new Set();
+  const visit = (b, from, to) => {
+    for (let at = from; at + 8 <= to;) {
+      const size = b.readUInt32BE(at), type = b.toString('latin1', at + 4, at + 8);
+      if (size < 8) return;
+      if (type === 'trak' || type === 'tref') visit(b, at + 8, Math.min(to, at + size));
+      else if (type === 'chap') for (let q = at + 8; q + 4 <= Math.min(to, at + size); q += 4) ids.add(b.readUInt32BE(q));
+      at += size;
+    }
+  };
+  try {
+    for (let at = 0, n = 0; at + 8 <= total && n < 64; n++) {
+      readSync(fd, h, 0, 16, at);
+      let size = h.readUInt32BE(0), head = 8; const type = h.toString('latin1', 4, 8);
+      if (n === 0 && type !== 'ftyp') return null;
+      if (size === 1) { size = Number(h.readBigUInt64BE(8)); head = 16; } else if (size === 0) size = total - at;
+      if (type === 'moov') {
+        if (size > 1 << 28 || size < head) return null;
+        const b = Buffer.alloc(size - head); readSync(fd, b, 0, b.length, at + head); visit(b, 0, b.length);
+        return ids;
+      }
+      if (size < 8) return null;
+      at += size;
+    }
+  } finally { closeSync(fd); }
+  return null;
+}
 /** What a finished file is, measured on it: the numbers the targets' rules read. */
 function measure(file) {
   const p = probe(file), v = p.streams.find((s) => s.codec_type === 'video'), a = p.streams.find((s) => s.codec_type === 'audio');
@@ -245,12 +278,19 @@ function measure(file) {
   const rate = (r) => { const [n, d] = String(r || '0/1').split('/').map(Number); return d ? n / d : n; };
   // the track a muxer writes for the file's chapters (QuickTime's text track, 'text' as its tag, seen as data or as a subtitle): not a
   // stream of its own to keep or refuse, the chapters themselves are carried by -map_chapters
-  const chapterTrack = (x) => (p.chapters || []).length > 0 && x.codec_tag_string === 'text' && ['data', 'subtitle'].includes(x.codec_type);
+  // It is found by the reference the file makes to it (a `tref`/`chap` box, in the track that has the chapters), never by its tag: in a MOV an
+  // ordinary mov_text subtitle is tagged 'text' too. A file whose boxes cannot be read, with chapters and a text-tagged stream, is not told
+  // apart safely: its repair is refused.
+  const refs = (p.chapters || []).length ? chapterRefs(file) : new Set();
+  const chapterTrack = (x) => !!refs && refs.has(Number(x.id));
+  const ambiguous = !refs && p.streams.some((x) => x.codec_tag_string === 'text');
   const audios = p.streams.filter((x) => x.codec_type === 'audio');
   if (audios.length > 1) fail(`${file}: ${audios.length} audio streams, and only the first is measured or repaired. Re-export with a single audio track, or deliver without --for`);
   const sar = (() => { const [n, d] = String(v.sample_aspect_ratio || '1:1').split(':').map(Number); return n > 0 && d > 0 ? n / d : 1; })();
-  const f = { sar, color: { space: v.color_space, primaries: v.color_primaries, trc: v.color_transfer, range: v.color_range }, streams: p.streams.map((x) => (chapterTrack(x) ? 'chapters' : x.codec_type)), keep: p.streams.filter((x) => !chapterTrack(x) && ['video', 'audio', 'subtitle'].includes(x.codec_type)).map((x) => x.index), gif, duration: Number(p.format.duration) || 0, vbitrate: Number(v.bit_rate) || (Number(p.format.bit_rate) ? Number(p.format.bit_rate) : null), bytes: statSync(file).size, width: v.width, height: v.height, codec: v.codec_name, profile: v.profile, pix_fmt: v.pix_fmt,
-    fps: Math.max(rate(v.avg_frame_rate), rate(v.r_frame_rate), gif ? 0 : presentationRate(file)), audio: a ? { codec: a.codec_name } : null, faststart: gif ? null : faststart(file), loud: a ? loudOf(file) : null, frames: null };
+  const f = { sar, color: { space: v.color_space, primaries: v.color_primaries, trc: v.color_transfer, range: v.color_range }, ambiguous, streams: p.streams.map((x) => (chapterTrack(x) ? 'chapters' : x.codec_type)), keep: p.streams.filter((x) => !chapterTrack(x) && ['video', 'audio', 'subtitle'].includes(x.codec_type)).map((x) => x.index), gif, duration: Number(p.format.duration) || 0, vbitrate: Number(v.bit_rate) || (Number(p.format.bit_rate) ? Number(p.format.bit_rate) : null), bytes: statSync(file).size, width: v.width, height: v.height, codec: v.codec_name, profile: v.profile, pix_fmt: v.pix_fmt,
+    // the rate it is PRESENTED at, from its packets' timestamps, when they can be read; the stream's own fields (an average, a
+    // nominal rate: r_frame_rate is 60/1 for a clip that alternates 33 and 50 ms) only as the fallback
+    fps: (gif ? 0 : presentationRate(file)) || Math.max(rate(v.avg_frame_rate), rate(v.r_frame_rate)), audio: a ? { codec: a.codec_name } : null, faststart: gif ? null : faststart(file), loud: a ? loudOf(file) : null, frames: null };
   // a GIF's frames, counted by reading its packets (its nb_frames is not in the header): only a GIF's rules ask
   if (gif) f.frames = Number(run('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file]).stdout.trim()) || Number(v.nb_frames) || 0;
   return f;
@@ -310,6 +350,7 @@ function repairBlockers(f, need) {
   if (need.fps && (['space', 'primaries', 'trc'].some((k) => f.color[k] !== 'bt709') || f.color.range === 'pc')) why.push(`colour tagged ${[f.color.space, f.color.primaries, f.color.trc].map((x) => x || 'none').join('/')}${f.color.range === 'pc' ? ', full range' : ''}, not BT.709 limited: re-encoding the frame rate would re-tag it. Re-export as BT.709 (render.mjs does), or deliver without --for`);
   const n = (t) => f.streams.filter((x) => x === t).length;
   if (n('data') || n('attachment')) why.push('data or attachment streams the copy would drop: re-export without them, or deliver without --for');
+  if (f.ambiguous) why.push('its chapter track cannot be told from a subtitle (the file\'s boxes could not be read): re-export it as an .mp4 with render.mjs, or deliver without --for');
   if (n('video') > 1) why.push('more than one video stream (a cover picture?): re-export with one, or deliver without --for');
   return why;
 }
@@ -331,11 +372,12 @@ function checkTarget(file, target, fixTo = null) {
     // written under a name of its own and moved into place only once it passes: a copy that fails is never left where the
     // wanted one goes (it would also block the next try)
     const work = mkdtempSync(join(dirname(fixTo), '.fixing-')), tmp = join(work, `copy${extname(fixTo)}`); // a name nobody can predict, in a folder of its own
-    fixCopy(file, tmp, target.fix, need);
-    const g = measure(tmp), again = rules.map((r) => ({ r, ok: r.ok(g) }));
-    for (const { r, ok } of again.filter((x) => failed.some((y) => y.r === x.r) || !x.ok)) console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${r.label.padEnd(w)}  ${String(r.value(g)).padEnd(16)} (limit: ${r.limit}) measured on the fixed copy`);
-    const left = again.filter((x) => !x.ok).map(({ r }) => `${basename(file)} (fixed): ${r.label} ${r.value(g)}, ${r.limit}`);
-    try {
+    let left;
+    try { // the whole repair is inside the cleanup: a mux that fails, or a measure that cannot read the copy, throws through here
+      fixCopy(file, tmp, target.fix, need);
+      const g = measure(tmp), again = rules.map((r) => ({ r, ok: r.ok(g) }));
+      for (const { r, ok } of again.filter((x) => failed.some((y) => y.r === x.r) || !x.ok)) console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${r.label.padEnd(w)}  ${String(r.value(g)).padEnd(16)} (limit: ${r.limit}) measured on the fixed copy`);
+      left = again.filter((x) => !x.ok).map(({ r }) => `${basename(file)} (fixed): ${r.label} ${r.value(g)}, ${r.limit}`);
       if (!left.length) {
         // published without replacing: a hard link fails if the name has appeared meanwhile (a copy that fails the same way, where links are not made)
         try { linkSync(tmp, fixTo); } catch (e) { if (e.code === 'EEXIST') fail(`${fixTo} appeared while the copy was made: nothing was written over it`); copyFileSync(tmp, fixTo, constants.COPYFILE_EXCL); }
@@ -782,6 +824,13 @@ function selftest() {
         writeFileSync(join(X, 'chapters.txt'), ';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=Intro\n');
         ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', ...snd(4), '-i', join(X, 'chapters.txt'), '-map', '0:v', '-map', '1:a', '-map_chapters', '2', ...enc.slice(0, 6), '-c:a', 'aac', ...bt709, '-movflags', '+faststart', join(X, 'chap60.mp4')]);
         ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', '-vf', "select='lt(t,0.3)+not(mod(n,6))'", '-fps_mode', 'vfr', ...enc.slice(0, 6), ...bt709, '-movflags', '+faststart', join(X, 'vfr.mp4')]);
+        // a MOV with an ordinary subtitle AND a chapter track, both tagged 'text'; a clip alternating 33 and 50 ms between frames (r_frame_rate says 60/1);
+        // a Matroska file with an SRT track, which an MP4 cannot hold, so its repair fails in the mux
+        writeFileSync(join(X, 'sub.srt'), '1\n00:00:00,000 --> 00:00:01,500\nHello\n'); writeFileSync(join(X, 'chapters.txt'), ';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=Intro\n');
+        ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', ...snd(4), '-i', join(X, 'sub.srt'), '-i', join(X, 'chapters.txt'), '-map', '0:v', '-map', '1:a', '-map', '2:s', '-map_chapters', '3', ...enc.slice(0, 6), '-c:a', 'aac', '-c:s', 'mov_text', ...bt709, '-movflags', '+faststart', join(X, 'ms.mov')]);
+        ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', '-vf', "select='eq(mod(n,5),0)+eq(mod(n,5),2)'", '-fps_mode', 'vfr', ...enc.slice(0, 6), '-movflags', '+faststart', join(X, 'vfr3350.mp4')]);
+        ff([...vid, ...snd(4), '-i', join(X, 'sub.srt'), '-map', '0:v', '-map', '1:a', '-map', '2:s', ...enc.slice(0, 6), '-c:a', 'aac', '-c:s', 'subrip', join(X, 'bad.mkv')]);
+        mkdirSync(join(X, 'mkvout'));
         ff(['-i', join(X, 'loud.mp4'), '-c', 'copy', '-timecode', '01:00:00:00', '-movflags', '+faststart', join(X, 'tc.mp4')]);
         writeFileSync(join(X, 'sub.srt'), '1\n00:00:00,000 --> 00:00:01,500\nHello\n');
         ff(['-i', join(X, 'loud.mp4'), '-i', join(X, 'sub.srt'), '-map', '0', '-map', '1', '-c', 'copy', '-c:s', 'mov_text', '-movflags', '+faststart', join(X, 'loud-sub.mp4')]);
@@ -811,6 +860,11 @@ function selftest() {
       ['a chaptered film: its chapter track is not a stream to refuse, the chapters are kept, nothing extra is added', 0, 'measured on the fixed copy', ['check', join(T, 'xt', 'chap60.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'chap60-fixed.mp4')]],
       ['  the repaired copy has its chapter, and one video and one audio stream besides the chapter track', 'check', () => { const p = JSON.parse(run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_chapters', join(T, 'xt', 'chap60-fixed.mp4')]).stdout); const c = (t) => p.streams.filter((x) => x.codec_type === t).length; return p.chapters.length === 1 && p.chapters[0].tags.title === 'Intro' && c('video') === 1 && c('audio') === 1 && c('subtitle') === 0; }],
       ['a variable-rate file that presents 60 frames a second fails the frame rate whatever its average says', 1, 'FAIL  frame rate', ['check', join(T, 'xt', 'vfr.mp4'), '--for', 'x']],
+      ['a MOV\'s ordinary subtitle is not taken for the chapter track: it is kept, and so are the chapters', 0, 'measured on the fixed copy', ['check', join(T, 'xt', 'ms.mov'), '--for', 'x', '--fix', join(T, 'xt', 'ms-fixed.mp4')]],
+      ['  the repaired copy has its subtitle (one) and its chapter', 'check', () => { const p = JSON.parse(run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_chapters', join(T, 'xt', 'ms-fixed.mp4')]).stdout); return p.chapters.length === 1 && p.streams.filter((x) => x.codec_name === 'mov_text').length === 1; }],
+      ['a clip that alternates 33 and 50 ms between frames is judged on its packets (30 fps), not on r_frame_rate (60/1)', 0, "all of X's limits are met", ['check', join(T, 'xt', 'vfr3350.mp4'), '--for', 'x']],
+      ['a mux that fails leaves no temporary folder where the copy was to go', 1, 'could not be written', ['check', join(T, 'xt', 'bad.mkv'), '--for', 'x', '--fix', join(T, 'xt', 'mkvout', 'bad.mp4')]],
+      ['  none: the folder is empty', 'check', () => readdirSync(join(T, 'xt', 'mkvout')).length === 0],
       ['more than one audio stream is refused, by name', 1, '2 audio streams', ['check', join(T, 'xt', 'two-audio.mp4'), '--for', 'x']],
       ['non-square pixels are held to the displayed aspect and their repair refused', 1, 'non-square pixels', ['check', join(T, 'xt', 'sar.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'sar-fixed.mp4')]],
       ['  and nothing was written', 'check', () => !existsSync(join(T, 'xt', 'sar-fixed.mp4'))],
@@ -877,30 +931,36 @@ function usage() {
 }
 
 const argv = process.argv.slice(2);
-const forAt = argv.indexOf('--for'), forName = forAt >= 0 ? argv.splice(forAt, 2)[1] : null; // --for <target>, out of the way of the rest
-if (forAt >= 0 && !forName) fail(`--for names a target: ${Object.keys(TARGETS).join(', ')}`);
-if (argv[0] === '--selftest') selftest();
-else if (argv[0] === 'check') {
-  if (argv.length < 2 || !forName) usage();
-  const target = targetOf(forName);
-  const fixAt = argv.indexOf('--fix'), fixTo = fixAt >= 0 ? argv.splice(fixAt, 2)[1] : null; // --fix <out>: a copy with its audio fixed, for one file
-  if (fixAt >= 0 && (!fixTo || argv.length !== 2)) fail('check <file> --for <target> --fix <out>: one file, and where its fixed copy goes');
-  if (fixTo && existsSync(fixTo)) fail(`${fixTo} exists: a fixed copy is never written over a file`);
-  if (fixTo && resolve(fixTo) === resolve(argv[1])) fail('--fix writes a new file, never over the one checked');
-  const unmet = argv.slice(1).flatMap((f) => { if (!existsSync(f)) fail(`${f}: no such file`); return checkTarget(resolve(f), target, fixTo && resolve(fixTo)).unmet; });
-  if (unmet.length) { console.error(`\n${unmet.length} limit(s) of ${target.name} not met:\n  ${unmet.join('\n  ')}`); process.exit(1); }
-  console.log(`\nall of ${target.name}'s limits are met`);
-}
-else if (argv[0] === 'trash') {
-  const flags = { kit: null, discard: false, root: null };
-  const rest = [];
-  for (let i = 1; i < argv.length; i++) {
-    if (argv[i] === '--kit') flags.kit = argv[++i];
-    else if (argv[i] === '--discard') flags.discard = true;
-    else if (argv[i] === '--root') flags.root = argv[++i];
-    else rest.push(argv[i]);
+try {
+  const forAt = argv.indexOf('--for'), forName = forAt >= 0 ? argv.splice(forAt, 2)[1] : null; // --for <target>, out of the way of the rest
+  if (forAt >= 0 && !forName) fail(`--for names a target: ${Object.keys(TARGETS).join(', ')}`);
+  if (argv[0] === '--selftest') selftest();
+  else if (argv[0] === 'check') {
+    if (argv.length < 2 || !forName) usage();
+    const target = targetOf(forName);
+    const fixAt = argv.indexOf('--fix'), fixTo = fixAt >= 0 ? argv.splice(fixAt, 2)[1] : null; // --fix <out>: a copy with its audio fixed, for one file
+    if (fixAt >= 0 && (!fixTo || argv.length !== 2)) fail('check <file> --for <target> --fix <out>: one file, and where its fixed copy goes');
+    if (fixTo && existsSync(fixTo)) fail(`${fixTo} exists: a fixed copy is never written over a file`);
+    if (fixTo && resolve(fixTo) === resolve(argv[1])) fail('--fix writes a new file, never over the one checked');
+    const unmet = argv.slice(1).flatMap((f) => { if (!existsSync(f)) fail(`${f}: no such file`); return checkTarget(resolve(f), target, fixTo && resolve(fixTo)).unmet; });
+    if (unmet.length) { console.error(`\n${unmet.length} limit(s) of ${target.name} not met:\n  ${unmet.join('\n  ')}`); process.exit(1); }
+    console.log(`\nall of ${target.name}'s limits are met`);
   }
-  if (rest.length !== 1) usage();
-  trash(rest[0], flags);
-} else if (argv.length) await deliver(argv[0], argv.slice(1), forName && targetOf(forName));
-else usage();
+  else if (argv[0] === 'trash') {
+    const flags = { kit: null, discard: false, root: null };
+    const rest = [];
+    for (let i = 1; i < argv.length; i++) {
+      if (argv[i] === '--kit') flags.kit = argv[++i];
+      else if (argv[i] === '--discard') flags.discard = true;
+      else if (argv[i] === '--root') flags.root = argv[++i];
+      else rest.push(argv[i]);
+    }
+    if (rest.length !== 1) usage();
+    trash(rest[0], flags);
+  } else if (argv.length) await deliver(argv[0], argv.slice(1), forName && targetOf(forName));
+  else usage();
+} catch (e) {
+  if (!(e instanceof Refusal)) throw e;
+  console.error('refused: ' + e.message);
+  process.exit(1);
+}
