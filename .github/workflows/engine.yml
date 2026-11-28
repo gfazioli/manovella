@@ -71,7 +71,7 @@ jobs:
           node "$SKILL/scripts/words.mjs" --selftest && node "$SKILL/scripts/voice.mjs" --setup words
           S="$RUNNER_TEMP/story" && cp "$SKILL"/scripts/words.mjs "$SKILL"/scripts/voice-words.py "$SKILL"/scripts/voice-constraints-torch.txt "$S"/
           cd "$S" && node words.mjs story.json && test "$(grep -c '"words"' narration.js)" = 2
-      - name: blender.mjs (no Blender here: the checks that need none, and the rest skipped)
+      - name: blender.mjs, with no Blender here (the checks that need none; the rest is skipped)
         run: node "$SKILL/scripts/blender.mjs" --selftest
       - name: A 3D still, drawn by three.js in software (no GPU here), and how long it takes
         run: |
@@ -140,7 +140,7 @@ jobs:
         env:
           STUDIO_TEST_IDLE: 240000
         run: node "$SKILL/studio/selftest.mjs" --roots "$GITHUB_WORKSPACE/.." --shots "$RUNNER_TEMP/shots"
-      - name: blender.mjs (no Blender here: the checks that need none, and the rest skipped)
+      - name: blender.mjs, with no Blender here (the checks that need none; the rest is skipped)
         run: node "$SKILL/scripts/blender.mjs" --selftest
       - name: A 3D still, drawn by three.js in software (no GPU here), and how long it takes
         run: |
