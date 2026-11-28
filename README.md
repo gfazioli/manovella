@@ -109,6 +109,13 @@ The full catalogue, with every look, format, part and transition in pictures, is
 5. **Delivery**: the finished films leave the work folder for a folder of their own; once the film
    is out, the work folder goes to the Trash after its source is checked safe in the product's kit.
 
+**Effort.** Where the agent has an effort or reasoning setting (Claude Code's `/effort`, Codex's
+`model_reasoning_effort`, the same knob under another name elsewhere): medium for the brief, the
+storyboards and the stills, high for the build. The highest setting costs about three times as much
+and is not better for visuals, as the article behind
+[#2](https://github.com/gfazioli/manovella/issues/2) reports (not measured here): a film gets better
+at the stills, the checks and the review, which the skill makes steps of.
+
 ## Requirements
 
 - **macOS on Apple Silicon**, with Claude Code (Linux and Windows: below).

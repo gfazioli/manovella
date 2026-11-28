@@ -101,6 +101,11 @@ You ask in words, in any language, and nothing renders on its own. Each request 
 message: the skill fills whatever it does not say with a default, asks what it cannot guess, and
 waits for you three times, at the storyboards, at the contact sheet and at the delivery.
 
+Where your agent has an effort or reasoning setting (Claude Code's `/effort`, Codex's
+`model_reasoning_effort`): medium for the storyboards and the stills, high for the build. The
+highest setting costs about three times as much and is not better for visuals (reported, not
+measured here: the repository's README says where).
+
 Not sure what to ask? **`/manovella:site-promo-film ?`** is the guided mode: what it makes, these
 examples, then the brief in two rounds of questions, ending with the one-line request that would
 have said it all. `? looks`, `? formats`, `? render` or `? delivery` answer one topic.
