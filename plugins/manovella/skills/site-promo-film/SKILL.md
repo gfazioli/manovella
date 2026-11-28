@@ -753,7 +753,7 @@ Measured while building it:
 
 ## 5 — Build
 
-- **Start from the template**: copy `template/promo.html` (with `film.js`, `fx.js`, `parts.js`, `type.js`) into `src/` and edit that copy. Never write the page from scratch: the template opens and renders as is, and every engine feature is already wired in it.
+- **Start from the template**: copy `template/promo.html` into `src/`, beside the engine files it loads (`film.js`, `fx.js`; `parts.js` and `type.js` only when the page adds their `<script>` tags), and edit that copy. A film in scenes starts from `template/reel.html` instead (§2b). Never write a page from scratch: the template opens and renders as is.
 - One HTML file at the output resolution. `seek(t, opts)` is a pure function of `t`: no
   CSS transitions, no timers, no state between frames. The page exposes
   `window.PROMO_META = { width, height, fps, duration, bpm }` and `window.ready` (a promise
@@ -953,7 +953,7 @@ mv sheet sheet-v1 && node render.mjs sheet sheet                # after a fix: t
 node contact.mjs --compare before=sheet-v1 after=sheet ab.png    # and each one before and after it
 ```
 
-`--compare` lays out stills of one size: with several aspects (16:9 and 1:1), run it once per aspect.
+`--compare` takes one size per call: with several aspects (16:9 and 1:1), run it once per aspect.
 
 Look at every frame yourself first: cramped, off-grid, illegible at that zoom, clip
 remnants (descenders, cut glyphs), slivers at the frame edge, empty holds, a ripple
