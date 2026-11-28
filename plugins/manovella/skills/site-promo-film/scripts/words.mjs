@@ -35,9 +35,11 @@ import { MLX, python, runWords, WORD_MODELS } from './voice.mjs';
 import { pcm, shown, stepName } from './narrate.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const METHOD = 'letters+onsets-3'; // part of a step's key: the matching or the edges changed, so the words are made again
+const METHOD = 'letters+onsets-4'; // part of a step's key: the matching or the edges changed, so the words are made again
 const LETTER = /[\p{L}\p{N}]/u;
-const letters = (s) => [...String(s).normalize('NFC').toLowerCase()].filter((c) => LETTER.test(c)).join('');
+/** A text's letters and digits, one array element per CODE POINT (a character outside the basic plane is one, not two): every index below is one. */
+const cps = (s) => [...String(s).normalize('NFC').toLowerCase()].filter((c) => LETTER.test(c));
+const letters = (s) => cps(s).join('');
 
 /** The words of a sentence: split on whitespace, except where the script has none between words (Japanese, Chinese, Thai):
  *  there Intl.Segmenter finds them (a dictionary's, so "設定を開く。" is 設定 / を / 開く), in `lang`'s locale. */
@@ -54,20 +56,20 @@ export function splitWords(text, lang = null) {
  *  run of letters, in order), so a word heard as two, two as one, or misspelt, still lands where it is said; a known
  *  word with no letter heard gets a time between its neighbours', in proportion to its letters.
  *  Returns { words: [{ w, t0, t1 }], coverage } (coverage: the share of the sentence's letters that were heard). */
-export function alignWords(known, heard, lang = null) {
+export function alignWords(known, heard, lang = null, limit = Infinity) {
   const words = splitWords(known, lang);
-  const k = words.map(letters), K = k.join('');
+  const k = words.map(cps), K = k.flat();
   // every heard letter gets a time: spread evenly over its word's own span
   const H = [], ht = [], hs = []; // hs: a letter that starts a heard word
   for (const h of heard) {
-    const l = [...letters(h.w)];
+    const l = cps(h.w);
     l.forEach((c, i) => { H.push(c); hs.push(i === 0); ht.push([h.t0 + ((h.t1 - h.t0) * i) / l.length, h.t0 + ((h.t1 - h.t0) * (i + 1)) / l.length]); });
   }
   // the longest common subsequence of the two letter strings, by dynamic programming (a sentence is a few hundred letters)
   // A letter that starts a word, matched to one that starts a heard word, counts a little more: of two equal runs of
   // letters, the one that keeps the words whole wins ("one three" heard for "one two three" must not lend two its t).
   const n = K.length, m = H.length, L = Array.from({ length: n + 1 }, () => new Float32Array(m + 1));
-  const ks = []; k.forEach((w) => [...w].forEach((_, o) => ks.push(o === 0)));
+  const ks = []; k.forEach((w) => w.forEach((_, o) => ks.push(o === 0)));
   const gain = (i, j) => 1 + (ks[i] && hs[j] ? 0.4 : 0);
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = Math.max(L[i + 1][j], L[i][j + 1], K[i] === H[j] ? L[i + 1][j + 1] + gain(i, j) : 0);
   const at = new Array(n).fill(-1); // the heard letter each known letter is matched to; a match only where skipping the letter would lose (a tie goes to the later word)
@@ -87,18 +89,20 @@ export function alignWords(known, heard, lang = null) {
     if (out[i].t0 !== null) continue;
     let a = i; while (out[a].t0 === null && a < out.length - 1) a++;
     const lo = i ? out[i - 1].t1 : 0, hi = out[a].t0 !== null ? out[a].t0 : (heard.length ? heard[heard.length - 1].t1 : lo);
-    const gap = out.slice(i, out[a].t0 === null ? a + 1 : a), total = gap.reduce((s, g) => s + letters(g.w).length, 0);
+    const gap = out.slice(i, out[a].t0 === null ? a + 1 : a), total = gap.reduce((s, g) => s + cps(g.w).length, 0);
     let t = lo;
-    for (const g of gap) { const d = ((hi - lo) * letters(g.w).length) / total; g.t0 = t; g.t1 = t + d; t += d; }
+    for (const g of gap) { const d = ((hi - lo) * cps(g.w).length) / total; g.t0 = t; g.t1 = t + d; t += d; }
     i += gap.length - 1;
   }
+  // nothing past the end of the recording: a word's estimated end, or a word placed after one, can run over it
+  for (const o of out) { o.t0 = Math.min(o.t0, limit); o.t1 = Math.min(o.t1, limit); }
   // in order, never overlapping, and no word ends before it starts
   for (let i = 0; i < out.length; i++) {
     if (i && out[i].t0 < out[i - 1].t0) out[i].t0 = out[i - 1].t0;
     if (out[i].t1 < out[i].t0) out[i].t1 = out[i].t0;
   }
   const r = (x) => +x.toFixed(3);
-  return { words: out.map((o) => ({ w: o.w, t0: r(o.t0), t1: r(o.t1), m: o.m, h1: o.h1 })), coverage: n ? matched / n : 1 };
+  return { words: out.map((o) => ({ w: o.w, t0: r(o.t0), t1: r(o.t1), m: o.m, h1: o.h1 })), coverage: n ? matched / n : 1, estimated: out.filter((o) => !o.m).map((o) => o.w) }; // estimated: words nothing was heard of, placed between their neighbours
 }
 
 /** Each word's edges pulled onto the sound itself. Whisper's times come from attention, 20 ms apart, and a word after a
@@ -182,6 +186,9 @@ function selftest() {
       const d = Buffer.alloc(8); d.write('data', 0); d.writeUInt32LE(32000, 4);
       writeFileSync(f, Buffer.concat([h, fmt, list, d, data])); const t = wavSeconds(f, 16000); rmSync(dir, { recursive: true, force: true }); return t === 1;
     }],
+    ['a word placed by estimate never lands after the recording ends, and is reported ("Preferences now", "Pref" heard last)', () => { const a = alignWords('Open Preferences now', heard('Open@0.1 Pref@3.6'), 'en', 4); return a.words.every((w) => w.t0 <= 4 && w.t1 <= 4) && a.estimated.join() === 'now' && a.coverage < 0.9; }],
+    ['code points: a character outside the basic plane (𠮷野) is one letter, so it matches whole', () => { const a = alignWords('𠮷野家', heard('𠮷野家@0.5'), 'ja'); return a.coverage === 1 && near(a.words[0].t0, 0.5); }],
+    ['  and heard exactly, 𠮷野 against 𠮷野 is 100 %, not 33 %', () => alignWords('𠮷野', heard('𠮷野@0')).coverage === 1],
     ['no words heard gives times for all, in order', () => { const a = alignWords('a b c', []); return a.words.length === 3 && a.words.every((w) => Number.isFinite(w.t0)); }],
     ['refine: a start in the silence before a word moves onto its sound', () => { const x = Int16Array.from({ length: 2 * RATE }, (_, i) => burst(0.5, 0.8)(i)), r = refine([{ w: 'a', t0: 0.2, t1: 0.9 }], x); return near(r[0].t0, 0.5) && near(r[0].t1, 0.8); }],
     ['refine: a start already in sound does not move', () => { const x = Int16Array.from({ length: 2 * RATE }, (_, i) => burst(0, 1)(i)), r = refine([{ w: 'a', t0: 0.3, t1: 0.9 }], x); return near(r[0].t0, 0.3); }],
@@ -239,7 +246,8 @@ function main() {
       if (err) stop(3, err);
       const heard = JSON.parse(readFileSync(res, 'utf8'));
       todo.forEach((t, i) => {
-        const a = alignWords(t.text, heard[i].words, lang);
+        const a = alignWords(t.text, heard[i].words, lang, t.dur);
+        if (a.estimated.length) console.log(`${t.name}: WARNING: nothing was heard of ${a.estimated.map((w) => '"' + w + '"').join(', ')}: placed by estimate between its neighbours, not by sound`);
         steps[t.name] = { key: t.key, rec: createHash('sha1').update(readFileSync(t.wav)).digest('hex'), say: t.text, dur: t.dur, heard: heard[i].text, coverage: +a.coverage.toFixed(3), words: refine(a.words, pcm(t.wav)) };
       });
     } finally { rmSync(scratch, { recursive: true, force: true }); }

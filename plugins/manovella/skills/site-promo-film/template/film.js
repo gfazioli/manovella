@@ -787,8 +787,12 @@ void main(){
     const step = N.steps.find((s) => s.id === id || s === id);
     if (!step) throw new Error(`FILM.word: no step "${id}" (${N.steps.map((s) => s.id).join(', ')})`);
     if (!step.words) throw new Error(`FILM.word: step "${step.id}" has no word times: run words.mjs on the story, then narrate.mjs`);
-    const norm = (x) => String(x).normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
-    const hit = typeof query === 'number' ? step.words[query] : step.words.filter((w) => norm(w.w) === norm(query))[nth];
+    // the spelling as written first ("è" is not "e"), accents folded only when no word is spelled that way
+    const exact = (x) => String(x).normalize('NFC').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    const fold = (x) => String(x).normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+    let hit;
+    if (typeof query === 'number') hit = step.words[query];
+    else { let m = step.words.filter((w) => exact(w.w) === exact(query)); if (!m.length) m = step.words.filter((w) => fold(w.w) === fold(query)); hit = m[nth]; }
     if (!hit) throw new Error(`FILM.word: no word ${JSON.stringify(query)}${typeof query === 'number' ? '' : ` (#${nth})`} in step "${step.id}": ${step.words.map((w) => w.w).join(' ')}`);
     return hit.t;
   }
