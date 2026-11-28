@@ -128,8 +128,9 @@ at the stills, the checks and the review, which the skill makes steps of.
 - **Blender, optional**: only to make a 3D model ready for a film (any of .blend, .fbx, .obj, .stl,
   .ply, .usd, .gltf into a GLB) or to render a hero shot. Free; a download of about 400 MB, 1 GB
   installed (`brew install --cask blender`, or blender.org). Blender 4.2 LTS or later; tried with 4.2.23 and 5.3.0 on
-  macOS. A film whose model is already a GLB needs none: three.js is in the kit (647 KB, MIT),
-  nothing is downloaded for it.
+  macOS. A film whose model is already an uncompressed GLB or glTF needs none: three.js is in the kit
+  (647 KB, MIT), nothing is downloaded for it; a Draco- or meshopt-compressed GLB goes through
+  `blender.mjs prepare` first (the kit carries no decoder).
 - **Voices, optional**: Python 3.13 (`brew install python@3.13`) and, once per Mac,
   `node <skill>/scripts/voice.mjs --setup` (a 600 MB environment in `~/.local/share/film-voice`;
   each model is downloaded at its first use: Chatterbox 3 GB, Orpheus 3.5 GB, Kokoro 330 MB, which

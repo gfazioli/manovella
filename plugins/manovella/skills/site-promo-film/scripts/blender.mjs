@@ -129,7 +129,7 @@ function findBlender(env = process.env, settings = readSettings()) {
     throw new Stop(`Blender is not installed here (looked for ${tried.join(', ') || 'blender on the PATH'}).\n`
       + `It is free (GPL), a download of about 400 MB, 1 GB installed: ${INSTALL}.\n`
       + 'Installed somewhere else: name it with MANOVELLA_BLENDER=<path>, or "blender": "<path>" in Manovella\'s settings.json.\n'
-      + 'A film whose model is already a GLB needs no Blender: the page draws it with three.js.', 3);
+      + 'A film whose model is already an uncompressed GLB needs no Blender: the page draws it with three.js (a Draco- or meshopt-compressed one goes through prepare).', 3);
   }
   return { bin, from: 'found', version: versionOf(bin) };
 }
