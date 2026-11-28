@@ -265,10 +265,27 @@ async function guessAccent(repo) {
     if (/^#[0-9a-f]{6}$/i.test(j?.theme_color || '')) return { hex: j.theme_color.toUpperCase(), from: `${f} theme_color` };
   }
   const re = /--(?:[a-z]+-)?(?:brand|accent|primary)(?:-color)?(?:-500)?\s*:\s*(#[0-9a-fA-F]{6})\b/;
-  for (const f of files.filter((f) => /\.(css|scss|sass|less)$/.test(f) && !/(^|\/)(vendor|dist|build)\//.test(f)).slice(0, 400)) {
+  const skip = (f) => /(^|\/)(vendor|dist|build|node_modules)\//.test(f);
+  for (const f of files.filter((f) => /\.(css|scss|sass|less)$/.test(f) && !skip(f)).slice(0, 400)) {
     if (!small(f)) continue;
     const m = readFileSync(join(repo, f), 'utf8').match(re);
     if (m) return { hex: m[1].toUpperCase(), from: `${f} ${m[0].split(':')[0].trim()}` };
+  }
+  // a page that styles itself: the <style> blocks of a small HTML page or component, then its theme-color meta
+  const pages = files.filter((f) => /\.(html?|vue|svelte|astro)$/.test(f) && !skip(f)).sort((a, b) => a.split('/').length - b.split('/').length).slice(0, 200).filter(small);
+  const sources = pages.map((f) => [f, readFileSync(join(repo, f), 'utf8')]);
+  for (const [f, text] of sources) {
+    for (const block of text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+      const m = block[1].match(re);
+      if (m) return { hex: m[1].toUpperCase(), from: `${f} ${m[0].split(':')[0].trim()}` };
+    }
+  }
+  for (const [f, text] of sources) {
+    for (const tag of text.matchAll(/<meta\b[^>]*>/gi)) {
+      if (!/\bname\s*=\s*["']theme-color["']/i.test(tag[0])) continue;
+      const m = tag[0].match(/\bcontent\s*=\s*["'](#[0-9a-fA-F]{6})["']/i);
+      if (m) return { hex: m[1].toUpperCase(), from: `${f} theme-color` };
+    }
   }
   return null;
 }
