@@ -21,7 +21,8 @@
  *                           'light' | 'dark' (what 'auto' reads: LOOK.tone); accent [r, g, b] (the studio rig's
  *                           rim light); floor (true: a ground at y = 0 that shows only the shadow), shadow
  *                           (its opacity, 0-1), exposure (1), env (the room light's strength, by rig)
- *   SHOT.load(url, o) → Promise<model>   a .glb. o.fit (1): its longest side in scene units; o.ground (true):
+ *   SHOT.load(url, o) → Promise<model>   a .glb, taken by its file name from the script that holds it (read once),
+ *                           else fetched (a page served over http). o.fit (1): its longest side in scene units; o.ground (true):
  *                           stood on y = 0 and centred on the vertical axis (false: centred in height too)
  *   SHOT.add(object)        a three.js object of your own (THREE.Mesh…), into the scene
  *   SHOT.draw(ctx, pose, o) the scene through `pose`, onto ctx. o.alpha (1), o.shift [x, y] px: the whole
@@ -42,9 +43,13 @@
  *                           front, positive round to its right; pitch up from the horizon; fov vertical.
  *                           scripts/blender.mjs render --pose takes the same four numbers.
  * SPACE.sequence(name) → Promise<seq>   a hero shot rendered by blender.mjs (<script src="<name>/sequence.js">
- *                           first): seq.draw(ctx, t, { x, y, w, h, loop, alpha }) draws frame floor(t × fps) in
- *                           ctx's transform, seq.duration its seconds. Its motion blur is Blender's, inside
- *                           each picture: render it at the film's fps and shutter.
+ *                           first). In an async seek(t): `await seq.prepare(t)`, then seq.draw(ctx, t, { x, y, w,
+ *                           h, loop, alpha }) draws frame floor(t × fps) in ctx's transform; seq.duration is its
+ *                           seconds. Only that frame and the three after it are held: the rest is on disk
+ *                           until its time comes, and a frame drawn without being awaited is refused, never
+ *                           replaced by another (render.mjs awaits seek; name the folder in
+ *                           PROMO_META.inputs, so a resumed render knows its frames). Its motion blur is
+ *                           Blender's, inside each picture: render it at the film's fps and shutter.
  * SPACE.gpu()               what draws WebGL here, as the browser names it (a GPU, or SwiftShader in software)
  *
  * How it stays a film:
@@ -65,14 +70,15 @@
  *   the room alone, nearly shadowless. 'auto' is daylight on a light tone and studio on a dark one.
  * - A preview's share: ?gl=0.5 (the Studio's) renders at that share of the pixels, as fx.js's WebGL
  *   backdrops do. A film's URL has none.
+ * - The film without its 3D: #space=off in the page's address (PAGE='space.html#space=off') draws no
+ *   shot at all, everything else as it is. For an A/B, and for a check that the model is in the picture.
+ * - The shadow is drawn again only when what casts it has moved (the scene's transforms and the key
+ *   light, compared with the draw before): the sixteen subframes of a shot at rest share one shadow.
  *
- * Measured (the demo, space.html, 1920x1080, an M1 Max, Chrome 158): a subframe (seek and capture) takes
- * 46 ms on a plain look, against 38 ms for promo.html: the 3D layer is about 8 ms of it. In software
- * (SwiftShader, what a machine without a GPU draws with; GL=software on this Mac) it takes 163 ms, and
- * the page is ready in 2.8 s, not 0.14: slower, and usable. Half a second at full quality (30 frames of
- * 16 subframes, 3 workers) took 39 to 41 s, twice the same file to the byte; loopcheck is inf. On CI's
- * Linux and Windows runners (no GPU) `render.mjs stills` of one frame takes about 7 s, Chrome's launch
- * included, and loopcheck is inf there too.
+ * Measured on the demo, space.html (1920x1080, an M1 Max, Chrome 158): the same frame after other frames
+ * is the same file; half a second at full quality (30 frames of 16 subframes, 3 workers) took 39 to 41 s,
+ * twice the same file to the byte; loopcheck is inf, on CI's Linux and Windows runners too. What a
+ * subframe costs, on a GPU and in software, is in render.mjs's header (GL=software).
  */
 (function () {
   'use strict';
@@ -81,6 +87,8 @@
   const RAD = Math.PI / 180;
   // a preview's share of the frame's pixels (the Studio's ?gl=), as in fx.js
   const GL_SHARE = (() => { try { const q = Number(new URLSearchParams(location.search).get('gl')); return q >= 0.25 && q < 1 ? q : 1; } catch { return 1; } })();
+  // #space=off: the film without its 3D layer
+  const OFF = (() => { try { return new URLSearchParams(location.hash.slice(1)).get('space') === 'off'; } catch { return false; } })();
 
   const RIGS = {
     //          room   key                                     fill   rim   shadow
@@ -107,6 +115,7 @@
     gl.toneMapping = THREE.NeutralToneMapping;
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFShadowMap;
+    gl.shadowMap.autoUpdate = false; // a shot asks for its shadow again when what casts it has moved (draw, below)
     // the room: three's own procedural studio, baked once into a prefiltered map. No file, no clock.
     const pm = new THREE.PMREMGenerator(gl);
     const env = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
@@ -128,13 +137,13 @@
   async function glbBytes(url) {
     const name = url.split(/[\\/]/).pop().split(/[?#]/)[0];
     const held = (window.SPACE_ASSETS || {})[name];
-    if (held) return bytesOf(held);
+    if (held) { delete window.SPACE_ASSETS[name]; return bytesOf(held); } // read once: the text is let go, the model is in the scene
     try {
       const r = await fetch(url);
       if (!r.ok) throw new Error(`${r.status}`);
       return await r.arrayBuffer();
     } catch (e) {
-      throw new Error(`space: ${url} could not be loaded (${e.message}). A page opened from disk cannot fetch a file: load the model as a script, <script src="${url}.js"></script> (scripts/blender.mjs prepare or embed writes it), before this runs`);
+      throw new Error(`space: ${url} could not be loaded (${e.message}). A page opened from disk cannot fetch a file: load the model as a script, <script src="${url}.js"></script> (scripts/blender.mjs prepare or embed writes it), before this runs. A model is read from its script once: load it once, and keep what load returns`);
     }
   }
   function wrapModel(THREE, gltf, o) {
@@ -213,7 +222,6 @@
       floor.receiveShadow = true;
       scene.add(floor);
     }
-    R.gl.toneMappingExposure = o.exposure ?? 1;
     let height = null; // the default target's: half the first model's height
     let reach = 1; // the largest model's longest side: the key light and its shadow keep that much in
     const light = (k) => {
@@ -221,6 +229,20 @@
       key.position.set(...rig.keyAt.map((v) => v * k));
       Object.assign(sc, { left: -1.8 * k, right: 1.8 * k, top: 1.8 * k, bottom: -1.8 * k, near: 0.5 * k, far: 14 * k });
       sc.updateProjectionMatrix();
+    };
+    // What the shadow depends on, as numbers: every transform in the scene (a turn, a pose, a part moved by
+    // hand, a bone), what is shown and what casts, and the key light with its shadow's reach. When they are
+    // what they were at the draw before, the shadow map this shot's light holds is the one this draw would
+    // make, and it is not drawn again. Read off the scene itself, so nothing has to say that it moved.
+    let cast = null;
+    const moved = () => {
+      scene.updateMatrixWorld();
+      const now = [];
+      scene.traverse((n) => { now.push(...n.matrixWorld.elements, +n.visible, +n.castShadow); if (n.morphTargetInfluences) now.push(...n.morphTargetInfluences); });
+      now.push(sc.left, sc.right, sc.top, sc.bottom, sc.near, sc.far, key.shadow.mapSize.x, key.shadow.radius, +key.castShadow, +key.visible);
+      const same = cast && cast.length === now.length && now.every((v, i) => v === cast[i]);
+      cast = now;
+      return !same;
     };
     const aim = (pose) => {
       const yaw = (pose.yaw ?? 0) * RAD, pitch = (pose.pitch ?? 0) * RAD, d = pose.dist ?? 3, t = pose.target || [0, height ?? 0.5, 0];
@@ -244,12 +266,15 @@
       },
       add(object) { scene.add(object); return object; },
       draw(ctx, pose = {}, d = {}) {
+        if (OFF) return;
         const J = ctx.jitter || [0, 0], s = d.shift || [0, 0];
         aim(pose);
         // the subframe's jitter and the shift, as a window on the frame: the picture moves, the perspective does not
         camera.setViewOffset(W, H, -(J[0] + s[0]), -(J[1] + s[1]), W, H);
         camera.updateProjectionMatrix();
+        // the renderer is every shot's of this size: what is this shot's own is set here, where it is drawn
         R.gl.toneMappingExposure = o.exposure ?? 1;
+        R.gl.shadowMap.needsUpdate = moved();
         R.gl.render(scene, camera);
         ctx.save();
         (ctx.rawSetTransform || ctx.setTransform).call(ctx, 1, 0, 0, 1, 0, 0); // on the pixel grid: the jitter is in the camera
@@ -282,17 +307,48 @@
   async function sequence(name, o = {}) {
     const s = typeof name === 'string' ? (window.SPACE_SEQUENCES || {})[name] : name;
     if (!s) throw new Error(`space: no sequence '${name}': load its script first, <script src="${name}/sequence.js"></script> (scripts/blender.mjs render writes it)`);
-    const dir = o.dir ?? `${s.name}/`;
-    const load = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error(`space: ${src} of the sequence '${s.name}' is missing`)); i.src = src; });
-    const frames = await Promise.all(Array.from({ length: s.frames }, (_, i) => load(`${dir}${String(i + 1).padStart(4, '0')}.png`)));
+    const dir = o.dir ?? `${s.name}/`, AHEAD = 3;
+    // The frame of the moment and the AHEAD after it are held, in as many <img> as that, each given its
+    // next frame when the window moves on: a frame behind the window is let go at once, with no garbage
+    // collection to wait for. Chrome decodes a frame when it is drawn and keeps what it decoded in a cache
+    // of its own, bounded. Measured (the renderer process, resident; 1920x1080 frames drawn in order):
+    // 126 MB at ready whatever the length, where every frame loaded up front was 192 MB for 60 frames and
+    // 464 MB for 240. Once drawn, Chrome's cache keeps some of what it loaded, up to about 400 MB (60
+    // frames: 193 after a pass, 373 after four; 240 frames: 382, then 407), where up front stayed at 196
+    // and 468: more for two seconds played over and over, less from about seven seconds on. Asked to
+    // decode ahead (img.decode(), or an ImageBitmap closed on leaving), the page kept every frame's 8 MB
+    // until a collection that did not come: 670 MB after one pass of 60 frames, 800 after two.
+    const slots = Array.from({ length: AHEAD + 1 }, () => ({ img: new Image(), i: -1, done: false, ready: null, settle: null }));
     const at = (t, loop) => { const i = Math.floor(t * s.fps + 1e-6); return loop ? ((i % s.frames) + s.frames) % s.frames : clamp(i, 0, s.frames - 1); };
+    const holding = (i) => slots.find((h) => h.i === i);
+    const prepare = (t, { loop = false } = {}) => {
+      const i = at(t, loop), keep = [];
+      for (let k = 0; k <= AHEAD; k++) { const j = loop ? (i + k) % s.frames : i + k; if (j < s.frames && !keep.includes(j)) keep.push(j); }
+      for (const j of keep) {
+        if (holding(j)) continue;
+        const h = slots.find((x) => !keep.includes(x.i)), src = `${dir}${String(j + 1).padStart(4, '0')}.png`;
+        h.settle?.(); // whoever still waited for the frame it held: answered, and its draw will say the frame is gone
+        h.i = j; h.done = false;
+        h.ready = new Promise((ok, ko) => {
+          h.settle = ok;
+          h.img.onload = () => { h.done = true; ok(); };
+          h.img.onerror = () => ko(new Error(`space: ${src} of the sequence '${s.name}' is missing, or not a picture`));
+          h.img.src = src; // the frame it held before is let go here
+        });
+        h.ready.catch(() => {}); // said to whoever awaits this frame, not to the console as a promise nobody held
+      }
+      return holding(i).ready;
+    };
+    await prepare(0); // the first frame, before the page is ready
     return {
-      ...s, duration: s.frames / s.fps, images: frames, at,
+      ...s, duration: s.frames / s.fps, at, prepare,
       draw(ctx, t, d = {}) {
-        const img = frames[at(t, d.loop)], w = d.w ?? s.width, h = d.h ?? s.height;
+        const i = at(t, d.loop), h = holding(i), w = d.w ?? s.width, hh = d.h ?? s.height;
+        // never another frame in its place: that would be a film that differs from one render to the next
+        if (!h || !h.done) throw new Error(`space: frame ${i + 1} of the sequence '${s.name}' is not loaded: in seek(t), \`await seq.prepare(t)\` before seq.draw (an async seek: render.mjs awaits it)`);
         ctx.save();
         ctx.globalAlpha *= d.alpha ?? 1;
-        if (window.FILM) window.FILM.draw(ctx, img, d.x ?? 0, d.y ?? 0, w, h); else ctx.drawImage(img, d.x ?? 0, d.y ?? 0, w, h);
+        if (window.FILM) window.FILM.draw(ctx, h.img, d.x ?? 0, d.y ?? 0, w, hh); else ctx.drawImage(h.img, d.x ?? 0, d.y ?? 0, w, hh);
         ctx.restore();
       },
     };

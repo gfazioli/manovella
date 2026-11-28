@@ -19,7 +19,7 @@ canvas{display:block}
 <script>
 'use strict';
 /*
- * A product in 3D: an 8 s loop of one object, the Acme Pod (models/acme.glb, the kit's sample: replace
+ * A product in 3D: an 8 s loop of one object, the Acme Pod (models/acme.glb.js, the kit's sample: replace
  * it with the product's own model, made ready by scripts/blender.mjs prepare). The model turns once,
  * the camera goes to its dial, the dial turns (the model's own animation, set by time), and everything
  * is back at rest on the title card where the loop closes.
@@ -128,7 +128,7 @@ META.checkpoints = [[0, 'title card'], [B(4.4), 'turning'], [B(6.5), 'its far si
 window.ready = (async () => {
   await Promise.all(FONT_FACES.map((f) => document.fonts.load(f)));
   await LOOK.ready;
-  POD = await SHOT.load('models/acme.glb');   // the page is ready only once the model is
+  POD = await SHOT.load('models/acme.glb');   // found in models/acme.glb.js, by its name; the page is ready only once the model is
   POD.tint('Accent', C.accent);               // the product in the brand's colour
   SHOT.scene.updateMatrixWorld(true);
   MARK_AT = new THREE.Box3().setFromObject(POD.part('Mark')).getCenter(new THREE.Vector3());
