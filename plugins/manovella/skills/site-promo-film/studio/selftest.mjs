@@ -219,6 +219,20 @@ const marksOf = (page) => page.evaluate(async () => {
 // a Mac's parts are, META.parts: its top, what it stands on, an iMac's chin): the share of dark samples along the middle of the top and the
 // sides, just inside (`rim`: a device's black glass, a terminal; a window's edge and an iMac's bezel are light), in
 // the middle of the box (`core`: a screen is lit, a terminal is not), the share of aluminium along a MacBook's base
+// The schema's stand-ins that are no frame (words alone, a 3D model): what the stage says it drew when asked for each.
+const standInsOf = (page) => page.evaluate(async () => {
+  const S = (await (await fetch('/api/context', { headers: { 'x-studio-key': new URLSearchParams(location.search).get('k') } })).json()).schema, out = [];
+  for (const st of S.standIns) {
+    const f = await new Promise((ok, no) => {
+      const el = document.createElement('iframe'), late = setTimeout(() => no(new Error(`${st.stage}: the stage never became ready`)), 60000);
+      el.style.cssText = 'position:fixed;left:-9999px;width:480px;height:270px;visibility:hidden';
+      el.onload = () => Promise.resolve(el.contentWindow.ready).then(() => { clearTimeout(late); ok(el); }, (e) => { clearTimeout(late); no(new Error(`${st.stage}: ${e?.message || e}`)); });
+      el.src = `/studio/stage.html?n=${Math.random()}#ui=${st.stage}&look=plain&w=480&h=270`; document.body.append(el);
+    });
+    out.push({ stage: st.stage, product: f.contentWindow.PROMO_META.product }); f.remove();
+  }
+  return out;
+});
 // (`base`), and the box itself, small, to tell one frame's drawing from another's (`sig`: a window and the UI alone
 // are the same app, 3.8 apart on average; one drawn in the other's place is 0). An iMac's own two: `chin`, how much
 // of the band under its display is one flat colour from side to side, and not the bezel's (0 where it is the
@@ -386,7 +400,7 @@ const promo = await wizard('promo', async ({ page, idle, shot }) => {
       if (s.voicePreset && !S.voicePresets.some((p) => p.id === s.voicePreset)) out.push(`recipe ${r.id}: voice preset ${s.voicePreset}`);
     }
     for (const p of S.voicePresets) for (const [k, v] of Object.entries(p.set)) if (!has(k, v)) out.push(`voice preset ${p.id}: ${k} ${v}`);
-    for (const f of S.formats) if (f.stage && f.stage !== 'none' && f.stage !== 'object' && !S.frames.some((x) => x.stage === f.stage)) out.push(`format ${f.id}: a stage the stand-in cannot draw (${f.stage}), so it would fall back to the window`); // stage.html, ui=: words alone, or one of the frames' (each checked to be drawn as itself)
+    for (const f of S.formats) if (f.stage && ![...S.frames, ...S.standIns].some((x) => x.stage === f.stage)) out.push(`format ${f.id}: a stage the stand-in cannot draw (${f.stage}), so it would fall back to the window`); // stage.html, ui=: words alone, or one of the frames' (each checked to be drawn as itself)
     return out;
   });
   check(drift.length === 0, `the schema and the engine name the same looks, styles, marks and transitions, and every recipe is made of them ${drift.join('; ')}`);
@@ -525,6 +539,8 @@ const promo = await wizard('promo', async ({ page, idle, shot }) => {
   const said = (f) => ['rim', 'core', 'base', 'chin', 'stand'].filter((k) => k in f).map((k) => `${k} ${f[k]}`).join(' '); // what was measured of it
   const wrong = drawn.filter((f) => f.product !== f.stage || !f.touched || !is[f.stage]?.(f)).map((f) => `${f.id}: drew ${f.product}${f.touched ? '' : ', touched not as the schema says'}, ${said(f)}`);
   check(drawn.length === SCHEMA.frames.length && wrong.length === 0 && same.length === 0, `device: each of the schema's frames is drawn on the stage as itself, a device as its glass round a lit screen, an iMac as its white bezel over its chin and its stand (${wrong.concat(same).join('; ') || drawn.map((f) => `${f.id} ${said(f)}`).join(', ')})`);
+  const stood = await standInsOf(page);
+  check(stood.length === SCHEMA.standIns.length && stood.every((s) => s.product === s.stage), `stand-ins: each of the schema's stand-ins that is no frame is drawn on the stage as itself (${stood.map((s) => `${s.stage}: ${s.product}`).join(', ')})`);
   const near = await closeLoop(page);
   check(Object.keys(near).length === SCHEMA.frames.length && Object.values(near).every((d) => d.there >= 0.08 && d.seam < 3), `device: seen from near, as its tile and its hover show it, every frame is there from the loop's first moment and its loop is seamless, the device never fading out and in (${Object.entries(near).map(([k, d]) => `${k} ${d.there}/${d.seam}`).join(', ')})`);
   const clear = await subsClear(page);
@@ -555,10 +571,10 @@ const promo = await wizard('promo', async ({ page, idle, shot }) => {
     const d = g.getImageData(0, 0, 24, 24).data, far = (i) => Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) > 60;
     let there = 0;
     for (let i = 0; i < d.length; i += 4) if (far(i)) there++;
-    return { ui: M.product, there: +(there / 576).toFixed(2), by: w.SPACE ? w.SPACE.gpu() : null };
+    return { ui: M.product, there: +(there / 576).toFixed(2), by: w.SPACE ? w.SPACE.gpu() : null }; // by: what drew it, as the browser names it
   });
   await page.click('#steps li[data-step=format] button'); await openFold(page, 'formats'); await fmtCard('Product in 3D'); await fmtCard('Bento'); await fmtCard('Terminal'); await page.click('#next'); await idle();
-  check(solid?.ui === 'object' && solid.there > 0.15 && !!solid.by, `promo: a Product in 3D first, its looks are shown on a 3D model, drawn in its box (${JSON.stringify(solid)})`);
+  check(solid?.ui === 'object' && solid.there > 0.15 && typeof solid.by === 'string' && solid.by !== '' && !/no WebGL/i.test(solid.by), `promo: a Product in 3D first, its looks are shown on a 3D model, drawn in its box (${JSON.stringify(solid)})`);
   check(term?.ui === 'terminal' && term.dark > 0.12 && words?.ui === 'none' && win?.ui === 'window' && win.dark < 0.05, `promo: the looks are shown on the first format's shape: a terminal, the headline alone, else the window (${JSON.stringify({ term, words, win })})`);
   // the film's own device, for the rest of the wizard and the brief: a MacBook
   await page.click('#steps li[data-step=format] button'); await idle();

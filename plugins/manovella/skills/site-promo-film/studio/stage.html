@@ -602,7 +602,8 @@ function drawObject(t, still) {
   const live = !(still || CLOSE);
   POD.turn(live ? 360 * spr(t, 0.9, 0.45, 1) : 0);
   POD.pose('Dial', live ? t - CLICK1 : 0);
-  SHOT.draw(ctx, { yaw: 28, pitch: 15, fov: 30, dist: H / (0.536 * 0.8 * BOX.w * k) }, // 0.536: the frame's height at one unit away, at this field of view
+  const fov = 30, span = 2 * Math.tan(fov * Math.PI / 360); // how much of the scene the frame's height takes in, one unit away
+  SHOT.draw(ctx, { yaw: 28, pitch: 15, fov, dist: H / (span * 0.8 * BOX.w * k) }, // the model's longest side, 1, at 0.8 of the box's width
     { shift: [m.a * cx + m.c * cy + m.e - W / 2, m.b * cx + m.d * cy + m.f - H / 2] });
 }
 /** The stand-in, arriving, at rest or leaving; still: settled and staying, nothing clicked (a cut's two ends). */
