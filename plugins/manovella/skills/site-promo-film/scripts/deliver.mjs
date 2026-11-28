@@ -76,7 +76,7 @@
 //     else trash-cli's trash-put; on Windows the Recycle Bin, through PowerShell.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { closeSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, copyFileSync, linkSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, platform, tmpdir } from 'node:os';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -193,7 +193,8 @@ const TARGETS = {
     video: [
       { label: 'video codec', limit: 'H.264 High', value: (f) => `${f.codec}${f.profile ? ` ${f.profile}` : ''}`, ok: (f) => f.codec === 'h264' && f.profile === 'High', fix: 'render an .mp4 with the default H.264 (no HEVC=1, no CHROMA=444)' },
       { label: 'pixel format', limit: 'yuv420p', value: (f) => f.pix_fmt, ok: (f) => f.pix_fmt === 'yuv420p', fix: 'render without CHROMA=444: 4:4:4 is a master, not a deliverable' },
-      { label: 'frame rate', limit: 'at most 40 fps', value: (f) => `${+f.fps.toFixed(3)} fps`, ok: (f) => f.fps <= 40 + 1e-6, fps: true, fix: 'the delivered copy is written at 30 fps (every other frame of a 60 fps film); for a file not delivered: check <file> --for x --fix <out>' },
+      { label: 'frame rate', limit: 'at most 40 fps', value: (f) => `${+f.fps.toFixed(3)} fps`, ok: (f) => f.fps <= 40.2, fps: true, // 0.5 % over: a file's timestamps are rounded to its timebase, so 40 frames a second measure 40.0x
+        fix: 'the delivered copy is written at 30 fps (every other frame of a 60 fps film); for a file not delivered: check <file> --for x --fix <out>' },
       { label: 'resolution', limit: 'at least 32x32; at most 1920x1200 (1200x1900 upright)', value: (f) => `${f.width}x${f.height}`,
         ok: (f) => f.width >= 32 && f.height >= 32 && (f.width >= f.height ? f.width <= 1920 && f.height <= 1200 : f.width <= 1200 && f.height <= 1900), fix: 'render at SCALE= a size inside it (a 3840x2160 page at SCALE=0.5), or a smaller page' },
       { label: 'aspect ratio', limit: '1:2.39 to 2.39:1 as displayed (width x pixel aspect / height)', value: (f) => `${(f.width * f.sar / f.height).toFixed(2)}:1`, ok: (f) => f.width * f.sar / f.height <= 2.39 + 1e-6 && f.height / (f.width * f.sar) <= 2.39 + 1e-6, fix: 'a page of another shape (X refuses anything wider than 2.39:1 or taller than 1:2.39)' },
@@ -242,14 +243,27 @@ function measure(file) {
   const gif = v.codec_name === 'gif';
   if (!gif && extname(file).toLowerCase() === '.gif') fail(`${file}: named .gif and holds ${v.codec_name}, not a GIF`);
   const rate = (r) => { const [n, d] = String(r || '0/1').split('/').map(Number); return d ? n / d : n; };
+  // the track a muxer writes for the file's chapters (QuickTime's text track, 'text' as its tag, seen as data or as a subtitle): not a
+  // stream of its own to keep or refuse, the chapters themselves are carried by -map_chapters
+  const chapterTrack = (x) => (p.chapters || []).length > 0 && x.codec_tag_string === 'text' && ['data', 'subtitle'].includes(x.codec_type);
   const audios = p.streams.filter((x) => x.codec_type === 'audio');
   if (audios.length > 1) fail(`${file}: ${audios.length} audio streams, and only the first is measured or repaired. Re-export with a single audio track, or deliver without --for`);
   const sar = (() => { const [n, d] = String(v.sample_aspect_ratio || '1:1').split(':').map(Number); return n > 0 && d > 0 ? n / d : 1; })();
-  const f = { sar, color: { space: v.color_space, primaries: v.color_primaries, trc: v.color_transfer, range: v.color_range }, streams: p.streams.map((x) => x.codec_type), gif, duration: Number(p.format.duration) || 0, vbitrate: Number(v.bit_rate) || (Number(p.format.bit_rate) ? Number(p.format.bit_rate) : null), bytes: statSync(file).size, width: v.width, height: v.height, codec: v.codec_name, profile: v.profile, pix_fmt: v.pix_fmt,
-    fps: Math.max(rate(v.avg_frame_rate), rate(v.r_frame_rate)), audio: a ? { codec: a.codec_name } : null, faststart: gif ? null : faststart(file), loud: a ? loudOf(file) : null, frames: null };
+  const f = { sar, color: { space: v.color_space, primaries: v.color_primaries, trc: v.color_transfer, range: v.color_range }, streams: p.streams.map((x) => (chapterTrack(x) ? 'chapters' : x.codec_type)), keep: p.streams.filter((x) => !chapterTrack(x) && ['video', 'audio', 'subtitle'].includes(x.codec_type)).map((x) => x.index), gif, duration: Number(p.format.duration) || 0, vbitrate: Number(v.bit_rate) || (Number(p.format.bit_rate) ? Number(p.format.bit_rate) : null), bytes: statSync(file).size, width: v.width, height: v.height, codec: v.codec_name, profile: v.profile, pix_fmt: v.pix_fmt,
+    fps: Math.max(rate(v.avg_frame_rate), rate(v.r_frame_rate), gif ? 0 : presentationRate(file)), audio: a ? { codec: a.codec_name } : null, faststart: gif ? null : faststart(file), loud: a ? loudOf(file) : null, frames: null };
   // a GIF's frames, counted by reading its packets (its nb_frames is not in the header): only a GIF's rules ask
   if (gif) f.frames = Number(run('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file]).stdout.trim()) || Number(v.nb_frames) || 0;
   return f;
+}
+/** The highest rate a file is PRESENTED at, from its packets' timestamps: the shortest interval between two frames, as a rate. The
+ *  frame-rate fields give an average or a nominal rate, which a variable-rate file (screen recordings, edited phone videos) can
+ *  stay under while its frames come at 60 a second. 0 when there are not two timestamps to compare. */
+function presentationRate(file) {
+  const r = run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time,dts_time', '-of', 'csv=p=0', file], { maxBuffer: 1 << 28 });
+  const t = r.stdout.split('\n').map((l) => { const [p, d] = l.split(','); return Number(p !== 'N/A' && p !== '' ? p : d); }).filter(Number.isFinite).sort((a, b) => a - b);
+  let min = Infinity;
+  for (let i = 1; i < t.length; i++) if (t[i] - t[i - 1] > 1e-6) min = Math.min(min, t[i] - t[i - 1]);
+  return Number.isFinite(min) ? 1 / min : 0;
 }
 /** EBU R128 on a file's audio as it carries it, the true peak with it (4x oversampled): { I, TP } or null. */
 function loudOf(file) {
@@ -280,7 +294,7 @@ function fixCopy(file, out, fix, need) {
       const af = `loudnorm=I=${fix.lufs}:TP=${tp}:LRA=${Math.min(50, Math.max(11, Math.ceil(Number(m.input_lra) || 0)))}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000`;
       audio = ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-af', af];
     }
-    const r = run('ffmpeg', ['-y', '-v', 'error', '-i', file, '-map', '0', '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy', ...video, ...audio, '-movflags', '+faststart', out], { maxBuffer: 1 << 26 });
+    const r = run('ffmpeg', ['-y', '-v', 'error', '-i', file, ...need.keep.flatMap((i) => ['-map', `0:${i}`]), '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy', ...video, ...audio, '-movflags', '+faststart', out], { maxBuffer: 1 << 26 });
     if (r.status !== 0) fail(`${file}: the copy could not be written: ${r.stderr.trim()}`);
     got = need.audio ? loudOf(out) : null;
     if (!need.audio || (got && fix.ok(got))) return got;
@@ -308,7 +322,7 @@ function checkTarget(file, target, fixTo = null) {
   console.log(`${target.name} ${f.gif ? 'GIF' : 'video'}: ${basename(file)}`);
   const w = Math.max(...rules.map((r) => r.label.length)), res = rules.map((r) => ({ r, ok: r.ok(f) })), failed = res.filter((x) => !x.ok);
   for (const { r, ok } of res) console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${r.label.padEnd(w)}  ${String(r.value(f)).padEnd(16)} (limit: ${r.limit})${ok ? '' : `\n        to meet it: ${r.fix}`}`);
-  const need = { audio: failed.some((x) => x.r.audio), fps: failed.some((x) => x.r.fps) };
+  const need = { audio: failed.some((x) => x.r.audio), fps: failed.some((x) => x.r.fps), keep: f.keep };
   const mine = () => failed.map(({ r }) => `${basename(file)}: ${r.label} ${r.value(f)}, ${r.limit}`);
   if (fixTo && target.fix && failed.length && failed.every((x) => x.r.audio || x.r.fps || x.r.copy) && (f.audio || !need.audio)) {
     const blockers = repairBlockers(f, need);
@@ -316,12 +330,17 @@ function checkTarget(file, target, fixTo = null) {
     console.log(`  fixing the copy: ${[need.audio && `audio through loudnorm to ${target.fix.lufs} LUFS (peak aimed at ${target.fix.tp} dBTP)`, need.fps && `video re-encoded at ${target.fix.fps} fps`].filter(Boolean).join(', ')}; every other stream carried over, ${basename(file)} untouched`);
     // written under a name of its own and moved into place only once it passes: a copy that fails is never left where the
     // wanted one goes (it would also block the next try)
-    const tmp = join(dirname(fixTo), `.${basename(fixTo, extname(fixTo))}.fixing${extname(fixTo)}`);
+    const work = mkdtempSync(join(dirname(fixTo), '.fixing-')), tmp = join(work, `copy${extname(fixTo)}`); // a name nobody can predict, in a folder of its own
     fixCopy(file, tmp, target.fix, need);
     const g = measure(tmp), again = rules.map((r) => ({ r, ok: r.ok(g) }));
     for (const { r, ok } of again.filter((x) => failed.some((y) => y.r === x.r) || !x.ok)) console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${r.label.padEnd(w)}  ${String(r.value(g)).padEnd(16)} (limit: ${r.limit}) measured on the fixed copy`);
     const left = again.filter((x) => !x.ok).map(({ r }) => `${basename(file)} (fixed): ${r.label} ${r.value(g)}, ${r.limit}`);
-    if (left.length) rmSync(tmp, { force: true }); else renameSync(tmp, fixTo);
+    try {
+      if (!left.length) {
+        // published without replacing: a hard link fails if the name has appeared meanwhile (a copy that fails the same way, where links are not made)
+        try { linkSync(tmp, fixTo); } catch (e) { if (e.code === 'EEXIST') fail(`${fixTo} appeared while the copy was made: nothing was written over it`); copyFileSync(tmp, fixTo, constants.COPYFILE_EXCL); }
+      }
+    } finally { rmSync(work, { recursive: true, force: true }); }
     return { unmet: left, file: fixTo };
   }
   return { unmet: mine(), file };
@@ -400,7 +419,7 @@ async function deliver(folderArg, specs, target = null) {
           continue;
         }
         const r = checkTarget(it.from, target, join(stage, it.name));
-        if (r.file !== it.from) it.staged = r.file;
+        if (r.file !== it.from) { it.staged = r.file; it.repaired = true; }
         unmet.push(...r.unmet);
       }
       if (unmet.length) { rmSync(stage, { recursive: true, force: true }); fail(`${unmet.length} limit(s) of ${target.name} not met, nothing was copied:\n  ${unmet.join('\n  ')}`); }
@@ -464,7 +483,8 @@ async function deliver(folderArg, specs, target = null) {
   for (const [work, entries] of manifests) {
     const mine = items.filter((it) => it.work === work);
     const kept = entries.filter((e) => !mine.some((it) => it.to === e.to));
-    const now = mine.map((it) => ({ name: it.name, from: it.from, to: it.to, sourceSha: it.sourceSha, sha: sha(it.to) }));
+    // repaired: the delivered file is NOT the render's bytes (frame rate, audio re-encoded): it does not stand for the render
+    const now = mine.map((it) => ({ name: it.name, from: it.from, to: it.to, sourceSha: it.sourceSha, sha: sha(it.to), ...((it.repaired ?? entries.find((e) => e.to === it.to)?.repaired) ? { repaired: true } : {}) }));
     writeFileSync(join(work, '.delivered.json'), JSON.stringify([...kept, ...now], null, 2) + '\n');
   }
   console.log(`\n  ${openLine(folder)}`);
@@ -572,7 +592,10 @@ function trash(workArg, flags) {
   // left with: the manifest records a delivery, not that the copy survived it.
   const manifest = readManifest(work);
   const kept = (e) => typeof e.to === 'string' && existsSync(e.to) && sha(e.to) === e.sha;
-  const delivered = new Set(manifest.filter(kept).map((e) => e.sourceSha));
+  // a repaired copy (made by deliver --for) is not the render: the render's frames or audio are in no delivered file
+  const delivered = new Set(manifest.filter((e) => kept(e) && !e.repaired).map((e) => e.sourceSha));
+  const repairedOnly = new Map(manifest.filter((e) => kept(e) && e.repaired && !delivered.has(e.sourceSha)).map((e) => [e.sourceSha, e.to]));
+  const why = (s, none) => (repairedOnly.has(s) ? `its only delivered form is a repaired copy, which cannot give back what the repair dropped: ${repairedOnly.get(s)}` : gone.has(s) ? `its delivered copy is gone or changed: ${gone.get(s)}` : none);
   const gone = new Map(manifest.filter((e) => !kept(e)).map((e) => [e.sourceSha, e.to]));
   // A page's own folder, not the folder the pages have in common: with an older page kept in
   // another folder that is the whole work folder, and every still and original in it became source.
@@ -607,7 +630,7 @@ function trash(workArg, flags) {
   for (const f of files.filter((x) => isVideo(x) && !DRAFT.test(relative(work, x)))) {
     const s = sha(f);
     if (delivered.has(s)) continue;
-    lost.push(`${relTo(work, f)}  (render, ${gone.has(s) ? `its delivered copy is gone or changed: ${gone.get(s)}` : 'never delivered'})`);
+    lost.push(`${relTo(work, f)}  (render, ${why(s, 'never delivered')})`);
   }
   // What is left is neither source nor a render. A loose file at the top (a poster, notes, a track)
   // must have been delivered; the folders beside the source are counted and shown, not judged: a
@@ -619,7 +642,7 @@ function trash(workArg, flags) {
     if (review(f)) continue;
     const s = sha(f);
     if (delivered.has(s)) continue;
-    lost.push(`${rel}  (loose file, ${gone.has(s) ? `its delivered copy is gone or changed: ${gone.get(s)}` : 'kept nowhere: deliver it, or put it with the source'})`);
+    lost.push(`${rel}  (loose file, ${why(s, 'kept nowhere: deliver it, or put it with the source')})`);
   }
 
   console.log(`${work}  ${mb(kb(work))}`);
@@ -751,9 +774,14 @@ function selftest() {
         ff([...vid, ...snd(4), '-c:v', 'libx264', '-pix_fmt', 'yuv444p', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', join(X, 'y444.mp4')]);
         const bt709 = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1']; // as render.mjs tags it
         ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', ...snd(4), ...enc, ...bt709, '-movflags', '+faststart', join(X, 'fps60.mp4')]);
+        ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=40:d=2', ...snd(4), ...enc, ...bt709, '-movflags', '+faststart', join(X, 'fps40.mp4')]);
         ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', ...snd(4), ...enc, '-colorspace', 'smpte170m', '-color_primaries', 'smpte170m', '-color_trc', 'smpte170m', '-movflags', '+faststart', join(X, 'fps60-601.mp4')]);
         ff(['-i', join(X, 'loud.mp4'), '-i', join(X, 'loud.mp4'), '-map', '0', '-map', '1:a', '-c', 'copy', join(X, 'two-audio.mp4')]);
         ff([...vid, ...snd(17), '-vf', 'setsar=6/5', ...enc.slice(2), '-c:v', 'libx264', '-movflags', '+faststart', join(X, 'sar.mp4')]);
+        // a chaptered 60 fps film as render.mjs writes one (its chapter list as ffmetadata); and a variable-rate one: 60 a second for 0.3 s, then 10
+        writeFileSync(join(X, 'chapters.txt'), ';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=Intro\n');
+        ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', ...snd(4), '-i', join(X, 'chapters.txt'), '-map', '0:v', '-map', '1:a', '-map_chapters', '2', ...enc.slice(0, 6), '-c:a', 'aac', ...bt709, '-movflags', '+faststart', join(X, 'chap60.mp4')]);
+        ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', '-vf', "select='lt(t,0.3)+not(mod(n,6))'", '-fps_mode', 'vfr', ...enc.slice(0, 6), ...bt709, '-movflags', '+faststart', join(X, 'vfr.mp4')]);
         ff(['-i', join(X, 'loud.mp4'), '-c', 'copy', '-timecode', '01:00:00:00', '-movflags', '+faststart', join(X, 'tc.mp4')]);
         writeFileSync(join(X, 'sub.srt'), '1\n00:00:00,000 --> 00:00:01,500\nHello\n');
         ff(['-i', join(X, 'loud.mp4'), '-i', join(X, 'sub.srt'), '-map', '0', '-map', '1', '-c', 'copy', '-c:s', 'mov_text', '-movflags', '+faststart', join(X, 'loud-sub.mp4')]);
@@ -772,6 +800,7 @@ function selftest() {
       ['a video too loud fails on loudness and true peak', 1, 'FAIL  true peak', ['check', join(T, 'xt', 'loud.mp4'), '--for', 'x']],
       ['a video with mdat before moov fails faststart', 1, 'FAIL  faststart', ['check', join(T, 'xt', 'slow-start.mp4'), '--for', 'x']],
       ['a 4:4:4 video fails the pixel format', 1, 'FAIL  pixel format', ['check', join(T, 'xt', 'y444.mp4'), '--for', 'x']],
+      ['a 40 fps video is within the 40 (timestamps rounded to the timebase do not fail it)', 0, "all of X's limits are met", ['check', join(T, 'xt', 'fps40.mp4'), '--for', 'x']],
       ['a 60 fps video, as render.mjs makes it, fails X\'s 40', 1, 'FAIL  frame rate', ['check', join(T, 'xt', 'fps60.mp4'), '--for', 'x']],
       ['  with --fix it is written at 30 fps, measured on the copy', 0, 'measured on the fixed copy', ['check', join(T, 'xt', 'fps60.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'fps60-fixed.mp4')]],
       ['  and the copy has 30 fps, the same seconds, its sound', 'check', () => { const p = (f) => JSON.parse(run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', f]).stdout); const a = p(join(T, 'xt', 'fps60.mp4')), b = p(join(T, 'xt', 'fps60-fixed.mp4')); return b.streams.find((x) => x.codec_type === 'video').avg_frame_rate === '30/1' && Math.abs(a.format.duration - b.format.duration) < 0.1 && b.streams.some((x) => x.codec_type === 'audio'); }],
@@ -779,6 +808,9 @@ function selftest() {
       ['  the fixed copy still has its subtitle stream', 'check', () => run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', join(T, 'xt', 'loud-sub-fixed.mp4')]).stdout.includes('mov_text')],
       ['the repair is moved into place only once it passes: no temporary file is left beside it', 'check', () => !readdirSync(join(T, 'xt')).some((n) => n.includes('.fixing')) && existsSync(join(T, 'xt', 'fps60-fixed.mp4'))],
       ['a file that fails faststart alone is repaired by a remux', 0, 'measured on the fixed copy', ['check', join(T, 'xt', 'slow-start.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'slow-start-fixed.mp4')]],
+      ['a chaptered film: its chapter track is not a stream to refuse, the chapters are kept, nothing extra is added', 0, 'measured on the fixed copy', ['check', join(T, 'xt', 'chap60.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'chap60-fixed.mp4')]],
+      ['  the repaired copy has its chapter, and one video and one audio stream besides the chapter track', 'check', () => { const p = JSON.parse(run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_chapters', join(T, 'xt', 'chap60-fixed.mp4')]).stdout); const c = (t) => p.streams.filter((x) => x.codec_type === t).length; return p.chapters.length === 1 && p.chapters[0].tags.title === 'Intro' && c('video') === 1 && c('audio') === 1 && c('subtitle') === 0; }],
+      ['a variable-rate file that presents 60 frames a second fails the frame rate whatever its average says', 1, 'FAIL  frame rate', ['check', join(T, 'xt', 'vfr.mp4'), '--for', 'x']],
       ['more than one audio stream is refused, by name', 1, '2 audio streams', ['check', join(T, 'xt', 'two-audio.mp4'), '--for', 'x']],
       ['non-square pixels are held to the displayed aspect and their repair refused', 1, 'non-square pixels', ['check', join(T, 'xt', 'sar.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'sar-fixed.mp4')]],
       ['  and nothing was written', 'check', () => !existsSync(join(T, 'xt', 'sar-fixed.mp4'))],
@@ -808,6 +840,14 @@ function selftest() {
       ['  and the delivered file is not the render\'s bytes, and meets the limits', 'check', () => sha(join(D, 'xloud', 'xloud.mp4')) !== sha(join(T, 'xt', 'loud.mp4')) && run(process.execPath, [SELF, 'check', join(D, 'xloud', 'xloud.mp4'), '--for', 'x']).status === 0],
       ['deliver --for x copies a file that passes', 0, 'delivered', [join(D, 'xtarget'), join(T, 'xt', 'xtarget.mp4'), '--for', 'x']],
       ['  and it is there, byte for byte', 'check', () => existsSync(join(D, 'xtarget', 'xtarget.mp4')) && sha(join(D, 'xtarget', 'xtarget.mp4')) === sha(join(T, 'xt', 'xtarget.mp4'))],
+      // a master whose only delivered form is a repaired copy is not safe to trash
+      ['a work folder with a 60 fps render, delivered for X (repaired to 30 fps)', 'do', () => { mkdirSync(join(D, 'rep-work', 'src'), { recursive: true }); put(join(D, 'rep-work', 'src', 'film.html'), readFileSync(join(KF, 'film.html'))); copyFileSync(join(T, 'xt', 'fps60.mp4'), join(D, 'rep-work', 'rep.mp4')); }],
+      ['deliver --for x repairs it', 0, 'measured on the fixed copy', [join(D, 'rep'), join(D, 'rep-work', 'rep.mp4'), '--for', 'x']],
+      ['  and the delivered file is not the render\'s bytes', 'check', () => sha(join(D, 'rep', 'rep.mp4')) !== sha(join(D, 'rep-work', 'rep.mp4')) && JSON.parse(readFileSync(join(D, 'rep-work', '.delivered.json'), 'utf8'))[0].repaired === true],
+      ['trash refuses the work folder: the render\'s only delivered form is a repaired copy', 1, 'only delivered form is a repaired copy', ['trash', join(D, 'rep-work'), '--kit', KF], { DRY: '1' }],
+      ['  --discard lists it and goes on, once the user has seen it', 0, 'repaired copy', ['trash', join(D, 'rep-work'), '--kit', KF, '--discard'], { DRY: '1' }],
+      ['the same render also delivered byte for byte under another name is safe', 'do', () => run(process.execPath, [SELF, join(D, 'rep'), join(D, 'rep-work', 'rep.mp4') + '=rep-master.mp4'], { env: { ...process.env, ...env } })],
+      ['  then trash passes', 0, '0 kept nowhere', ['trash', join(D, 'rep-work'), '--kit', KF], { DRY: '1' }],
       // a real move, where only a CI runner's trash takes it (never a person's): gio or trash-cli, the Recycle Bin
       ...(process.env.CI && process.platform !== 'darwin' ? [['trash moves a folder for real (CI, off macOS)', 0, 'moved to the Trash', ['trash', join(D, 'flat-work'), '--kit', KF]]] : []),
     ];
