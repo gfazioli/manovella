@@ -1,5 +1,5 @@
 # The sample model, built from nothing: the Acme Pod, a small desk device (a shell, a ribbed band, a
-# ring of light, a dial that turns). It is what template/models/acme.glb is exported from, so the
+# ring of light, a dial that turns). It is what template/models/acme.glb.js holds, so the
 # templates, the Studio and the tests have a neutral product to show that is nobody's. It is part of
 # Manovella and under its licence (MIT): no model, texture or scan from anywhere else is in it.
 #

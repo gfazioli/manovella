@@ -9,7 +9,9 @@
 //         --static            drop a model's animation, keep its first frame as plain geometry
 //         --float             centre it in height as well, instead of standing it on the ground
 //   node blender.mjs embed <model.glb>              only the .js beside a GLB that is ready
-//   node blender.mjs sample <out.glb>               the Acme Pod, the kit's sample model, built from blender-acme.py
+//   node blender.mjs sample <out.glb>               the Acme Pod, the kit's sample model, built from blender-acme.py. The
+//                                                   kit keeps only its script (template/models/acme.glb.js: what a page
+//                                                   opened from disk loads); this writes the .glb again beside one
 //   node blender.mjs render <model|scene.blend> <outdir>    a hero shot: <outdir>/0001.png… with alpha, and sequence.js
 //         --seconds 2 | --frames 1-120    how much (a .blend: its own frame range unless given)
 //         --fps 60            the film's (a .blend made at another rate keeps its length: its frames are remapped)
@@ -124,7 +126,12 @@ function versionOf(bin) {
   return m.slice(1, 4).map((x) => Number(x || 0));
 }
 
-// ---------------------------------------------------------------- heat (render.mjs has the same thermometer: change both)
+// ---------------------------------------------------------------- heat
+// thermometer() is a copy of render.mjs's (render.mjs is copied into a film's src/ and imports nothing, so
+// the two cannot share a module): the same sensors, and on macOS the same compiled helper, kept in the
+// same cache folder under the same name, so whichever ran first built it for both. The numbers are the
+// same by copy too (TEMP_MAX 80, back 8 °C under it). The governor itself is not shared: render.mjs holds
+// its own workers between frames; this one writes a file Blender waits on (render(), below).
 const QOS = process.env.QOS || 'utility';
 const THREADS = Math.max(1, Number(process.env.THREADS) || Math.round(cpus().length / 3));
 function thermometer() {
@@ -224,8 +231,13 @@ function embed(glb) {
     + `(window.SPACE_ASSETS = window.SPACE_ASSETS || {})[${JSON.stringify(name)}] = "${readFileSync(glb).toString('base64')}";\n`);
   return out;
 }
-/** A PNG without its text chunks. Blender writes the date into each frame, and Cycles its render times: the
- *  same frame rendered twice was the same pixels in two different files, and a frame said when it was made. */
+/** A PNG without its text chunks, for Cycles' sake. Blender's own stamps (date, time, file, host) are
+ *  switched off at the source, in blender-render.py (every use_stamp_*), and EEVEE then writes none. But
+ *  Cycles adds four fields of its own to every render result, cycles.<ViewLayer>.samples, .total_time,
+ *  .render_time and .synchronization_time, whatever those switches say: tried in Blender 5.3 with every
+ *  use_stamp_* off, with metadata_input set to STRIPS, and saving the result with Image.save_render instead
+ *  of write_still (a PNG's image settings have no metadata option). The times differ at each render, so
+ *  the same frame was the same pixels in two different files. They are taken out here. */
 function plainPNG(file) {
   const b = readFileSync(file), keep = [b.subarray(0, 8)];
   let dropped = false;
@@ -287,45 +299,61 @@ async function prepare(argv, { sample = false } = {}) {
   return { out, glb: g, report: r };
 }
 
+// render's options, each read where it is typed: undefined when it was not given
+function parseFrames(v) {
+  if (!v) return undefined;
+  const m = /^(\d+)(?:-(\d+))?$/.exec(v);
+  if (!m || (m[2] && Number(m[2]) < Number(m[1]))) throw new Stop(`--frames is a frame or a range, 1-120: ${v}`, 2);
+  return [Number(m[1]), Number(m[2] ?? m[1])];
+}
+function parseSize(v) {
+  if (!v) return undefined;
+  const m = /^(\d+)x(\d+)$/.exec(v);
+  if (!m) throw new Stop(`--size is WxH, 1920x1080: ${v}`, 2);
+  return [Number(m[1]), Number(m[2])];
+}
+function parsePose(v) {
+  if (!v) return undefined;
+  const n = v.split(',').map(Number);
+  if (n.length !== 4 || n.some((x) => !Number.isFinite(x))) throw new Stop(`--pose is yaw,pitch,dist,fov: ${v}`, 2);
+  return { yaw: n[0], pitch: n[1], dist: n[2], fov: n[3] };
+}
+function parseTint(list = []) {
+  const tint = {};
+  for (const t of list) {
+    const m = /^(.+)=#?([0-9a-f]{6})$/i.exec(t);
+    if (!m) throw new Stop(`--tint is Material=#RRGGBB: ${t}`, 2);
+    tint[m[1]] = [0, 2, 4].map((i) => parseInt(m[2].slice(i, i + 2), 16));
+  }
+  return tint;
+}
+/** The film's shutter and its phase as Blender has them: it opens its shutter on the frame, round it, or
+ *  before it, the three phases a film's SHUTTER_PHASE can match. */
+function parseShutter(s, ph) {
+  const shutter = num(s, 360, '--shutter'), phase = num(ph, 0, '--phase');
+  if (!(shutter >= 0 && shutter <= 360)) throw new Stop(`--shutter is in degrees, 0 to 360: ${s}`, 2);
+  const position = phase === 0 ? 'START' : Math.abs(phase + shutter / 2) < 1e-6 ? 'CENTER' : Math.abs(phase + shutter) < 1e-6 ? 'END' : null;
+  if (!position) throw new Stop(`--phase ${phase}: Blender's shutter opens on the frame (0), centred on it (${-shutter / 2}) or ends on it (${-shutter}); give the film one of those`, 2);
+  return { shutter, phase, position };
+}
+
 async function render(argv) {
   const { pos, o } = parse(argv, { seconds: 1, frames: 1, fps: 1, size: 1, engine: 1, samples: 1, seed: 1, shutter: 1, phase: 1, pose: 1, turntable: 1, tint: 'many', opaque: false, gpu: false, resume: false });
   const src = modelArg(pos[0], 'a model or a .blend');
   if (!pos[1]) throw new Stop('usage: blender.mjs render <model|scene.blend> <outdir> [options]', 2);
   const out = resolve(pos[1]);
   const fps = num(o.fps, src.blend ? undefined : 60, '--fps');
-  let frames;
-  if (o.frames) {
-    const m = /^(\d+)(?:-(\d+))?$/.exec(o.frames);
-    if (!m || (m[2] && Number(m[2]) < Number(m[1]))) throw new Stop(`--frames is a frame or a range, 1-120: ${o.frames}`, 2);
-    frames = [Number(m[1]), Number(m[2] ?? m[1])];
-  }
   if (src.blend && o.turntable !== undefined) throw new Stop('--turntable turns a model on the stage made for it; a .blend is rendered with its own animation', 2);
+  if (src.blend && o.pose) throw new Stop('--pose places the camera made for a model; a .blend is rendered through its own', 2);
   const turntable = num(o.turntable, src.blend ? 0 : 4, '--turntable');
+  let frames = parseFrames(o.frames);
   if (!frames && o.seconds) {
     if (!fps) throw new Stop('--seconds needs --fps for a .blend (its own rate is only known once it is open): give --frames or --fps', 2);
     frames = [1, Math.max(1, Math.round(num(o.seconds, 0, '--seconds') * fps))];
   }
-  if (!frames && !src.blend) frames = [1, Math.max(1, Math.round((turntable || 2) * fps))];
-  const shutter = num(o.shutter, 360, '--shutter'), phase = num(o.phase, 0, '--phase');
-  if (!(shutter >= 0 && shutter <= 360)) throw new Stop(`--shutter is in degrees, 0 to 360: ${o.shutter}`, 2);
-  // Blender opens its shutter on the frame, round it, or before it: the three phases a film's SHUTTER_PHASE can match
-  const position = phase === 0 ? 'START' : Math.abs(phase + shutter / 2) < 1e-6 ? 'CENTER' : Math.abs(phase + shutter) < 1e-6 ? 'END' : null;
-  if (!position) throw new Stop(`--phase ${phase}: Blender's shutter opens on the frame (0), centred on it (${-shutter / 2}) or ends on it (${-shutter}); give the film one of those`, 2);
-  let size;
-  if (o.size) { const m = /^(\d+)x(\d+)$/.exec(o.size); if (!m) throw new Stop(`--size is WxH, 1920x1080: ${o.size}`, 2); size = [Number(m[1]), Number(m[2])]; } else if (!src.blend) size = [1920, 1080];
-  let pose;
-  if (o.pose) {
-    const v = o.pose.split(',').map(Number);
-    if (v.length !== 4 || v.some((x) => !Number.isFinite(x))) throw new Stop(`--pose is yaw,pitch,dist,fov: ${o.pose}`, 2);
-    if (src.blend) throw new Stop('--pose places the camera made for a model; a .blend is rendered through its own', 2);
-    pose = { yaw: v[0], pitch: v[1], dist: v[2], fov: v[3] };
-  }
-  const tint = {};
-  for (const t of o.tint || []) {
-    const m = /^(.+)=#?([0-9a-f]{6})$/i.exec(t);
-    if (!m) throw new Stop(`--tint is Material=#RRGGBB: ${t}`, 2);
-    tint[m[1]] = [0, 2, 4].map((i) => parseInt(m[2].slice(i, i + 2), 16));
-  }
+  if (!frames && !src.blend) frames = [1, Math.max(1, Math.round((turntable || 2) * fps))]; // a .blend with neither: its own range
+  const { shutter, phase, position } = parseShutter(o.shutter, o.phase);
+  const size = parseSize(o.size) || (src.blend ? undefined : [1920, 1080]), pose = parsePose(o.pose), tint = parseTint(o.tint);
   const engine = o.engine?.toLowerCase();
   if (engine && !['cycles', 'eevee'].includes(engine)) throw new Stop(`--engine is cycles or eevee: ${o.engine}`, 2);
   const bl = findBlender();
@@ -381,7 +409,7 @@ async function render(argv) {
   const took = r.seconds.length ? r.seconds.reduce((a, b) => a + b, 0) / r.seconds.length : 0;
   console.log(`${r.frames} frames at ${r.fps} fps (${(r.frames / r.fps).toFixed(2)} s), ${w}x${h}${alpha ? ' with alpha' : ''}, ${r.engine === 'CYCLES' ? `Cycles on the ${r.device === 'CPU' ? 'CPU' : `GPU (${r.device})`}, ${r.samples} samples, seed ${r.seed}` : `EEVEE, ${r.samples} samples`}, shutter ${r.shutter}° (${r.position.toLowerCase()}) → ${out}`);
   console.log(`  ${took.toFixed(1)} s a frame, ${((Date.now() - started) / 1000).toFixed(0)} s in all${heat.peak != null ? `; heat: peak ${heat.peak} ${thermo.unit}, held ${(heat.held / 1000).toFixed(0)} s` : ''}`);
-  console.log(`  in the page: <script src="${name}/sequence.js"></script>, const HERO = await SPACE.sequence('${name}'), HERO.draw(ctx, t, { x, y, w, h })`);
+  console.log(`  in the page: <script src="${name}/sequence.js"></script>, const HERO = await SPACE.sequence('${name}') in window.ready, and in an async seek(t): await HERO.prepare(t), then HERO.draw(ctx, t, { x, y, w, h }); PROMO_META.inputs = ['${name}']`);
   if (r.shutter && r.fps) console.log(`  its motion blur is Blender's, ${r.shutter}° of a frame: give the film the same (PROMO_META.shutter ${r.shutter}${phase ? `, shutterPhase ${phase}` : ''}) and the same fps`);
   return { out, seq, report: r };
 }
