@@ -33,7 +33,10 @@
  *   SHOT.scene, SHOT.camera, SHOT.lights { key, fill, rim }, SHOT.renderer      three.js's own, to go further
  * model                     .object (the pivot the page turns and moves), .size [w, h, d], .clips { name: seconds }
  *   model.turn(deg)         about the vertical axis: a turntable is model.turn(360 * t / period)
- *   model.pose(name, s, o)  its animation `name` at s seconds, held at either end (o.loop: wrapped round)
+ *   model.pose(name, s, o)  the model's whole animated state: its animation `name` at s seconds, held at either
+ *                           end (o.loop: wrapped round), and everything any other animation moves back where
+ *                           the model was loaded. Several at once: model.pose({ Dial: 1.2, Lid: 0.4 }); none:
+ *                           model.pose(). So a frame never shows what a clip posed on another frame left behind
  *   model.tint(name, rgb)   the material called `name` in a colour, its glow with it: the brand's accent
  *   model.part(name)        a named node of the model (THREE.Object3D), to move by hand or to point at
  * SPACE.orbit(keys, home) → (t) => pose   a camera on springs, like FILM.camera: keys [[t, yaw, pitch, dist, f, z], …]
@@ -45,7 +48,11 @@
  * SPACE.sequence(name) → Promise<seq>   a hero shot rendered by blender.mjs (<script src="<name>/sequence.js">
  *                           first): seq.draw(ctx, t, { x, y, w, h, loop, alpha }) draws frame floor(t × fps) in
  *                           ctx's transform, seq.duration its seconds. Its motion blur is Blender's, inside
- *                           each picture: render it at the film's fps and shutter. Every frame is loaded up
+ *                           each picture: render it at the film's fps and shutter. In a video render give it
+ *                           the frame's own moment, seq.draw(ctx, (opts.frame ?? t) - t0, …): with a shutter
+ *                           that opens before the frame (SHUTTER_PHASE) the subframes' own times fall in two
+ *                           pictures, each already blurred by Blender, and the blend would show both; t
+ *                           still places and fades it. Every frame is loaded up
  *                           front: Chrome keeps them as PNGs and decodes on the draw, about 1.4 MB a 1080p frame
  *                           held, flat however often it plays (464 MB at 240 frames); a window of frames or
  *                           decoding ahead measured worse (up to 400 MB and an async seek; 670 to 800 MB).
@@ -54,15 +61,17 @@
  * How it stays a film:
  * - Deterministic: nothing here reads a clock or a random number. three.js's scene is state, so the rule
  *   is the page's: set from t, on every frame, everything that moves (model.turn, model.pose, a part's
- *   rotation). Two seeks of one t are then one picture, on every worker.
+ *   rotation). Two seeks of one t are then one picture, on every worker. A model's animations are read
+ *   straight off their keyframes at the time given, with no mixer keeping a state between frames.
  * - The engine's motion blur and antialias: each of render.mjs's subframes is one draw at its own
  *   moment, so a turning model blurs as a moving card does; and the subframe's subpixel jitter goes into
  *   the 3D camera (a view offset), not into the blit, so edges in a slow orbit do not shimmer. MSAA is
  *   on as well, for stills and previews, which have one sample.
  * - Looks and transitions: the 3D layer is premultiplied alpha over whatever the look drew; in a
  *   timeline scene it is drawn into that scene's buffer, so every transition carries it.
- * - One WebGL context a page, whatever the number of shots (Chrome keeps 16 a page, and render.mjs fails
- *   a capture whose page lost one): every SPACE.shot of one size shares a renderer.
+ * - One WebGL context a page, whatever the number of shots and of their sizes (Chrome keeps 16 a page,
+ *   and render.mjs fails a capture whose page lost one): every SPACE.shot draws with the one renderer,
+ *   sized to the shot being drawn.
  * - Colour: sRGB out, Khronos PBR Neutral tone mapping (a brand colour stays that colour; ACES shifts it).
  * - Light, by look. 'daylight': a soft room, a key from the upper left, a light shadow: for a light
  *   backdrop. 'studio': a dim room, a hard key, a rim in the accent from behind: for a dark one. 'soft':
@@ -71,8 +80,6 @@
  *   backdrops do. A film's URL has none.
  * - The film without its 3D: #space=off in the page's address (PAGE='space.html#space=off') draws no
  *   shot at all, everything else as it is. For an A/B, and for a check that the model is in the picture.
- * - The shadow is drawn again only when what casts it has moved (the scene's transforms and the key
- *   light, compared with the draw before): the sixteen subframes of a shot at rest share one shadow.
  *
  * Measured on the demo, space.html (1920x1080, an M1 Max, Chrome 158): the same frame after other frames
  * is the same file; half a second at full quality (30 frames of 16 subframes, 3 workers) took 39 to 41 s,
@@ -96,36 +103,38 @@
     soft: { env: 1.3, key: 0.7, keyAt: [-2.0, 5.0, 2.0], fill: 0.5, rim: 0.0, shadow: 0.14 },
   };
 
-  // ---------------------------------------------------------------- one renderer a frame size
-  const RENDERERS = new Map();
-  function rendererFor(W, H) {
-    const key = `${W}x${H}`;
-    let R = RENDERERS.get(key);
-    if (R) return R;
+  // ---------------------------------------------------------------- one renderer a page
+  // Shots of any number of sizes draw with it, resized when the shot being drawn is of another size than
+  // the last: a renderer a size was a WebGL context a size, and a page with seventeen sizes lost its first.
+  let ONE = null;
+  function renderer() {
+    if (ONE) return ONE;
     const THREE = need();
     const cv = document.createElement('canvas');
     let gl;
     try { gl = new THREE.WebGLRenderer({ canvas: cv, alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true }); }
     catch (e) { throw new Error(`space: a 3D shot draws with WebGL2, which this browser does not offer here (${e.message})`); }
     gl.setPixelRatio(1);
-    gl.setSize(Math.round(W * GL_SHARE), Math.round(H * GL_SHARE), false);
     gl.setClearColor(0x000000, 0);
     gl.outputColorSpace = THREE.SRGBColorSpace;
     gl.toneMapping = THREE.NeutralToneMapping;
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = THREE.PCFShadowMap;
-    gl.shadowMap.autoUpdate = false; // a shot asks for its shadow again when what casts it has moved (draw, below)
     // the room: three's own procedural studio, baked once into a prefiltered map. No file, no clock.
     const pm = new THREE.PMREMGenerator(gl);
     const env = pm.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
     pm.dispose();
-    R = { gl, cv, env };
-    RENDERERS.set(key, R);
-    return R;
+    ONE = { gl, cv, env, w: 0, h: 0 };
+    return ONE;
+  }
+  /** The renderer at a shot's size (a preview's share of it): only when it is not there already. */
+  function sized(R, W, H) {
+    const w = Math.round(W * GL_SHARE), h = Math.round(H * GL_SHARE);
+    if (R.w !== w || R.h !== h) { R.gl.setSize(w, h, false); R.w = w; R.h = h; }
   }
   function gpu() {
     // the shots' own context when there is one: a context made to ask would be one more of the page's sixteen
-    const c = RENDERERS.size ? RENDERERS.values().next().value.gl.getContext() : document.createElement('canvas').getContext('webgl2');
+    const c = ONE ? ONE.gl.getContext() : document.createElement('canvas').getContext('webgl2');
     if (!c) return 'no WebGL2';
     const x = c.getExtension('WEBGL_debug_renderer_info');
     return x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER);
@@ -154,24 +163,35 @@
     inner.position.sub(new THREE.Vector3(mid.x, o.ground === false ? mid.y : box.min.y, mid.z).multiplyScalar(k));
     pivot.add(inner);
     inner.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
-    // a mixer a clip, so each is posed at its own time and none carries a state from the frame before
-    const clips = {}, mixers = {};
+    // A clip is read straight off its keyframes at the time asked: a track's interpolant, a pure function of
+    // time. (three's AnimationMixer keeps what it last wrote and writes again only when that changes, so a
+    // pose depended on the frames drawn before it.) base: where everything a clip moves stood at load.
+    const clips = {}, tracks = {}, base = new Map();
     for (const c of gltf.animations || []) {
       clips[c.name] = c.duration;
-      const m = new THREE.AnimationMixer(inner);
-      m.clipAction(c).play();
-      mixers[c.name] = m;
+      tracks[c.name] = [];
+      for (const tr of c.tracks) {
+        const dot = tr.name.lastIndexOf('.'), who = tr.name.slice(0, dot), prop = tr.name.slice(dot + 1);
+        const node = inner.getObjectByName(who) || inner.getObjectByProperty('uuid', who);
+        if (!node || node[prop] == null) continue; // a track for something the file does not hold
+        if (!base.has(tr.name)) base.set(tr.name, { node, prop, value: Array.isArray(node[prop]) ? node[prop].slice() : node[prop].clone() });
+        tracks[c.name].push({ node, prop, interp: tr.createInterpolant() });
+      }
     }
+    const put = (node, prop, v) => { const to = node[prop]; if (Array.isArray(to)) for (let i = 0; i < to.length; i++) to[i] = v[i]; else to.fromArray(v); };
+    const rest = () => { for (const b of base.values()) { if (Array.isArray(b.value)) put(b.node, b.prop, b.value); else b.node[b.prop].copy(b.value); } };
     const materials = () => { const out = new Map(); inner.traverse((n) => { for (const m of [].concat(n.material || [])) out.set(m.name, m); }); return out; };
     return {
       object: pivot, scene: inner, size: [size.x * k, size.y * k, size.z * k], clips,
       turn(deg) { pivot.rotation.y = deg * RAD; return this; },
-      pose(name, s, { loop = false } = {}) {
-        const m = mixers[name];
-        if (!m) throw new Error(`space: the model has no animation '${name}' (${Object.keys(clips).join(', ') || 'none'})`);
-        const d = clips[name];
-        // held just inside its end: at the end itself the mixer wraps round to the start
-        m.setTime(loop ? ((s % d) + d) % d : clamp(s, 0, d * (1 - 1e-7)));
+      pose(what, s, opt) {
+        const named = typeof what === 'string', set = named ? { [what]: s } : what || {}, { loop = false } = (named ? opt : s) || {};
+        for (const name of Object.keys(set)) if (!tracks[name]) throw new Error(`space: the model has no animation '${name}' (${Object.keys(clips).join(', ') || 'none'})`);
+        rest(); // first where the model was loaded, then the clips named: nothing of the frame before is left
+        for (const [name, at] of Object.entries(set)) {
+          const d = clips[name], time = loop ? ((at % d) + d) % d : clamp(at, 0, d);
+          for (const tr of tracks[name]) put(tr.node, tr.prop, tr.interp.evaluate(time));
+        }
         return this;
       },
       tint(name, rgb) {
@@ -194,7 +214,7 @@
     const THREE = need();
     const { W, H } = o;
     if (!(W > 0 && H > 0)) throw new Error('space: SPACE.shot({ W, H }) needs the frame\'s size');
-    const R = rendererFor(W, H);
+    const R = renderer();
     const name = !o.rig || o.rig === 'auto' ? (o.tone === 'dark' ? 'studio' : 'daylight') : o.rig;
     const rig = RIGS[name];
     if (!rig) throw new Error(`space: no rig '${o.rig}' (auto, ${Object.keys(RIGS).join(', ')})`);
@@ -229,20 +249,6 @@
       Object.assign(sc, { left: -1.8 * k, right: 1.8 * k, top: 1.8 * k, bottom: -1.8 * k, near: 0.5 * k, far: 14 * k });
       sc.updateProjectionMatrix();
     };
-    // What the shadow depends on, as numbers: every transform in the scene (a turn, a pose, a part moved by
-    // hand, a bone), what is shown and what casts, and the key light with its shadow's reach. When they are
-    // what they were at the draw before, the shadow map this shot's light holds is the one this draw would
-    // make, and it is not drawn again. Read off the scene itself, so nothing has to say that it moved.
-    let cast = null;
-    const moved = () => {
-      scene.updateMatrixWorld();
-      const now = [];
-      scene.traverse((n) => { now.push(...n.matrixWorld.elements, +n.visible, +n.castShadow); if (n.morphTargetInfluences) now.push(...n.morphTargetInfluences); });
-      now.push(sc.left, sc.right, sc.top, sc.bottom, sc.near, sc.far, key.shadow.mapSize.x, key.shadow.radius, +key.castShadow, +key.visible);
-      const same = cast && cast.length === now.length && now.every((v, i) => v === cast[i]);
-      cast = now;
-      return !same;
-    };
     const aim = (pose) => {
       const yaw = (pose.yaw ?? 0) * RAD, pitch = (pose.pitch ?? 0) * RAD, d = pose.dist ?? 3, t = pose.target || [0, height ?? 0.5, 0];
       camera.fov = pose.fov ?? 30;
@@ -271,9 +277,9 @@
         // the subframe's jitter and the shift, as a window on the frame: the picture moves, the perspective does not
         camera.setViewOffset(W, H, -(J[0] + s[0]), -(J[1] + s[1]), W, H);
         camera.updateProjectionMatrix();
-        // the renderer is every shot's of this size: what is this shot's own is set here, where it is drawn
+        // the renderer is every shot's: what is this shot's own, its size and its exposure, is set here, where it is drawn
+        sized(R, W, H);
         R.gl.toneMappingExposure = o.exposure ?? 1;
-        R.gl.shadowMap.needsUpdate = moved();
         R.gl.render(scene, camera);
         ctx.save();
         (ctx.rawSetTransform || ctx.setTransform).call(ctx, 1, 0, 0, 1, 0, 0); // on the pixel grid: the jitter is in the camera
