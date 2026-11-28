@@ -75,8 +75,9 @@ const HEADS = () => [
   // the title card: it arrives before the loop point and leaves after it, so frame 0 is its settled state
   { ...HEAD, lines: ['Acme Pod'], y: 470, color: LOOK.ink, at: B(13.4) - DUR, out: B(1.4) },
   { ...HEAD, lines: ['Acme Pod'], y: 470, color: LOOK.ink, at: B(13.4) },
-  { ...HEAD, lines: ['Every side', 'of it.'], y: 440, color: LOOK.ink, at: B(2.6), out: B(7.4) },
-  { ...HEAD, lines: ['One dial.'], y: 470, color: LOOK.ink, at: B(8.8), out: B(12.4) },
+  // one headline at a time: each leaves (0.75 s) before the next arrives, which scripts/layoutcheck.mjs checks
+  { ...HEAD, lines: ['Every side', 'of it.'], y: 440, color: LOOK.ink, at: B(3), out: B(7) },
+  { ...HEAD, lines: ['One dial.'], y: 470, color: LOOK.ink, at: B(8.8), out: B(11.8) },
 ];
 const sub = (t) => { // the address under the title, with it
   const a = t < DUR / 2 ? 1 - spr(t, B(1.2), 2.4, 1) : spr(t, B(13.6), 2.2, 1); // settled by 7.8 s: at rest at the loop point
@@ -90,7 +91,7 @@ const sub = (t) => { // the address under the title, with it
 // ---------------------------------------------------------------- a callout pinned to the model
 // Where the dial's mark is on the frame, this frame: a point of the model, through the same camera.
 function callout(t, pose, shift) {
-  const a = spr(t, B(9.4), 2, 1) - spr(t, B(12.2), 2.6, 1);
+  const a = spr(t, B(9.4), 2, 1) - spr(t, B(11.6), 2.6, 1);
   if (a <= 0.002) return;
   const p = POD.part('Dial').localToWorld(MARK_AT.clone());
   const [x, y] = SHOT.project([p.x, p.y, p.z], pose, { shift });
@@ -123,7 +124,7 @@ function seek(t, opts = {}) {
   LOOK.finish(ctx, t, opts);
 }
 window.seek = seek;
-META.checkpoints = [[0, 'title card'], [B(2.6), 'turning'], [B(6.5), 'its far side'], [B(11), 'the dial, turned'], [B(15), 'home']].map(([t, label]) => ({ t, label }));
+META.checkpoints = [[0, 'title card'], [B(4.4), 'turning'], [B(6.5), 'its far side'], [B(11), 'the dial, turned'], [B(15), 'home']].map(([t, label]) => ({ t, label }));
 window.ready = (async () => {
   await Promise.all(FONT_FACES.map((f) => document.fonts.load(f)));
   await LOOK.ready;

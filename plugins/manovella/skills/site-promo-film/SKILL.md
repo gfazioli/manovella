@@ -818,7 +818,7 @@ Canvas traps, each measured on a real film:
 
 A film can show an object in three dimensions, two ways: a model drawn by three.js inside `seek(t)`
 (`space.js`; `space.html` is the demo), or a hero shot rendered by Blender and drawn by `t` like a
-picture (`blender.mjs render`). The first is the default; the second is for what three.js does not draw.
+picture (`blender.mjs render`). The first is the default; the second is for what `space.js` does not draw.
 
 - **When.** A physical product or a hero object: hardware, packaging, a thing people hold. **Never in
   place of the real UI**: a product's screens are rebuilt as vector (§1, `parts.js`), and a UI that
@@ -879,7 +879,7 @@ picture (`blender.mjs render`). The first is the default; the second is for what
   same Mac, forced with `GL=software`, a subframe took 163 ms and the page was ready in 2.8 s. The
   pictures differ a little from a GPU's (PSNR 51 dB on `space.html`): render every part of one film
   on one kind of machine.
-- **A hero shot from Blender**, for what three.js does not draw: glass and refraction, light that
+- **A hero shot from Blender**, for what `space.js` does not draw: glass and refraction, light that
   bounces, a simulation, a depth of field. `node blender.mjs render <model|scene.blend> src/<name>
   --fps <the film's> --shutter <the film's> --size <WxH> --seconds <s>` writes `src/<name>/0001.png…`
   with alpha and `sequence.js`; the page loads that script, then
@@ -915,8 +915,9 @@ picture (`blender.mjs render`). The first is the default; the second is for what
   takes it from there. Nothing in the kit needs it, and a film is never held up for it.
 - **Blender is tried on macOS**, with Blender 5.3. On Linux and Windows `blender.mjs` looks where
   Blender installs itself and takes `MANOVELLA_BLENDER` or the settings' `"blender"`; it has not been
-  run there. three.js in the page is tried on all three (CI renders a still of `space.html` on Linux
-  and on Windows, in software).
+  run there. three.js in the page is tried on all three: CI's Linux and Windows runners, which have no
+  GPU, draw a still of `space.html` in software in about 7 s, Chrome's launch included, and its
+  `loopcheck` is inf there too.
 
 ## 6 — Stills before the render
 

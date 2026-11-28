@@ -70,7 +70,9 @@
  * 46 ms on a plain look, against 38 ms for promo.html: the 3D layer is about 8 ms of it. In software
  * (SwiftShader, what a machine without a GPU draws with; GL=software on this Mac) it takes 163 ms, and
  * the page is ready in 2.8 s, not 0.14: slower, and usable. Half a second at full quality (30 frames of
- * 16 subframes, 3 workers) took 39 to 41 s, twice the same file to the byte; loopcheck is inf.
+ * 16 subframes, 3 workers) took 39 to 41 s, twice the same file to the byte; loopcheck is inf. On CI's
+ * Linux and Windows runners (no GPU) `render.mjs stills` of one frame takes about 7 s, Chrome's launch
+ * included, and loopcheck is inf there too.
  */
 (function () {
   'use strict';

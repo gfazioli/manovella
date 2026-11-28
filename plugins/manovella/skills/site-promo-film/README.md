@@ -285,7 +285,7 @@ SHOT.draw(ctx, CAM(t), { shift: [330, 20] });
 - **What it costs.** three.js is 647 KB in the kit, loaded only by a page that has 3D. A subframe
   of the demo took 46 ms on a plain look against 38 ms for `promo.html` (an M1 Max); in software,
   on a machine without a GPU, 163 ms (the same Mac with `GL=software`).
-- **A hero shot from Blender**, for what three.js does not draw (glass, bounced light, a
+- **A hero shot from Blender**, for what `space.js` does not draw (glass, bounced light, a
   simulation): `node scripts/blender.mjs render <model|scene.blend> hero --fps 30 --seconds 2`
   writes PNGs with alpha and `SPACE.sequence('hero')` draws them by `t`. Its motion blur is
   Blender's own, set to the film's shutter. A 1920×1080 frame of the sample took 133 s in Cycles on
