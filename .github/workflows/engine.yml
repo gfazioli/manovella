@@ -78,6 +78,10 @@ jobs:
           cd "$W" && node render.mjs seekcheck 4
           MOTION=0 node layoutcheck.mjs promo.html
           FROM=0 TO=3 node motioncheck.mjs promo.html --png ../motion.png
+      - name: Sound effects, from the demo's clicks (sample offsets one frame after each)
+        run: |
+          W="$RUNNER_TEMP/pw/film/src" && cp "$SKILL"/scripts/sfx.mjs "$SKILL"/scripts/narrate.mjs "$W"/
+          node "$W/sfx.mjs" --selftest && cd "$W" && node sfx.mjs promo.html --out ../sfx.wav
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -132,6 +136,10 @@ jobs:
           cd "$W" && node render.mjs seekcheck 4
           MOTION=0 node layoutcheck.mjs promo.html
           FROM=0 TO=3 node motioncheck.mjs promo.html --png ../motion.png
+      - name: Sound effects, from the demo's clicks (sample offsets one frame after each)
+        run: |
+          W="$RUNNER_TEMP/pw/film/src" && cp "$SKILL"/scripts/sfx.mjs "$SKILL"/scripts/narrate.mjs "$W"/
+          node "$W/sfx.mjs" --selftest && cd "$W" && node sfx.mjs promo.html --out ../sfx.wav
       - name: Kokoro through PyTorch, telling an Italian line with accents
         run: |
           S="$RUNNER_TEMP/story" && mkdir -p "$S" && cp "$SKILL"/scripts/voice.mjs "$SKILL"/scripts/narrate.mjs "$SKILL"/scripts/voice-torch.py "$S"/
