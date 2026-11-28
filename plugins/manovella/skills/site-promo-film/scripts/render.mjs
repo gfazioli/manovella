@@ -6,7 +6,10 @@
 //                                                  half way), or n even times, and the busiest frame between each
 //                                                  two of them (MOTION=0: without); writes labels.json for contact.mjs
 //   node render.mjs looks <outdir> <t> [preset…]   frame t once per fx.js look preset, for choosing
-//   node render.mjs loopcheck                      frame 0 against the last subframe (PSNR must be inf)
+//   node render.mjs loopcheck                      frame 0 against the last subframe and the last frame (PSNR must be
+//                                                  inf): exit 1 when a page that loops does not close to the pixel, 2
+//                                                  when nothing could be compared, 0 for a loop that closes and for a
+//                                                  page that is not one (PROMO_META.loop = false)
 //   node render.mjs seekcheck [n]                  frame k rendered cold (a page of its own) against frame k
 //                                                  rendered right after frame k-1, at n frames (default 12: the
 //                                                  checkpoints, then evenly spread): state carried between frames
@@ -678,7 +681,10 @@ try {
     writeFileSync(join(out, 'labels.json'), JSON.stringify(labels, null, 2));
     console.log(`${names.length} looks at t=${tArg}s → ${out} (then: node contact.mjs ${out} looks.png 4)`);
   } else if (mode === 'loopcheck') {
+    // 0: a loop that closes to the pixel, or a page that is not a loop; 1: a loop whose seam differs (it used to
+    // print the PSNR and end with 0); 2: nothing to compare
     if (META.loop === false) { console.log('not a loop (PROMO_META.loop is false): nothing to check'); }
+    else if (Math.round(FPS * DUR) < 2) { console.log('a film of one frame has no seam: nothing compared'); process.exitCode = 2; }
     else {
       // Screenshots, the same path the video takes. Reading the canvas back with getImageData
       // flips Chrome to software raster after a few reads and reports false differences.
@@ -689,11 +695,17 @@ try {
       const cases = { first: 0, lastSub: subT(Math.round(FPS * DUR) - 1, SUB - 1), lastFrame: (FPS * DUR - 1) / FPS };
       // grain is a new pattern every frame by design; seek leaves it out on request
       for (const [k, t] of Object.entries(cases)) writeFileSync(join(dir, k + '.png'), await shot(page, t, { loopcheck: true }));
+      let open = 0;
       for (const k of ['lastSub', 'lastFrame']) {
         const db = await psnrOf(join(dir, 'first.png'), join(dir, k + '.png'));
         console.log(k, db === 'inf' ? 'identical (PSNR inf)' : 'differs (PSNR ' + db + ' dB)');
+        if (db !== 'inf') open++;
       }
       rmSync(dir, { recursive: true, force: true });
+      if (open) {
+        console.log('the loop does not close: frame 0 and the film\'s last moment differ. Everything is at rest at the loop point (FILM.settle), or the page is not a loop: PROMO_META.loop = false');
+        process.exitCode = 1;
+      }
     }
   } else if (mode === 'seekcheck') {
     // Frame k drawn cold, on a page that has drawn nothing but its first frame, against frame k drawn right

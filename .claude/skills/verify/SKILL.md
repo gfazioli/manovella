@@ -49,7 +49,7 @@ everything in a subshell, `( cd <folder> && … )`: a bare `cd` is refused by a 
 
 - A 3D page (`template/space.html`, `space.js`): the scratch folder also takes `template/three/` and
   `template/models/` (folders: `cp -R`; the sample model is there as a script, `acme.glb.js`, and
-  `node scripts/blender.mjs sample <out.glb>` writes its `.glb`). Stills, `loopcheck`, the same frame after other frames
+  `node scripts/blender.mjs sample <out.glb>` writes its `.glb`). Stills, `loopcheck` (exit 1 when a loop's seam differs, 2 when nothing was compared, 0 for a page with `loop: false`), the same frame after other frames
   (`stills a 3.25` against `stills b 5.5 0.7 3.25`: the two `t03.25.png` must be the same bytes), and
   half a second across the turn (`FROM=1 TO=1.5`, about 40 s). `GL=software` draws it as a machine
   without a GPU does. The Studio's stand-in in 3D is `studio/stage.html#ui=object`.

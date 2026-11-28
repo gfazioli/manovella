@@ -189,7 +189,7 @@ the brief back, and write every storyboard, with:
   | `motioncheck.mjs` | exit 0: no unplanned hold over 1.5 s, every planned move a spike |
   | `clickcheck.mjs`, a film with a cursor | exit 0: at each click the clicked point under 5 px/s on screen, the cursor under 2 pt of travel in the 0.4 s before the press and the 0.2 s after it |
   | `render.mjs seekcheck` | up to 12 distinct frames (the checkpoints first), each 100 dB PSNR or more, cold against after the frame before |
-  | `render.mjs loopcheck`, a loop | PSNR inf |
+  | `render.mjs loopcheck`, a loop | exit 0 with both lines `identical (PSNR inf)`: frame 0 against the last subframe and against the last frame. Exit 1 is a seam that differs, 2 nothing compared; a film with `loop = false` exits 0 saying it is not a loop |
   | the beat check, a track with a beat | `AUDIO=<track> AUDIO_AT=<s> PAGE=<page> node render.mjs beats` exits 0 and prints `the page's N beats land on the track's (…), within M ms`, N above 0 and M 35 or under. Exit 1 is a miss; exit 2 is nothing measured (no `AUDIO`, no `beats.mjs` beside it, a page with no `B(n)`, a track with no beat), never a pass |
   | the reviewer (§6b) | every finding fixed, or answered in one line |
   | the finished file (§7) | `render.mjs video` ends with its `checked:` line, the file read back: the size asked for; a video's frames exactly `round(TO × fps) − round(FROM × fps)` (the whole film: `round(duration × fps)`), a GIF's `round(seconds × GIF_FPS)` within one (`GIF_FPS` is 30 unless set); the length within one frame plus 0.02 s; BT.709 tags, except a GIF; `yuv420p` in an H.264 .mp4 (`yuv444p` with `CHROMA=444`); alpha with `ALPHA=1`; sound when `AUDIO` was given, except a GIF. Then three to five frames pulled from the file and one at every click time, looked at; `deliver.mjs --for x` exit 0 for a film that goes to X (§8) |
@@ -580,7 +580,8 @@ GIF, a 4:4:4 master, alpha), to set the shutter, and before changing the workers
   `utility` QoS class on a third of the cores, with a governor that holds the workers above 80 °C.
   Never raise the workers or switch the governor off unless the user asks; `QOS=background` for the
   coolest long master. Cool, a render takes about three times longer than at full speed.
-- **`loopcheck` must print PSNR inf** (a film with `loop = false` passes by saying so), and
+- **`loopcheck` must print PSNR inf**, and exits 1 when the seam differs (a film with
+  `loop = false` passes by saying so), and
   **`seekcheck` fails below 100 dB PSNR** at up to 12 distinct frames (`seekcheck 30` for more): the page carries
   state between frames. `motioncheck.mjs` is the check on stills' blind side: a film can pass every
   still and hold one picture for ten seconds (§3's dead time).
@@ -592,11 +593,8 @@ GIF, a 4:4:4 master, alpha), to set the shutter, and before changing the workers
   film is the look `transparent` with `ALPHA=1`, into a `.mov` or a `.webm`; `PROMO_META.chapters`
   go into .mp4 and .mov.
 - **Music**: `AUDIO=track.mp3 AUDIO_AT=12.4 node render.mjs video …` muxes the track from 12.4 s in
-  aiming at -14 LUFS with the true peak at or under -1.5 dBTP before the AAC encode, raised by 12 dB at
-  most (`AUDIO_LUFS=-16` for another target, `AUDIO_NORM=0` to keep it as it is): targets, not
-  guarantees, so a film's audio figures are the ones the render prints, measured on the encoded file
-  (`references/music.md`; a platform's own limits: `deliver.mjs --for`); `AUDIO=click` is a
-  metronome on the page's `bpm`. The track is checked
+  at -14 LUFS, true peak at or under -1.5 dBTP (`AUDIO_LUFS=-16` for another target, `AUDIO_NORM=0`
+  to keep it as it is); `AUDIO=click` is a metronome on the page's `bpm`. The track is checked
   before the first frame: read what the log says of it. A voice over music is one track before the
   render: `mix.mjs` (*A film that speaks*, §2b).
 - **The beat**: `node beats.mjs track.mp3` before the storyboard's beat grid is fixed gives the
