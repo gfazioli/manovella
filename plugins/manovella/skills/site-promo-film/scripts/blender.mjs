@@ -13,8 +13,11 @@
 //                                                   kit keeps only its script (template/models/acme.glb.js: what a page
 //                                                   opened from disk loads); this writes the .glb again beside one
 //   node blender.mjs render <model|scene.blend> <outdir>    a hero shot: <outdir>/0001.png… with alpha, and sequence.js
-//         --seconds 2 | --frames 1-120    how much (a .blend: its own frame range unless given)
-//         --fps 60            the film's (a .blend made at another rate keeps its length: its frames are remapped)
+//         --seconds 2 | --frames 1-120    how much. A model: the film's frames, 1 the first. A .blend: its own
+//                             frames (its own range unless given), which at another --fps become as many film
+//                             frames as last the same time: 1-24 of a 24 fps scene is 60 frames at 60 fps
+//         --fps 60            the film's. A model's animation is imported at it; a .blend made at another rate
+//                             keeps its length, each film frame rendered at its own moment of the scene
 //         --size 1920x1080    --engine cycles|eevee    --samples 64    --seed 1
 //         --shutter 360       degrees, the film's (PROMO_META.shutter); 0: no motion blur
 //         --phase 0           the film's SHUTTER_PHASE: 0, minus half the shutter (centred) or minus all of it
@@ -23,7 +26,9 @@
 //         --tint Accent=#5B5BF7        a material in the brand's colour (repeatable)
 //         --opaque            keep the scene's own background (default: a clear one, for the page to lay on its backdrop)
 //         --gpu               Cycles on the GPU: faster, and no longer the same pixels as the CPU's
-//         --resume            keep the frames already in <outdir>
+//         --resume            keep the frames already in <outdir>, when they are of this render: the same
+//                             model, frames and settings (render.json in the folder says; refused otherwise).
+//                             Without it the folder's frames are rendered over from the first
 //   node blender.mjs --selftest                     its own checks; with no Blender here, the ones that need none
 //
 // What the formats are. prepare takes .blend .glb .gltf .fbx .obj .stl .ply .usd .usda .usdc .usdz and
@@ -56,6 +61,13 @@
 // is read every 2 s (thermo.swift beside this file) and above TEMP_MAX (80 °C; 0 turns it off) Blender
 // waits between frames until it is 8 °C cooler. One render at a time, as for a film.
 //
+// What it writes, and where. A render writes only into <outdir>: a .blend's compositor File Output nodes are
+// switched off first (they write where the scene says). One render a folder: a second one into the same
+// <outdir> stops at once. A frame gets its name (0007.png) only once it is whole, so a stopped render leaves
+// nothing --resume could mistake for a frame; SIGINT or SIGTERM stops Blender too. The job's own files
+// (its arguments, its report) sit in a folder beside the output while it runs, not in the system's
+// temporary folder: a Blender in a sandbox (Flatpak) cannot read that one. Not run under Flatpak.
+//
 // Blender itself: MANOVELLA_BLENDER for one run, else "blender" in Manovella's settings.json (the
 // program, or the .app on macOS), else where each system installs it. It is not a dependency of a
 // film: a page with a GLB that is ready needs none. Without it, prepare, sample and render stop with
@@ -67,7 +79,7 @@
 import { spawn, spawnSync, execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants as osc, cpus, homedir, setPriority, tmpdir } from 'node:os';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, constants as fsc, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAC, WIN, which } from './platform.mjs';
@@ -164,19 +176,34 @@ function thermometer() {
 }
 
 /** Blender in the background on `scripts`, with `args` as a JSON file: its lines that start with
- *  MANOVELLA go to onSay, the rest is kept and shown only if it fails (VERBOSE=1 shows it all). */
-async function runBlender(bl, { file, scripts, args, onSay = () => {} }) {
-  const work = mkdtempSync(join(tmpdir(), 'manovella-blender-'));
+ *  MANOVELLA go to onSay, the rest is kept and shown only if it fails (VERBOSE=1 shows it all).
+ *  beside: a folder Blender can see, where the job's own files go (its arguments, its report): the
+ *  output's, not the system's temporary folder, which a Blender in a sandbox (Flatpak) has one of its own.
+ *  A SIGINT or SIGTERM to this process is passed on to Blender and waited for: it is never left running
+ *  alone, without the governor that holds it. */
+async function runBlender(bl, { file, scripts, args, beside, onSay = () => {} }) {
+  mkdirSync(beside, { recursive: true });
+  const work = mkdtempSync(join(beside, '.manovella-job-'));
+  let child = null, stopped = null;
+  const pass = (sig) => {
+    stopped = sig;
+    if (!child) return;
+    try { child.kill(sig); } catch { /* gone already */ }
+    setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* gone */ } }, 5000).unref(); // a Blender that does not answer
+  };
+  const onInt = () => pass('SIGINT'), onTerm = () => pass('SIGTERM');
+  process.on('SIGINT', onInt); process.on('SIGTERM', onTerm);
   try {
     const argsFile = join(work, 'args.json'), report = join(work, 'report.json');
     writeFileSync(argsFile, JSON.stringify({ ...args, report }));
     // a model from somewhere else never runs its own scripts (--disable-autoexec), and no user add-on is loaded
     const argv = ['-b', '--factory-startup', '--disable-autoexec', '-noaudio', '--python-exit-code', '1', '-t', String(THREADS),
-      ...(file ? [file] : []), ...scripts.flatMap((s) => ['-P', join(HERE, s)]), '--', argsFile];
-    const [cmd, full] = MAC && QOS !== 'default' ? ['taskpolicy', ['-c', QOS, bl.bin, ...argv]] : [bl.bin, argv];
+      ...(file ? [file] : []), ...scripts.flatMap((s) => ['-P', resolve(HERE, s)]), '--', argsFile];
+    const [cmd, full] = MAC && QOS !== 'default' ? ['taskpolicy', ['-c', QOS, bl.bin, ...argv]] : [bl.bin, argv]; // taskpolicy becomes Blender: one process, one pid
     let log = '';
     const code = await new Promise((res, rej) => {
-      const p = spawn(cmd, full, { stdio: ['ignore', 'pipe', 'pipe'] });
+      const p = child = spawn(cmd, full, { stdio: ['ignore', 'pipe', 'pipe'] });
+      if (stopped) pass(stopped); // asked to stop before it had started
       if (!MAC && QOS !== 'default') { try { setPriority(p.pid, osc.priority.PRIORITY_BELOW_NORMAL); } catch { /* not allowed here: normal priority */ } }
       const take = () => { // a stream's lines, whole: each stream keeps its own unfinished one
         let part = '';
@@ -184,20 +211,54 @@ async function runBlender(bl, { file, scripts, args, onSay = () => {} }) {
           part += d;
           const lines = part.split(/\r?\n/); part = lines.pop();
           for (const l of lines) {
-            if (l.startsWith('MANOVELLA ')) { try { onSay(JSON.parse(l.slice(10))); } catch { /* not ours after all */ } }
-            else { log += l + '\n'; if (process.env.VERBOSE === '1') console.log(l); }
+            let said = null;
+            if (l.startsWith('MANOVELLA ')) { try { said = JSON.parse(l.slice(10)); } catch { /* not ours after all */ } }
+            if (said) onSay(said); else { log += l + '\n'; if (process.env.VERBOSE === '1') console.log(l); }
           }
         };
       };
       p.stdout.on('data', take()); p.stderr.on('data', take());
       p.on('error', rej); p.on('close', res);
     });
+    if (stopped) throw new Stop(`stopped (${stopped}): Blender was stopped with it`, stopped === 'SIGINT' ? 130 : 143);
     if (code !== 0 || !existsSync(report)) {
       const tail = log.trim().split('\n').filter((l) => !/^(Blender \d|Read prefs|Blender quit)|\| INFO|DeprecationWarning|^\s+\w+\.use_nodes = /.test(l)).slice(-12).join('\n');
       throw new Stop(`Blender ${bl.version.join('.')} stopped (exit ${code}):\n${tail}`);
     }
     return JSON.parse(readFileSync(report, 'utf8'));
-  } finally { rmSync(work, { recursive: true, force: true }); }
+  } finally {
+    process.off('SIGINT', onInt); process.off('SIGTERM', onTerm);
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+// One render a folder. A second one would write the same frames and take the first one's governor away.
+// The lock is render.mjs's: on macOS the kernel's (open(2) with O_EXLOCK, held while the process lives
+// and gone with it however it ends); elsewhere a file with the holder's pid, taken over when that
+// process is gone and removed at exit. Returns what gives it back, for the render's end.
+const O_EXLOCK = 0x20; // <sys/fcntl.h>
+function lockFolder(dir) {
+  const file = join(dir, '.lock');
+  const busy = (who = '') => new Stop(`another blender.mjs render is writing into ${dir}${who}: wait for it, or give this one a folder of its own`);
+  if (MAC) {
+    let fd; try { fd = openSync(file, fsc.O_RDWR | fsc.O_CREAT | fsc.O_NONBLOCK | O_EXLOCK); } catch (e) { throw e.code === 'EAGAIN' ? busy() : e; }
+    return () => closeSync(fd); // held while it is open: by this render, or until the process ends, however it ends
+  }
+  const alive = (pid) => { if (pid === process.pid) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      writeFileSync(file, String(process.pid), { flag: 'wx' });
+      const mine = () => { try { if (readFileSync(file, 'utf8') === String(process.pid)) unlinkSync(file); } catch { /* gone */ } };
+      process.on('exit', mine);
+      return () => { mine(); process.off('exit', mine); };
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      let pid = 0; try { pid = Number(readFileSync(file, 'utf8')); } catch { /* removed meanwhile */ }
+      if (pid && alive(pid)) throw busy(` (process ${pid} holds ${file}; if no render is running, delete that file)`);
+      try { unlinkSync(file); } catch { /* another took it over first: the next attempt says so */ }
+    }
+  }
+  throw busy();
 }
 
 // ---------------------------------------------------------------- a GLB, read here
@@ -248,6 +309,14 @@ function plainPNG(file) {
   }
   if (dropped) writeFileSync(file, Buffer.concat(keep));
 }
+/** Whether a file is a whole PNG of the size asked: its signature, its header, and its last chunk in place
+ *  (a render stopped while Blender wrote a frame leaves the start of one). */
+function wholePNG(file, size) {
+  let b; try { b = readFileSync(file); } catch { return false; }
+  if (b.length < 57 || b.readUInt32BE(0) !== 0x89504E47 || b.readUInt32BE(4) !== 0x0D0A1A0A || b.toString('latin1', 12, 16) !== 'IHDR') return false;
+  if (size && (b.readUInt32BE(16) !== size[0] || b.readUInt32BE(20) !== size[1])) return false;
+  return b.subarray(b.length - 12).equals(Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82]));
+}
 const kb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.round(n / 1e3)} KB`);
 
 // ---------------------------------------------------------------- the command line
@@ -283,7 +352,7 @@ async function prepare(argv, { sample = false } = {}) {
   const bl = findBlender();
   mkdirSync(dirname(out), { recursive: true });
   const r = await runBlender(bl, {
-    file: src?.blend ? src.file : null,
+    file: src?.blend ? src.file : null, beside: dirname(out),
     scripts: sample ? ['blender-acme.py', 'blender-prepare.py'] : ['blender-prepare.py'],
     args: { input: src && !src.blend ? src.file : null, out, name: sample ? 'Acme Pod' : basename(outArg, '.glb'),
       tris: num(o.tris, sample ? 0 : 60000, '--tris'), size: num(o.size, 1, '--size'), texture: num(o.texture, 2048, '--texture'),
@@ -358,60 +427,87 @@ async function render(argv) {
   if (engine && !['cycles', 'eevee'].includes(engine)) throw new Stop(`--engine is cycles or eevee: ${o.engine}`, 2);
   const bl = findBlender();
   mkdirSync(out, { recursive: true });
-  const hold = join(out, '.hold');
-  rmSync(hold, { force: true });
-
-  // the thermal governor: while the die is above TEMP_MAX the hold file is there, and Blender waits between frames
-  const TMAX = Number(process.env.TEMP_MAX ?? 80), thermo = TMAX > 0 ? thermometer() : null;
-  const heat = { hot: false, now: null, peak: null, held: 0, since: 0 };
-  let governor = null;
-  if (thermo) {
-    const limit = thermo.unit === '°C' ? TMAX : 2, back = thermo.unit === '°C' ? TMAX - 8 : 1;
-    const tick = async () => {
-      const v = await thermo.read();
-      if (v == null) return;
-      heat.now = v; heat.peak = Math.max(heat.peak ?? v, v);
-      if (!heat.hot && v >= limit) { heat.hot = true; heat.since = Date.now(); writeFileSync(hold, ''); console.log(`heat: ${v} ${thermo.unit} >= ${limit}, Blender holding after this frame`); }
-      else if (heat.hot && v <= back) { heat.hot = false; heat.held += Date.now() - heat.since; rmSync(hold, { force: true }); console.log(`heat: ${v} ${thermo.unit}, resuming`); }
-    };
-    await tick();
-    governor = setInterval(tick, 2000);
-    console.log(`Blender ${bl.version.join('.')}, ${THREADS} threads, QoS ${MAC ? QOS : 'below normal'}, governor at ${limit} ${thermo.unit}${heat.now != null ? ` (now ${heat.now})` : ''}`);
-  } else console.log(`Blender ${bl.version.join('.')}, ${THREADS} threads, QoS ${MAC ? QOS : 'below normal'}, no thermal governor${TMAX > 0 ? ' (no thermometer here)' : ''}`);
-
-  const started = Date.now();
-  let done = 0;
-  let r;
+  const release = lockFolder(out); // before a frame or the governor's file is touched: a second render here stops at once
   try {
-    r = await runBlender(bl, {
-      file: src.blend ? src.file : null, scripts: ['blender-render.py'],
-      args: { input: src.blend ? null : src.file, out, frames, fps, size, engine, samples: num(o.samples, 64, '--samples'), seed: num(o.seed, 1, '--seed'),
-        shutter, position, pose, turntable, tint, opaque: !!o.opaque, gpu: !!o.gpu, resume: !!o.resume, hold },
-      onSay: (m) => {
-        if (m.note) console.log(`note: ${m.note}`);
-        if (m.frame == null) return;
-        done++;
-        if (m.file && !m.reused) plainPNG(m.file);
-        const total = frames ? frames[1] - frames[0] + 1 : null;
-        console.log(`frame ${m.frame}${total ? ` (${done}/${total})` : ''}: ${m.reused ? 'kept' : m.seconds + ' s'}${heat.now != null ? `, ${heat.now} ${thermo.unit}` : ''}`);
-      },
-    });
-  } finally {
-    if (governor) clearInterval(governor);
-    rmSync(hold, { force: true });
-  }
-  if (heat.hot) heat.held += Date.now() - heat.since;
-  const name = basename(out), first = readFileSync(join(out, '0001.png'));
-  const [w, h] = [first.readUInt32BE(16), first.readUInt32BE(20)], alpha = first[25] === 6 && r.transparent; // --opaque: RGBA still, all of it solid
-  // the sequence as a classic script, for the page: <script src="<dir>/sequence.js">, then SPACE.sequence('<name>')
-  const seq = { name, frames: r.frames, fps: r.fps, width: w, height: h, alpha, shutter: r.shutter, phase, engine: r.engine, samples: r.samples, seed: r.seed, blender: r.blender };
-  writeFileSync(join(out, 'sequence.js'), `/* a hero shot rendered by blender.mjs: SPACE.sequence(${JSON.stringify(name)}) draws frame floor(t * fps) of it */\n(window.SPACE_SEQUENCES = window.SPACE_SEQUENCES || {})[${JSON.stringify(name)}] = ${JSON.stringify(seq)};\n`);
-  const took = r.seconds.length ? r.seconds.reduce((a, b) => a + b, 0) / r.seconds.length : 0;
-  console.log(`${r.frames} frames at ${r.fps} fps (${(r.frames / r.fps).toFixed(2)} s), ${w}x${h}${alpha ? ' with alpha' : ''}, ${r.engine === 'CYCLES' ? `Cycles on the ${r.device === 'CPU' ? 'CPU' : `GPU (${r.device})`}, ${r.samples} samples, seed ${r.seed}` : `EEVEE, ${r.samples} samples`}, shutter ${r.shutter}° (${r.position.toLowerCase()}) → ${out}`);
-  console.log(`  ${took.toFixed(1)} s a frame, ${((Date.now() - started) / 1000).toFixed(0)} s in all${heat.peak != null ? `; heat: peak ${heat.peak} ${thermo.unit}, held ${(heat.held / 1000).toFixed(0)} s` : ''}`);
-  console.log(`  in the page: <script src="${name}/sequence.js"></script>, const HERO = await SPACE.sequence('${name}'), HERO.draw(ctx, t, { x, y, w, h })`);
-  if (r.shutter && r.fps) console.log(`  its motion blur is Blender's, ${r.shutter}° of a frame: give the film the same (PROMO_META.shutter ${r.shutter}${phase ? `, shutterPhase ${phase}` : ''}) and the same fps`);
-  return { out, seq, report: r };
+    // What these frames are frames of: the model's bytes, every setting that changes a pixel, the script and
+    // the Blender. --resume keeps the frames in the folder only when all of it is what it was; a render
+    // without it starts the folder over. Without this a range rendered again with other frames, another
+    // model or other samples kept the old pictures under the new names.
+    const job = { input: { name: basename(src.file), sha1: createHash('sha1').update(readFileSync(src.file)).digest('hex') },
+      frames: frames || null, fps: fps ?? null, size: size || null, engine: engine || null, samples: num(o.samples, 64, '--samples'), seed: num(o.seed, 1, '--seed'),
+      shutter, position, pose: pose || null, turntable, tint, opaque: !!o.opaque, gpu: !!o.gpu,
+      script: createHash('sha1').update(readFileSync(join(HERE, 'blender-render.py'))).digest('hex'), blender: bl.version.join('.') };
+    const manifest = join(out, 'render.json'), isFrame = (n) => /^\d{4}\.png$/.test(n), isPart = (n) => /^\.\d{4}\.part\.png$/.test(n);
+    const listed = readdirSync(out);
+    if (o.resume) {
+      let prior = null; try { prior = readFileSync(manifest, 'utf8'); } catch { /* none */ }
+      if (prior !== JSON.stringify(job)) {
+        throw new Stop(prior ? `--resume, but the model or a setting is not what the frames in ${out} were rendered with: render without --resume` : `--resume, but ${out} has no render.json: its frames are of an unknown render (render without --resume)`, 2);
+      }
+    } else {
+      for (const n of listed.filter((x) => isFrame(x) || x === 'sequence.js')) rmSync(join(out, n), { force: true });
+      writeFileSync(manifest, JSON.stringify(job));
+    }
+    for (const n of listed.filter(isPart)) rmSync(join(out, n), { force: true }); // what a stopped render was writing
+    for (const n of listed.filter(isFrame)) if (o.resume && !wholePNG(join(out, n), size)) rmSync(join(out, n), { force: true }); // a frame cut short some other way: rendered again
+    const hold = join(out, `.hold-${process.pid}`); // this job's own: no other render's governor clears it
+
+    // the thermal governor: while the die is above TEMP_MAX the hold file is there, and Blender waits between frames
+    const TMAX = Number(process.env.TEMP_MAX ?? 80), thermo = TMAX > 0 ? thermometer() : null;
+    const heat = { hot: false, now: null, peak: null, held: 0, since: 0 };
+    let governor = null;
+    if (thermo) {
+      const limit = thermo.unit === '°C' ? TMAX : 2, back = thermo.unit === '°C' ? TMAX - 8 : 1;
+      const tick = async () => {
+        const v = await thermo.read();
+        if (v == null) return;
+        heat.now = v; heat.peak = Math.max(heat.peak ?? v, v);
+        if (!heat.hot && v >= limit) { heat.hot = true; heat.since = Date.now(); writeFileSync(hold, ''); console.log(`heat: ${v} ${thermo.unit} >= ${limit}, Blender holding after this frame`); }
+        else if (heat.hot && v <= back) { heat.hot = false; heat.held += Date.now() - heat.since; rmSync(hold, { force: true }); console.log(`heat: ${v} ${thermo.unit}, resuming`); }
+      };
+      await tick();
+      governor = setInterval(tick, 2000);
+      console.log(`Blender ${bl.version.join('.')}, ${THREADS} threads, QoS ${MAC ? QOS : 'below normal'}, governor at ${limit} ${thermo.unit}${heat.now != null ? ` (now ${heat.now})` : ''}`);
+    } else console.log(`Blender ${bl.version.join('.')}, ${THREADS} threads, QoS ${MAC ? QOS : 'below normal'}, no thermal governor${TMAX > 0 ? ' (no thermometer here)' : ''}`);
+
+    const started = Date.now(), bad = [];
+    let done = 0, total = null, r;
+    try {
+      r = await runBlender(bl, {
+        file: src.blend ? src.file : null, scripts: ['blender-render.py'], beside: out,
+        args: { input: src.blend ? null : src.file, out, frames, fps, size, engine, samples: job.samples, seed: job.seed,
+          shutter, position, pose, turntable, tint, opaque: !!o.opaque, gpu: !!o.gpu, resume: !!o.resume, hold },
+        onSay: (m) => {
+          if (m.note) console.log(`note: ${m.note}`);
+          if (m.count) total = m.count;
+          if (m.frame == null) return;
+          done++;
+          // a frame takes its name once it is whole: a stopped render leaves no half-written 0007.png for --resume to keep
+          if (m.file && !wholePNG(m.file, size)) { bad.push(m.name); rmSync(m.file, { force: true }); }
+          else if (m.file) { plainPNG(m.file); renameSync(m.file, join(out, m.name)); }
+          console.log(`frame ${m.frame}${total ? ` (${done}/${total})` : ''}: ${m.reused ? 'kept' : m.seconds + ' s'}${heat.now != null ? `, ${heat.now} ${thermo.unit}` : ''}`);
+        },
+      });
+    } finally {
+      if (governor) clearInterval(governor);
+      rmSync(hold, { force: true });
+    }
+    const missing = Array.from({ length: r.frames }, (_, i) => `${String(i + 1).padStart(4, '0')}.png`).filter((n) => !wholePNG(join(out, n), size));
+    if (bad.length || missing.length) throw new Stop(`${[...new Set([...bad, ...missing])].join(', ')}: not written whole. The rest is kept: render again with --resume`);
+    if (heat.hot) heat.held += Date.now() - heat.since;
+    const name = basename(out), first = readFileSync(join(out, '0001.png'));
+    const [w, h] = [first.readUInt32BE(16), first.readUInt32BE(20)], alpha = first[25] === 6 && r.transparent; // --opaque: RGBA still, all of it solid
+    // the sequence as a classic script, for the page: <script src="<dir>/sequence.js">, then SPACE.sequence('<name>')
+    const seq = { name, frames: r.frames, fps: r.fps, width: w, height: h, alpha, shutter: r.shutter, phase, engine: r.engine, samples: r.samples, seed: r.seed, blender: r.blender };
+    writeFileSync(join(out, 'sequence.js'), `/* a hero shot rendered by blender.mjs: SPACE.sequence(${JSON.stringify(name)}) draws frame floor(t * fps) of it */\n(window.SPACE_SEQUENCES = window.SPACE_SEQUENCES || {})[${JSON.stringify(name)}] = ${JSON.stringify(seq)};\n`);
+    const took = r.seconds.length ? r.seconds.reduce((a, b) => a + b, 0) / r.seconds.length : 0;
+    console.log(`${r.frames} frames at ${r.fps} fps (${(r.frames / r.fps).toFixed(2)} s), ${w}x${h}${alpha ? ' with alpha' : ''}, ${r.engine === 'CYCLES' ? `Cycles on the ${r.device === 'CPU' ? 'CPU' : `GPU (${r.device})`}, ${r.samples} samples, seed ${r.seed}` : `EEVEE, ${r.samples} samples`}, shutter ${r.shutter}° (${r.position.toLowerCase()}) → ${out}`);
+    if (r.clips.length) console.log(`  its own animation: ${r.clips.map((c) => `${c.name} ${c.seconds.toFixed(2)} s`).join(', ')}${r.scene_fps !== r.fps ? ` (a scene at ${+r.scene_fps.toFixed(3)} fps, each film frame taken at its own moment of it)` : ''}`);
+    console.log(`  ${took.toFixed(1)} s a frame, ${((Date.now() - started) / 1000).toFixed(0)} s in all${heat.peak != null ? `; heat: peak ${heat.peak} ${thermo.unit}, held ${(heat.held / 1000).toFixed(0)} s` : ''}`);
+    console.log(`  in the page: <script src="${name}/sequence.js"></script>, const HERO = await SPACE.sequence('${name}'), HERO.draw(ctx, t, { x, y, w, h })`);
+    if (r.shutter && r.fps) console.log(`  its motion blur is Blender's, ${r.shutter}° of a frame: give the film the same (PROMO_META.shutter ${r.shutter}${phase ? `, shutterPhase ${phase}` : ''}) and the same fps`);
+    return { out, seq, report: r };
+  } finally { release(); }
 }
 
 // ---------------------------------------------------------------- its own checks
@@ -470,6 +566,78 @@ async function selftest() {
     ok(!readFileSync(join(a.out, '0001.png')).equals(readFileSync(join(a.out, '0002.png'))), 'a turntable moves between two frames');
     const box2 = {}; new Function('window', readFileSync(join(a.out, 'sequence.js'), 'utf8'))(box2);
     ok(box2.SPACE_SEQUENCES.hero.fps === 30 && box2.SPACE_SEQUENCES.hero.shutter === 360, 'sequence.js says what the page needs');
+    // a model's own animation lasts what it lasts, at the film's rate: imported into a 24 fps scene and
+    // switched to 60 afterwards, the dial's 1.5 s played in 0.6
+    const at60 = await quiet(() => render([join(dir, 'acme.glb'), join(dir, 'at60'), '--frames', '1-2', '--fps', '60', '--size', '160x90', '--samples', '4']));
+    ok(at60.report.clips.length === 1 && Math.abs(at60.report.clips[0].seconds - 1.5) < 0.01 && Math.abs(a.report.clips[0].seconds - 1.5) < 0.01, `the model's clip lasts 1.5 s at 60 fps as at 30: ${JSON.stringify(at60.report.clips)}`);
+
+    // --resume: kept only when the frames are of this render, and only whole frames
+    const again = ['--fps', '30', '--size', '320x180', '--samples', '8', '--tint', 'Accent=#E8833A', '--resume'];
+    said = null; try { await quiet(() => render([join(dir, 'acme.glb'), a.out, '--frames', '1-3', ...again])); } catch (e) { said = e; }
+    ok(said?.code === 2 && /--resume/.test(said.message), `--resume over frames of another range is refused: ${said?.message}`);
+    const whole = readFileSync(join(a.out, '0002.png'));
+    writeFileSync(join(a.out, '0002.png'), whole.subarray(0, 300)); // a frame cut short
+    writeFileSync(join(a.out, '.0002.part.png'), whole.subarray(0, 50)); // and what a stopped render was writing
+    const kept = []; { const log = console.log; console.log = (l) => kept.push(String(l)); try { await render([join(dir, 'acme.glb'), a.out, '--frames', '1-2', ...again]); } finally { console.log = log; } }
+    ok(kept.some((l) => /^frame 1 .*kept/.test(l)) && kept.some((l) => /^frame 2 .* s/.test(l)) && readFileSync(join(a.out, '0002.png')).equals(whole) && !existsSync(join(a.out, '.0002.part.png')),
+      '--resume keeps the whole frame, renders the cut one again to the same bytes, and clears what was half written');
+    ok(!readdirSync(a.out).some((x) => /^\.manovella-job-|^\.hold-/.test(x)) && !readdirSync(dir).some((x) => x.startsWith('.manovella-job-')), `a job leaves none of its own files behind: ${readdirSync(a.out)}`);
+
+    // two renders, one folder; and a render told to stop. Each in a process of its own, as they would be
+    const me = fileURLToPath(import.meta.url);
+    const child = (args) => { const p = spawn(process.execPath, [me, 'render', ...args], { stdio: ['ignore', 'pipe', 'pipe'] }); p.out = ''; p.stdout.on('data', (d) => { p.out += d; }); p.stderr.on('data', (d) => { p.out += d; }); p.ended = new Promise((res) => p.on('close', (code, sig) => res(code ?? sig))); return p; };
+    const until = async (p, re, ms = 60000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await new Promise((r) => setTimeout(r, 50))) if (re.test(p.out)) return true; return false; };
+    const long = [join(dir, 'acme.glb'), join(dir, 'long'), '--frames', '1-400', '--fps', '30', '--size', '320x180', '--samples', '16'];
+    const first = child(long);
+    ok(await until(first, /^frame 1 /m), `a long render starts: ${first.out.slice(-200)}`);
+    const second = child(long);
+    const code2 = await second.ended;
+    ok(code2 === 1 && /another blender\.mjs render is writing into/.test(second.out), `a second render into the same folder stops at once (exit ${code2}): ${second.out.trim().slice(-160)}`);
+    ok(await until(first, /^frame 3 /m), 'the first render goes on, its governor untouched');
+    first.kill('SIGTERM');
+    const code1 = await first.ended;
+    const left = readdirSync(join(dir, 'long')), running = MAC || !WIN ? spawnSync('pgrep', ['-f', join(dir, 'long')], { encoding: 'utf8' }).stdout.trim() : '';
+    ok(code1 === 143 && /stopped \(SIGTERM\)/.test(first.out), `SIGTERM stops it with exit 143 and says so (${code1}): ${first.out.trim().split('\n').pop()}`);
+    ok(!running && !left.some((x) => /^\.manovella-job-|^\.hold-/.test(x)), `and Blender stops with it, the job's files gone (still running: ${running || 'none'}; ${left.filter((x) => x.startsWith('.')).join(' ')})`);
+    ok(left.filter((x) => /^\d{4}\.png$/.test(x)).every((x) => wholePNG(join(dir, 'long', x), [320, 180])), 'every frame it left under a frame\'s name is whole');
+    const after = await quiet(() => render([long[0], long[1], '--frames', '1-2', '--fps', '30', '--size', '160x90', '--samples', '4']));
+    ok(after.seq.frames === 2, 'and the folder is free again for the next render');
+
+    // a .blend of somebody else's: a 24 fps scene whose compositor writes files of its own, and one whose
+    // animation is in an NLA strip alone. Built here from the sample, by a script of the test's
+    const escaped = join(dir, 'escaped'); mkdirSync(escaped);
+    writeFileSync(join(dir, 'scenes.py'), `
+import bpy, json, os, sys
+from mathutils import Vector
+A = json.load(open(sys.argv[sys.argv.index('--') + 1], encoding='utf-8'))
+sc = bpy.context.scene                      # the Acme Pod, as blender-acme.py left it
+dial = bpy.data.objects['Dial']; ad = dial.animation_data; act = ad.action
+tr = ad.nla_tracks.new(); tr.name = 'Turn'  # pushed down, at half speed, and no active action left
+tr.strips.new('Dial', 1, act).scale = 2.0
+ad.action = None
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(A['dir'], 'nla.blend'))
+cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); sc.collection.objects.link(cam)
+cam.location = (0.6, -1.9, 1.5); cam.rotation_euler = (Vector((0, 0, 0.35)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); sc.camera = cam
+sc.render.fps = 24; sc.frame_start, sc.frame_end = 1, 4
+tree = bpy.data.node_groups.new('Comp', 'CompositorNodeTree'); sc.compositing_node_group = tree
+tree.interface.new_socket(name='Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+rl = tree.nodes.new('CompositorNodeRLayers'); go = tree.nodes.new('NodeGroupOutput'); tree.links.new(rl.outputs['Image'], go.inputs[0])
+def file_output(t, name, src):
+    fo = t.nodes.new('CompositorNodeOutputFile'); fo.directory = A['escaped']; fo.file_name = name
+    fo.file_output_items.new('RGBA', 'Image'); t.links.new(src, fo.inputs[0])
+file_output(tree, 'leak', rl.outputs['Image'])
+grp = bpy.data.node_groups.new('Inner', 'CompositorNodeTree'); grp.interface.new_socket(name='Image', in_out='INPUT', socket_type='NodeSocketColor')
+file_output(grp, 'leak-in-group', grp.nodes.new('NodeGroupInput').outputs[0])
+gn = tree.nodes.new('CompositorNodeGroup'); gn.node_tree = grp; tree.links.new(rl.outputs['Image'], gn.inputs[0])
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(A['dir'], 'comp.blend'))
+json.dump({}, open(A['report'], 'w'))
+`);
+    await runBlender(bl, { scripts: ['blender-acme.py', join(dir, 'scenes.py')], args: { dir, escaped }, beside: dir });
+    const notes = []; let comp; { const log = console.log; console.log = (l) => notes.push(String(l)); try { comp = await render([join(dir, 'comp.blend'), join(dir, 'comp'), '--fps', '60', '--size', '160x90', '--samples', '4']); } finally { console.log = log; } }
+    ok(readdirSync(escaped).length === 0 && notes.some((l) => /2 File Output nodes .* switched off/.test(l)), `a .blend's File Output nodes, in its compositor and in a group, write nothing: ${readdirSync(escaped)}; ${notes.find((l) => l.startsWith('note')) || 'no note'}`);
+    ok(comp.seq.frames === 10 && comp.seq.fps === 60, `frames 1 to 4 of a 24 fps scene are 10 frames at 60 fps, the same sixth of a second: ${comp.seq.frames}`);
+    const nla = await quiet(() => prepare([join(dir, 'nla.blend'), join(dir, 'nla.glb')]));
+    ok(nla.glb.animations.length === 1 && nla.glb.animations[0].name === 'Turn' && Math.abs(nla.glb.animations[0].seconds - 3) < 0.05, `an animation that is only in an NLA strip is exported as the scene plays it, here at half speed: ${JSON.stringify(nla.glb.animations)}`);
     console.log(`blender.mjs --selftest: ${n} checks passed`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }

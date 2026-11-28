@@ -3,9 +3,22 @@
 #   blender -b [scene.blend] -P blender-render.py -t <threads> -- <args.json>
 #
 # args: { input (a model to import and light; none: the .blend Blender has open, with its own camera,
-#         lights and animation), out, frames [first, last], fps, size [w, h], engine, samples, seed,
-#         shutter (degrees), position (START | CENTER | END), pose { yaw, pitch, dist, fov }, turntable
-#         (seconds a turn), tint { material: [r, g, b] }, opaque, gpu, resume, hold, report }
+#         lights and animation), out, frames [first, last] (the scene's own frames), fps (the film's), size
+#         [w, h], engine, samples, seed, shutter (degrees), position (START | CENTER | END), pose { yaw,
+#         pitch, dist, fov }, turntable (seconds a turn), tint { material: [r, g, b] }, opaque, gpu, resume,
+#         hold, report }
+#
+# Time. The film's fps is set before a model is imported, so its animation lands on the film's frames (a
+# glTF clip of one second is sixty frames at 60 fps; imported into the factory scene's 24 fps and switched
+# afterwards it played in 0.4 s). A scene at another rate than the film's (a .blend, or what an importer
+# left) is not retimed: each film frame is rendered at its own moment of the scene, a fraction of a scene
+# frame where it falls between two (frame_set's subframe), so the first film frame is the scene's first
+# and N scene frames last N / its fps seconds: 1 to 24 at 24 fps is 60 frames at 60 fps, never 58.
+#
+# Nothing is written outside `out`: a .blend's compositor File Output nodes, in its tree and in every
+# group, are switched off first (they would write where the scene says, over whatever is there), and so
+# is its render cache. Each frame is written under a temporary name; blender.mjs gives it its own once
+# it is whole.
 #
 # A model that is not a .blend gets a stage made here: a camera on the orbit the page's SPACE.orbit
 # uses (yaw and pitch in degrees, dist in the model's longest sides, a vertical field of view), the
@@ -32,9 +45,11 @@ def say(**kw):
     print('MANOVELLA ' + json.dumps(kw), flush=True)
 
 
-def import_model(path):
+def import_model(path, fps):
     ext = os.path.splitext(path)[1].lower()
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    # the film's rate first: an importer lays a model's animation on the scene's frames as it finds them
+    bpy.context.scene.render.fps, bpy.context.scene.render.fps_base = round(fps), round(fps) / fps
     if ext in ('.glb', '.gltf'):
         bpy.ops.import_scene.gltf(filepath=path)
     elif ext == '.fbx':
@@ -60,8 +75,26 @@ def fcurves_of(ob):
     return list(anim_utils.action_get_channelbag_for_slot(act, ob.animation_data.action_slot).fcurves)
 
 
+def silence_file_outputs():
+    """Every compositor File Output node off, wherever it is: in a scene's tree or in a group one uses."""
+    trees = [g for g in bpy.data.node_groups if g.bl_idname == 'CompositorNodeTree']
+    trees += [sc.node_tree for sc in bpy.data.scenes if getattr(sc, 'node_tree', None)]   # before Blender 5
+    off = 0
+    for tree in trees:
+        for node in tree.nodes:
+            if node.bl_idname == 'CompositorNodeOutputFile' and not node.mute:
+                node.mute = True
+                off += 1
+    return off
+
+
+def clips(fps):
+    """The animations the scene holds, in seconds of the scene's own rate: what a render will play."""
+    return [{'name': a.name, 'seconds': round((a.frame_range[1] - a.frame_range[0]) / fps, 3), 'from': round(a.frame_range[0], 3)} for a in bpy.data.actions]
+
+
 def stage(scene, first, fps):
-    """A camera, a light, a ground and a turntable round the imported model."""
+    """A camera, a light, a ground and a turntable round the imported model. fps: the scene's own."""
     meshes = [ob for ob in scene.objects if ob.type == 'MESH']
     if not meshes:
         raise SystemExit('render: the model has no mesh')
@@ -137,23 +170,29 @@ def stage(scene, first, fps):
 def main():
     made = bool(A.get('input'))
     if made:
-        import_model(A['input'])
+        import_model(A['input'], float(A.get('fps') or 60))
     scene = bpy.context.scene
     engine = (A.get('engine') or ('cycles' if made else '')).lower()
     if engine:
         scene.render.engine = {'cycles': 'CYCLES', 'eevee': 'BLENDER_EEVEE'}[engine]
     r = scene.render
-    was = r.fps / r.fps_base
+    was = r.fps / r.fps_base                  # the scene's own rate: the film's for a model just imported
     fps = float(A.get('fps') or was)
-    first, last = A.get('frames') or [scene.frame_start, scene.frame_end]
+    step = was / fps                          # scene frames a film frame
+    a, b = A.get('frames') or [scene.frame_start, scene.frame_end]
+    own = clips(was)
     if made:
-        r.fps, r.fps_base = round(fps), round(fps) / fps
-        stage(scene, first, fps)
-    elif abs(fps - was) > 1e-6:   # the scene's animation keeps its length in seconds: its frames are remapped
-        r.frame_map_old, r.frame_map_new = 100, max(1, round(100 * fps / was))
-        r.fps, r.fps_base = round(fps), round(fps) / fps
-        if not A.get('frames'):
-            first, last = round(first * fps / was), round(last * fps / was)
+        # a model's frames are the film's own, 1 the first, and film frame 1 is the scene's frame 0: an importer
+        # puts an animation's time 0 there, so frame n shows the model's clips at (n - 1) / fps, as the page's t does
+        first, count = (a - 1) * step, int(b) - int(a) + 1
+        stage(scene, 0, was)
+    else:
+        first, count = float(a), max(1, round((int(b) - int(a) + 1) / step))   # the scene's frames, inclusive, as seconds of film
+    say(count=count)
+    muted = silence_file_outputs()
+    if muted:
+        say(note=f'{muted} File Output node{"s" if muted > 1 else ""} in the scene\'s compositor switched off: this render writes only into its own folder')
+    r.use_render_cache = False
     if not scene.camera:
         raise SystemExit('render: the scene has no camera')
     if A.get('size'):
@@ -162,7 +201,7 @@ def main():
     r.film_transparent = not A.get('opaque')
     shutter = float(A.get('shutter', 360))
     r.use_motion_blur = shutter > 0
-    r.motion_blur_shutter = shutter / 360
+    r.motion_blur_shutter = shutter / 360 * step   # in scene frames: the film's shutter is a share of a film frame
     r.motion_blur_position = A.get('position') or 'START'
     samples, seed, device = int(A.get('samples') or 64), int(A.get('seed') or 1), 'CPU'
     if scene.render.engine == 'CYCLES':
@@ -212,27 +251,30 @@ def main():
 
     os.makedirs(A['out'], exist_ok=True)
     took = []
-    for f in range(int(first), int(last) + 1):
-        path = os.path.join(A['out'], f'{f - int(first) + 1:04d}.png')
-        if A.get('resume') and os.path.exists(path):
-            say(frame=f, reused=True)
+    for k in range(count):
+        name = f'{k + 1:04d}.png'
+        if A.get('resume') and os.path.exists(os.path.join(A['out'], name)):
+            say(frame=k + 1, reused=True)
             continue
         while A.get('hold') and os.path.exists(A['hold']):
             time.sleep(0.5)
         t0 = time.time()
-        scene.frame_set(f)
-        if scene.render.engine == 'CYCLES':
-            scene.cycles.seed = (seed + f) % 2147483647
-        r.filepath = path
+        at = first + k * step                 # this film frame's moment, in scene frames
+        whole = int(at // 1)
+        scene.frame_set(whole, subframe=round(at - whole, 6))
+        if scene.render.engine == 'CYCLES':   # by the frame's own number, so a range rendered alone is the frames of the whole
+            scene.cycles.seed = (seed + (int(a) if made else 1) + k) % 2147483647
+        # under a name that is not a frame's: blender.mjs checks the file is whole, then gives it its own
+        part = os.path.join(A['out'], f'.{k + 1:04d}.part.png')
+        r.filepath = part
         bpy.ops.render.render(write_still=True)
         took.append(time.time() - t0)
-        say(frame=f, seconds=round(took[-1], 2), file=path)
+        say(frame=k + 1, seconds=round(took[-1], 2), file=part, name=name)
     with open(A['report'], 'w', encoding='utf-8') as fh:
-        json.dump({'frames': int(last) - int(first) + 1, 'first': int(first), 'fps': fps, 'size': [r.resolution_x, r.resolution_y],
+        json.dump({'frames': count, 'first': first, 'fps': fps, 'scene_fps': was, 'size': [r.resolution_x, r.resolution_y],
                    'engine': scene.render.engine, 'device': device, 'samples': samples, 'seed': seed, 'shutter': shutter,
-                   'position': r.motion_blur_position, 'transparent': r.film_transparent,
+                   'position': r.motion_blur_position, 'transparent': r.film_transparent, 'clips': own,
                    'view': scene.view_settings.view_transform, 'seconds': [round(x, 2) for x in took],
                    'blender': bpy.app.version_string}, fh)
-
 
 main()
