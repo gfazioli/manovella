@@ -920,7 +920,7 @@ picture (`blender.mjs render`). The first is the default; the second is for what
 - **Blender is tried on macOS**, with Blender 5.3. On Linux and Windows `blender.mjs` looks where
   Blender installs itself and takes `MANOVELLA_BLENDER` or the settings' `"blender"`; it has not been
   run there. three.js in the page is tried on all three: CI's Linux and Windows runners, which have no
-  GPU, draw a still of `space.html` in software in about 7 s, Chrome's launch included, and its
+  GPU, draw a still of `space.html` in software in 5 to 10 s, Chrome's launch included, and its
   `loopcheck` is inf there too.
 
 ## 6 — Stills before the render

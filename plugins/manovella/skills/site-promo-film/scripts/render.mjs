@@ -112,7 +112,7 @@
 //                                                  0.14 s on the GPU, 2.8 s in software)
 //                and the frames differ a little from the GPU's (PSNR 51 to 62 dB): render every part of
 //                one film on one kind of machine. On CI's Linux and Windows runners, which have no GPU,
-//                `stills` of one frame of space.html takes 5 to 7 s, Chrome's launch included. A page with
+//                `stills` of one frame of space.html takes 5 to 10 s, Chrome's launch included. A page with
 //                WebGL says what draws it, once: `webgl: ANGLE (Apple, ANGLE Metal Renderer: …)`.
 // The extension of <out> picks the format: .mp4 (H.264 or HEVC), .mov (ProRes 422 HQ, for an editor),
 // .webm (VP9, for the web), .gif (GIF_FPS=30, GIF_W=960, a palette per film). PROMO_META.chapters
