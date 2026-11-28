@@ -44,7 +44,9 @@
 //   - reading time: a headline stays on screen at least 0.3 s a word plus 0.5 s, from the first moment its
 //     block is drawn (alpha 0.5 or more) to the last, so a twelve-word line wants 4.1 s.
 // The block is where the headline rests (TYPE.extent): the checkpoints are moments at rest, and a
-// style passes beyond it only on its way in or out.
+// style passes beyond it only on its way in or out. At the moments in motion a headline is judged where its glyphs
+// are drawn instead (a split one sliding in from beyond the frame), and what lies off the canvas counts for nothing:
+// not read, not across a mark. The product is not sized at a cut half way ("a → b"): the frame is two scenes composited.
 //
 //   node layoutcheck.mjs [page#hash]        default ./promo.html; exit 1 if a check fails, 2 if
 //                                           nothing could be checked
@@ -57,7 +59,8 @@
 // buffer, half way through a cut) is listed and not judged: its pixels are not the frame's. Neither are a
 // headline under a scene fading out, and one whose ring is mostly another headline: neither says anything of
 // contrast. A page whose headlines were all seen and none judged has not been checked: exit 2.
-// The moments in motion come from `render.mjs speeds --moments` beside this file (MOTION=0: without them). That
+// The moments in motion come from `render.mjs speeds --moments` beside this file (MOTION=0: without them; when the
+// pass fails with them on, what ran is reported and the exit is 2, "INCOMPLETE", never a pass). That
 // is a pass over the film at a quarter of its size, kept in .speeds.noindex/ beside the page and shared with
 // motioncheck.mjs and `render.mjs sheet`: a second run on an unchanged page reads it (FRESH=1 measures again).
 //
@@ -100,8 +103,9 @@ const PLATFORMS = {
 const LIMITS = { safe: 0.05, overlap: 2, phone: 390, // phone: a phone's width in points; contact.mjs --phone's PHONE is the same number (no script imports another)
    minPt: 9, ring: 6, large: 24, minLarge: 3, min: 4.5, product: 170, vertical: 9 / 16, platforms: PLATFORMS };
 const STEP = Number(process.env.STEP || 1 / 30), READ = { perWord: 0.3, base: 0.5 }, MOTION_ON = process.env.MOTION !== '0';
+if (!(Number.isFinite(STEP) && STEP > 0)) { console.log(`layoutcheck: STEP is a number of seconds above 0 (1/30 by default), not ${process.env.STEP}`); process.exit(2); }
 const browser = await launchChrome();
-let code = 0;
+let code = 0, incomplete = '';
 try {
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   await page.goto(pathToFileURL(resolve(file)).href + (hash ? '#' + hash : '')); // file:///C:/… on Windows
@@ -140,6 +144,7 @@ try {
         let box = bbox(this, x - m.actualBoundingBoxLeft, y - m.actualBoundingBoxAscent, m.actualBoundingBoxLeft + m.actualBoundingBoxRight, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
         const c = st(this).clip, area = (q) => Math.max(0, q[2] - q[0]) * Math.max(0, q[3] - q[1]), whole = area(box);
         if (c) box = meet(box, c);
+        box = meet(box, [0, 0, this.canvas.width, this.canvas.height]); // what lies off the canvas is not seen, nor read, nor across a mark
         window.__order++;
         // vis: the share of the glyphs' box inside the clips it was drawn in (a word still sliding up out of its clip is part visible)
         if (box[2] > box[0] && box[3] > box[1]) window.__texts.push({ text: String(text), canvas: this.canvas, box, alpha: this.globalAlpha, scope: scope(), order: window.__order, head: window.__head, vis: whole ? area(box) / whole : 0 });
@@ -161,15 +166,18 @@ try {
           const inkless = (slot && !text.replace(/\{\}/g, '').trim()) || (marked && text.split(/\s+/).every((w) => word(w) === word(String(E.word))));
           const inks = [...(inkless ? [] : [['its ink', ink]]), ...(slot || marked ? [['its accent', spec.accent ?? ink]] : [])];
           window.__order++;
-          window.__heads.push({ canvas: g.canvas, lines: spec.lines, style, alpha: g.globalAlpha, tiles: style === 'flap' && spec.tiles !== false,
+          const rec = { canvas: g.canvas, lines: spec.lines, style, alpha: g.globalAlpha, tiles: style === 'flap' && spec.tiles !== false,
             inks: inks.map(([k, c]) => [k, Array.isArray(c) ? `rgb(${c.join(',')})` : c]), px: spec.size * Math.hypot(m.a, m.b),
             tall: spec.size * Math.abs(m.a * m.d - m.b * m.c) / Math.hypot(m.a, m.b), // across the baseline
             ui: !!spec.ui, begun: !!TYPE.extent(spec, t - 0.05), // extent opens 50 ms before the arrival
             leaving: spec.out != null && t >= spec.out, // its style may draw it invisible then
             scope: scope(), order: window.__order,
-            box });
+            box };
+          window.__heads.push(rec);
         }
-        window.__head = { key: spec.lines.join(' '), ui: !!spec.ui, legible: TYPE.legible ? TYPE.legible(spec, t) : 1 }; // the glyphs it draws are noted as texts, tagged with the headline
+        // the glyphs it draws are noted as texts, tagged with the headline (and the headline's record knows them: hd)
+        const hd = { key: spec.lines.join(' '), ui: !!spec.ui, legible: TYPE.legible ? TYPE.legible(spec, t) : 1 };
+        window.__head = hd; if (e) window.__heads.at(-1).hd = hd;
         try { return draw(g, t, spec); } finally { window.__head = null; }
       };
     }
@@ -188,12 +196,12 @@ try {
     const r = spawnSync(process.execPath, [renderMjs, 'speeds', '--moments'], { env: { ...process.env, PAGE: target, FROM: '', TO: '' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
     const kept = /^speeds → (.+)$/m.exec(r.stdout || '')?.[1];
     if (r.status === 0 && kept) moments = JSON.parse(readFileSync(kept, 'utf8')).moments || [];
-    else console.log('the speed pass failed (above): only the checkpoints are looked at');
-  } else if (MOTION_ON) console.log('render.mjs is not beside layoutcheck.mjs: only the checkpoints are looked at (it finds the moments in motion)');
+    else { incomplete = 'the speed pass failed (above), so the moments in motion were not looked at'; console.log(`INCOMPLETE: ${incomplete}`); }
+  } else if (MOTION_ON) { incomplete = 'render.mjs is not beside layoutcheck.mjs (it finds the moments in motion)'; console.log(`INCOMPLETE: ${incomplete}`); }
   const points = [...rest.map((p) => ({ ...p, rest: true })), ...moments.map((p) => ({ ...p, rest: false }))].sort((a, b) => a.t - b.t);
   let seen = 0, judged = 0, sized = 0, products = 0;
   for (const { t, label, rest: atRest } of points) {
-    const { rows, product } = await page.evaluate(async ([tt, L]) => {
+    const { rows, product } = await page.evaluate(async ([tt, L, resting]) => {
       await window.seek(tt); // (instrumented: it clears what the last frame drew)
       if (!window.__heads) return { rows: [], product: window.PROMO_META.box ?? null };
       const product = window.PROMO_META.box ?? null;
@@ -211,6 +219,13 @@ try {
         const k = JSON.stringify([r.lines, r.canvas === frame, r.box.map(Math.round)]);
         return !keys.has(k) && keys.add(k);
       });
+      // In motion a headline is judged where its glyphs are drawn (a split one sliding in from beyond the frame), at rest where it
+      // rests (TYPE.extent: the checkpoints are moments at rest). None visible: nothing to judge there.
+      const drawn = (r) => { // the union of the glyph boxes this headline drew on this canvas, clipped to it
+        const bs = window.__texts.filter((x) => x.head && x.head === r.hd && x.canvas === r.canvas).map((x) => x.box);
+        return bs.length ? [Math.min(...bs.map((q) => q[0])), Math.min(...bs.map((q) => q[1])), Math.max(...bs.map((q) => q[2])), Math.max(...bs.map((q) => q[3]))] : null;
+      };
+      if (!resting) for (const r of all) r.box = (r.hd && drawn(r)) || r.box;
       const onFrame = all.filter((r) => r.canvas === frame), m = L.safe * Math.min(W, H), least = L.minPt * W / L.phone;
       const vertical = Math.abs(W / H - L.vertical) < 0.02;
       return { product, rows: all.map((r) => {
@@ -267,7 +282,7 @@ try {
         if (worst < need) out.fails.push(`contrast ${worst.toFixed(2)}:1 (${which}), under ${need}:1 for ${Math.round(r.px)} px text`);
         return out;
       }) };
-    }, [t, LIMITS]);
+    }, [t, LIMITS, atRest]);
     const shown = [];
     for (const r of rows) {
       seen++;
@@ -280,7 +295,8 @@ try {
       shown.push(`  ${tag} ${head.padEnd(58)} ${what.length ? what.join('; ') : `contrast ${r.contrast.toFixed(1)}:1, inside, alone, ${r.sized ? 'big enough' : (r.ui ? 'UI text: no phone minimum' : 'size not judged (not begun, or leaving)')}`}${r.warns.length ? `; WARNING ${r.warns.join('; ')}` : ''}`);
     }
     // the product's width, where it is at rest: a hero that shrinks to a dot is the commonest miss
-    if (atRest && product && product[2] > 0) {
+    // (not at a cut half way, "a → b": the box is the last scene drawn, and the frame is two scenes composited)
+    if (atRest && !/→|->/.test(label || '') && product && product[2] > 0) {
       const W = meta.width, H = meta.height, min = LIMITS.product * Math.min(W, H) / 1080;
       const across = Math.min(product[1] + product[3], H) - Math.max(product[1], 0); // on both axes: a box panned off the top is not in the frame
       const visible = across > 0 ? Math.max(0, Math.min(product[0] + product[2], W) - Math.max(product[0], 0)) : 0;
@@ -387,6 +403,7 @@ try {
   else if (!code && seen && !judged && !products && !markNames.size) { console.log(`${seen} headlines at ${points.length} moments, none of them judged (each above says why): nothing checked`); code = 2; }
   else if (code) console.log('a check fails: move it inside the safe area, apart from the others, off the marks, onto a backdrop it reads on, bigger, longer on screen, or the product nearer (the stills show where)');
   else console.log(`${points.length} moments (${moments.length} in motion): ${seen ? `${seen} headlines, ${judged} judged, all inside the safe area, apart and readable; ${sized ? `${sized} sized, all big enough` : 'none sized (UI text, not begun or leaving)'}` : 'no headline drawn by TYPE.draw'}${products ? `; the product big enough at ${products}` : ''}${markNames.size ? '; no text across a mark' : ''}`);
+  if (incomplete && code === 0) { console.log(`layoutcheck: INCOMPLETE, not a pass: ${incomplete} (MOTION=0 asks for the checkpoints alone)`); code = 2; }
 } catch (e) { // a page that could not be checked is never a pass
   console.log(`layoutcheck: ${e.message.split('\n')[0]}`);
   code = 2;

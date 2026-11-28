@@ -184,14 +184,24 @@
     return T.at + Math.max(0, n - 1) * T.st + F().settle(T.f, T.z);
   }
   /** How much of the headline can be read at t, 0 to 1, for the two styles that draw all of its text and hide part of
-   *  it: wipe (its gradient's edge sweeps the line; read where the fill is at least half there) and decode (a letter
-   *  is its own only once locked). The others are as legible as they are opaque, which the glyphs they draw say
+   *  it: wipe (its gradient's edge sweeps the line; read where the fill is at least half there), decode (a letter
+   *  is its own only once locked) and flap (a cell shows a random character until it has landed). The others are as legible as they are opaque, which the glyphs they draw say
    *  (1 here). What scripts/layoutcheck.mjs credits reading time by. */
   function legible(spec, t) {
     const style = spec.style || 'rise';
-    if (style !== 'wipe' && style !== 'decode') return 1;
+    if (style !== 'wipe' && style !== 'decode' && style !== 'flap') return 1;
     const T = timing(spec), L = layout(spec, null), spr = F().spr;
     let seen = 0, all = 0;
+    if (style === 'flap') { // a cell shows a random character until it has flipped its own number of times (drawFlap's)
+      let i = 0;
+      for (const line of L.lines) for (const target of [...line.text]) {
+        const idx = i++;
+        if (target === ' ') continue;
+        const tau = t - (T.at + idx * T.st), n = 3 + Math.floor(hash01(idx * 131 + 7) * 6), po = T.out == null ? 0 : spr(t, T.out + idx * T.ost, T.of, T.oz);
+        all++; if (tau >= 0 && Math.floor(tau / (0.06 / T.pace)) >= n && po < 0.5) seen++;
+      }
+      return all ? seen / all : 1;
+    }
     for (const u of units(L, T.S.unit)) {
       const pi = spr(t, T.at + u.index * T.st, T.f, T.z), po = T.out == null ? 0 : spr(t, T.out + u.index * T.ost, T.of, T.oz);
       if (style === 'decode') { all++; if (pi > 0.72 && po < 0.5) seen++; continue; }
