@@ -287,7 +287,8 @@ SHOT.draw(ctx, CAM(t), { shift: [330, 20] });
   on a machine without a GPU, 163 ms (the same Mac with `GL=software`).
 - **A hero shot from Blender**, for what `space.js` does not draw (glass, bounced light, a
   simulation): `node scripts/blender.mjs render <model|scene.blend> hero --fps 30 --seconds 2`
-  writes PNGs with alpha and `SPACE.sequence('hero')` draws them by `t`. Its motion blur is
+  writes PNGs with alpha and `SPACE.sequence('hero')` draws them: `HERO.draw(ctx, (opts.frame ?? t) - t0, …)`
+  in `seek(t, opts)`. Blender 4.2 LTS or later. Its motion blur is
   Blender's own, set to the film's shutter. A 1920×1080 frame of the sample took 133 s in Cycles on
   the CPU (64 samples, 3 of 10 cores; the same file every time), 13 s with `--gpu`, half a second
   with `--engine eevee` (no shadow on the ground). It runs on a third of the cores in the utility

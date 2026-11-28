@@ -882,16 +882,18 @@ picture (`blender.mjs render`). The first is the default; the second is for what
   pictures differ a little from a GPU's (PSNR 51 dB on `space.html`): render every part of one film
   on one kind of machine.
 - **A hero shot from Blender**, for what `space.js` does not draw: glass and refraction, light that
-  bounces, a simulation, a depth of field. `node blender.mjs render <model|scene.blend> src/<name>
-  --fps <the film's> --shutter <the film's> --size <WxH> --seconds <s>` writes `src/<name>/0001.png…`
+  bounces, a simulation, a depth of field. `node <this skill's dir>/scripts/blender.mjs render
+  <model|scene.blend> src/<name> --fps <the film's> --shutter <the film's> --size <WxH> --seconds <s>`
+  (run from the work folder) writes `src/<name>/0001.png…`
   with alpha and `sequence.js`; the page loads that script, then
   `const HERO = await SPACE.sequence('<name>')` in `window.ready` and
   `HERO.draw(ctx, (opts.frame ?? t) - t0, { x, y, w, h })` in `seek(t, opts)`, in the context's own
   transform, like a picture: `opts.frame` is the moment of the frame a subframe belongs to, which
   picks the picture (a shutter that opens before the frame would otherwise blend two, each already
   blurred), while `t` still places and fades it. Every frame is loaded before the page
-  is ready: about 1.4 MB of the page a 1920×1080 frame (464 MB at 240 frames), flat however often
-  it plays.
+  is ready: 192 MB of the page with 60 frames of 1920×1080, 464 MB with 240 (about 1.5 MB a frame
+  over the page's own 100 MB), flat however often it plays. `SPACE.sequence('<name>', { dir })` when
+  the frames are not in `<name>/` beside the page.
   - A model gets a stage of its own (a camera at `--pose yaw,pitch,dist,fov`, the numbers
     `SPACE.orbit` takes; a studio light; a ground that only catches the shadow; a turntable); a
     `.blend` is rendered through its own camera, lights and animation. `--tint Accent=#RRGGBB` as
@@ -925,7 +927,7 @@ picture (`blender.mjs render`). The first is the default; the second is for what
   blender uvx mcp-for-blender`, with Blender open and its add-on on), a model can be built or
   adjusted in that Blender while the user watches; the result is saved as a `.blend`, and `prepare`
   takes it from there. Nothing in the kit needs it, and a film is never held up for it.
-- **Blender is tried on macOS**, with Blender 5.3. On Linux and Windows `blender.mjs` looks where
+- **Blender 4.2 LTS or later** (an older one is refused, by its version). Tried on macOS, with 4.2.23 and 5.3.0. On Linux and Windows `blender.mjs` looks where
   Blender installs itself and takes `MANOVELLA_BLENDER` or the settings' `"blender"`; it has not been
   run there. three.js in the page is tried on all three: CI's Linux and Windows runners, which have no
   GPU, draw a still of `space.html` in software in 5 to 10 s, Chrome's launch included, and its

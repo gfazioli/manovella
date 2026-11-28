@@ -115,7 +115,7 @@ The full catalogue, with every look, format, part and transition in pictures, is
   macOS's thermal state instead of a temperature.
 - **Blender, optional**: only to make a 3D model ready for a film (any of .blend, .fbx, .obj, .stl,
   .ply, .usd, .gltf into a GLB) or to render a hero shot. Free; a download of about 400 MB, 1 GB
-  installed (`brew install --cask blender`, or blender.org). Made and tried with Blender 5.3 on
+  installed (`brew install --cask blender`, or blender.org). Blender 4.2 LTS or later; tried with 4.2.23 and 5.3.0 on
   macOS. A film whose model is already a GLB needs none: three.js is in the kit (647 KB, MIT),
   nothing is downloaded for it.
 - **Voices, optional**: Python 3.13 (`brew install python@3.13`) and, once per Mac,
