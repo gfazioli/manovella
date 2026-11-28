@@ -4,14 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>By hand &middot; Manovella docs</title>
-<meta name="description" content="Run Manovella by hand: a quick start, what the engine contains, and the render, beats, voice, narrate, mix and deliver scripts with their commands." />
+<meta name="description" content="Run Manovella by hand: a quick start, what the engine contains, and its scripts: render, the checks, beats, voice, words, effects, mix, Blender and deliver." />
 <link rel="canonical" href="https://manovella.mov/guide/by-hand.html" />
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Manovella" />
 <meta property="og:title" content="By hand &middot; Manovella docs" />
-<meta property="og:description" content="Run Manovella by hand: a quick start, what the engine contains, and the render, beats, voice, narrate, mix and deliver scripts with their commands." />
+<meta property="og:description" content="Run Manovella by hand: a quick start, what the engine contains, and its scripts: render, the checks, beats, voice, words, effects, mix, Blender and deliver." />
 <meta property="og:url" content="https://manovella.mov/guide/by-hand.html" />
 <meta property="og:image" content="https://manovella.mov/og.png" />
 <meta property="og:image:width" content="1200" />
@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Manovella: product films, written as code" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="By hand &middot; Manovella docs" />
-<meta name="twitter:description" content="Run Manovella by hand: a quick start, what the engine contains, and the render, beats, voice, narrate, mix and deliver scripts with their commands." />
+<meta name="twitter:description" content="Run Manovella by hand: a quick start, what the engine contains, and its scripts: render, the checks, beats, voice, words, effects, mix, Blender and deliver." />
 <meta name="twitter:image" content="https://manovella.mov/og.png" />
 <link rel="preload" href="../fonts/geist/geist-100-900-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="../base.css" />
@@ -35,9 +35,9 @@
       <article class="page">
         <p class="eyebrow">Reference</p>
         <h1>By hand</h1>
-        <p class="lead">The quick start without Claude, the files of the engine and the scripts: render, beats, voice, mix and deliver.</p>
+        <p class="lead">The quick start without Claude, the files of the engine and the scripts: render, the checks, beats, voice, words, sound effects, mix, Blender and deliver.</p>
 
-        <p>Everything Claude does goes through scripts you can run yourself, from the skill&rsquo;s folder: <code>~/.claude/plugins/cache/manovella/manovella/&lt;version&gt;/skills/site-promo-film</code>, the newest version (another agent keeps it elsewhere: see <a href="index.html#window">Getting started</a>). The skills&rsquo; <code>SKILL.md</code> files are the method (how to ask, storyboard, source the brand, direct, verify); this page is the tooling.</p>
+        <p>Everything Claude does goes through scripts you can run yourself, from the skill&rsquo;s folder: <code>~/.claude/plugins/cache/manovella/manovella/&lt;version&gt;/skills/site-promo-film</code>, the newest version (another agent keeps it elsewhere: see <a href="index.html#window">Getting started</a>). The skills&rsquo; <code>SKILL.md</code> files are the method (how to ask, storyboard, source the brand, direct, verify), kept short: the contract and the steps, each with the check that proves it. What a step needs only sometimes (a catalogue, an option&rsquo;s detail, what was measured) is in <code>references/</code>, read when that step names it. This page is the tooling.</p>
 
         <h2 id="quick-start">Quick start</h2>
         <div class="code">
@@ -65,8 +65,12 @@ DRY=1 node deliver.mjs trash $W --kit &lt;repo&gt;/scripts/film                 
             <tr><td class="k"><code>template/type.js</code></td><td>Headlines: thirteen styles of arrival, an emphasis, a pace, <code>TYPE.load</code> for a family&rsquo;s faces.</td></tr>
             <tr><td class="k"><code>template/parts.js</code></td><td>Vector parts: a macOS window, a browser, a terminal, an iPhone, an iPad, a MacBook, an iMac, keycaps, a switch, a ring.</td></tr>
             <tr><td class="k"><code>template/fonts/</code></td><td>Twenty open-licensed families with their licences, and <code>fonts.json</code>.</td></tr>
+            <tr><td class="k"><code>template/space.html</code></td><td>A product in 3D, an 8 s loop of the kit&rsquo;s sample model: the page a 3D film starts from (<a href="3d.html">3D</a>).</td></tr>
+            <tr><td class="k"><code>template/space.js</code></td><td>A 3D shot in a film, on three.js: a model, a camera on springs, a light rig that follows the look, a glTF animation set by time, a Blender-rendered sequence drawn by <code>t</code>.</td></tr>
+            <tr><td class="k"><code>template/three/</code>, <code>template/models/</code></td><td>three.js 0.187 as one script (647 KB) with its MIT licence, and the Acme Pod, the kit&rsquo;s sample model. Copied into a film only when it has 3D.</td></tr>
             <tr><td class="k"><code>../release-film/template/release.html</code></td><td>A &ldquo;what&rsquo;s new&rdquo; film: the change happening in place, on a version card.</td></tr>
             <tr><td class="k"><code>studio/</code></td><td>The Studio: server, wizard, <code>stage.html</code>, <code>schema.json</code>, <code>studio.json</code>, its self-tests.</td></tr>
+            <tr><td class="k"><code>references/</code></td><td>What <code>SKILL.md</code>&rsquo;s steps name and an agent reads on demand: the files one by one, the Studio, the brief&rsquo;s fields, formats, transitions, voice, music, looks, the build&rsquo;s traps, 3D, the render, the delivery.</td></tr>
             </tbody>
         </table>
         </div>
@@ -76,15 +80,19 @@ DRY=1 node deliver.mjs trash $W --kit &lt;repo&gt;/scripts/film                 
         <table class="keys">
           <thead><tr><th>Script</th><th>What it does</th></tr></thead>
           <tbody>
-            <tr><td class="k"><code>render.mjs</code></td><td><code>stills</code>, <code>sheet</code>, <code>looks</code>, <code>loopcheck</code>, <code>video</code>, <code>beats</code>: formats, chapters, resumable chunks, the heat governor, the beat check.</td></tr>
+            <tr><td class="k"><code>render.mjs</code></td><td><code>stills</code>, <code>sheet</code>, <code>looks</code>, <code>loopcheck</code>, <code>seekcheck</code>, <code>speeds</code>, <code>video</code>, <code>beats</code>: formats, chapters, resumable chunks, the heat governor, the beat check.</td></tr>
             <tr><td class="k"><code>beats.mjs</code></td><td>A soundtrack&rsquo;s tempo, beats, bars and sections, from its samples; the bpm and <code>AUDIO_AT</code> that put the film on its beat.</td></tr>
             <tr><td class="k"><code>voice.mjs</code></td><td>A story told by a voice model instead of <code>say</code>, on PyTorch off a Mac (<a href="sound.html#voice-elsewhere">Sound</a>); <code>--setup</code> once on each machine, <code>--audition</code> to compare takes.</td></tr>
             <tr><td class="k"><code>narrate.mjs</code></td><td>A tutorial&rsquo;s story into a voice, a clock and subtitles: <code>narration.wav</code>, <code>narration.js</code>, <code>captions.srt</code> and <code>.vtt</code>.</td></tr>
+            <tr><td class="k"><code>words.mjs</code></td><td>Word-level timing for a voice-over: Whisper hears each recording, so an action can land on the word that names it; <code>voice.mjs --setup words</code> fetches the model (<a href="sound.html#words">Sound</a>).</td></tr>
+            <tr><td class="k"><code>sfx.mjs</code></td><td>Sound effects made in code, optional: clicks, cuts and typed letters from the page&rsquo;s own clock, each one frame after its picture event; <code>mix.mjs --sfx</code> lays them in.</td></tr>
             <tr><td class="k"><code>mix.mjs</code></td><td>A voice and a music track into one soundtrack: the music measured under the voice, up between lines.</td></tr>
-            <tr><td class="k"><code>deliver.mjs</code></td><td>The finished films into a folder of their own, and the work folder to the Trash once its source is safe.</td></tr>
-            <tr><td class="k"><code>contact.mjs</code></td><td>A captioned contact sheet of a folder of stills; <code>--compare A=&lt;dir&gt; B=&lt;dir&gt; [C=&lt;dir&gt;] out.png</code> puts two or three folders side by side, a row per file name they share.</td></tr>
+            <tr><td class="k"><code>deliver.mjs</code></td><td>The finished films into a folder of their own, and the work folder to the Trash once its source is safe. <code>--for x</code>: X&rsquo;s limits for a video or a GIF, each measured on the file (<a href="rendering.html#platform">Rendering</a>).</td></tr>
+            <tr><td class="k"><code>blender.mjs</code></td><td>Blender, headless, run from the skill&rsquo;s own <code>scripts/</code>: a model made ready for the page (<code>prepare</code>), a hero shot rendered as frames with alpha (<code>render</code>), cool like <code>render.mjs</code>; <code>where</code>, <code>embed</code>, <code>sample</code>, <code>--selftest</code> (<a href="3d.html">3D</a>).</td></tr>
+            <tr><td class="k"><code>contact.mjs</code></td><td>A captioned contact sheet of a folder of stills; <code>--phone</code> shows each still 390 pt wide, as a phone does; <code>--compare A=&lt;dir&gt; B=&lt;dir&gt; [C=&lt;dir&gt;] out.png</code> puts two or three folders side by side, a row per file name they share, one size per call.</td></tr>
             <tr><td class="k"><code>clickcheck.mjs</code></td><td>Is every click seen: the camera still, the cursor at rest before the press and through it.</td></tr>
-            <tr><td class="k"><code>layoutcheck.mjs</code></td><td>The headlines <code>TYPE.draw</code> draws, against the safe area, each other, their size on a phone (9 pt at least) and what surrounds them; exit 1 on a failure, 2 when nothing could be checked (its header lists what it cannot judge).</td></tr>
+            <tr><td class="k"><code>layoutcheck.mjs</code></td><td>The headlines <code>TYPE.draw</code> draws, against the safe area (on a 9:16 page, Reels&rsquo; and Shorts&rsquo; own interface bands too), each other, their size on a phone (9 pt at least), the time they are up and what surrounds them; the marks a page keeps clear; the product&rsquo;s size. At each moment worth a still and the busiest frame between two; exit 1 on a failure, 2 when nothing could be checked (its header lists what it cannot judge).</td></tr>
+            <tr><td class="k"><code>motioncheck.mjs</code></td><td>Does the film move when it should: an unplanned hold over 1.5 s fails, a planned move that does not spike fails; <code>--draft</code> adds advisory freeze detection on a draft; the speed curve as <code>motion.png</code>.</td></tr>
             <tr><td class="k"><code>fonts.mjs</code></td><td>Another family for the kit, from Google Fonts with its licence; <code>check</code>, <code>list</code>.</td></tr>
             <tr><td class="k"><code>thermo.swift</code></td><td>The chip&rsquo;s temperature without sudo, for the governor.</td></tr>
             </tbody>
@@ -99,7 +107,7 @@ node voice.mjs story.json                                      # a voice model t
 node mix.mjs --voice narration.wav --music track.mp3 --out mix.wav
 node deliver.mjs ~/Downloads/acme-promo ../acme-promo.mp4      # the finished film, into its own folder</code></pre>
         </div>
-        <p>Each script documents its options at the top of its file, and <code>deliver.mjs --selftest</code> and <code>beats.mjs --selftest</code> drive their own checks. <code>studio/selftest.mjs</code>, from a folder with <code>playwright-core</code>, drives the Studio through all ten steps in headless Chrome without opening a visible window or touching your prefs.</p>
+        <p>Each script documents its options at the top of its file, and <code>deliver.mjs</code>, <code>beats.mjs</code>, <code>mix.mjs</code>, <code>sfx.mjs</code>, <code>words.mjs</code> and <code>blender.mjs</code> drive their own checks with <code>--selftest</code>. <code>studio/selftest.mjs</code>, from a folder with <code>playwright-core</code>, drives the Studio through all ten steps in headless Chrome without opening a visible window or touching your prefs.</p>
 
         <div class="pager">
           <a href="rendering.html"><small>Previous</small><b>&larr; Rendering</b></a>

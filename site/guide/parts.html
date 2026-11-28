@@ -57,7 +57,7 @@ node narrate.mjs story.json                    # the Mac's voice: voice/*.aiff, 
 node narrate.mjs story.json --from recordings  # yours, or another synthesizer's: one file a step
 AUDIO=narration.wav AUDIO_LUFS=-16 PREVIEW=1 node render.mjs video draft.mp4</code></pre>
         </div>
-        <p>A story with <code>"mlx": { "model", "voice", "tempo", "level", "seed" }</code> is told by <code>voice.mjs</code>, which says each step, trims, paces and levels it (to &minus;18 dB mean, the mean <code>say</code> has, with a limiter at &minus;1 dB), then calls <code>narrate.mjs</code>; <code>narrate.mjs</code> alone stops on such a story rather than saying it with <code>say</code>. Voices, takes and the one-time setup are on the <a href="sound.html#voice">Sound</a> page.</p>
+        <p>A story with <code>"mlx": { "model", "voice", "tempo", "level", "seed" }</code> is told by <code>voice.mjs</code>, which says each step, trims, paces and levels it (to &minus;18 dB mean, the mean <code>say</code> has, with a limiter at &minus;1 dB), then calls <code>narrate.mjs</code>; <code>narrate.mjs</code> alone stops on such a story rather than saying it with <code>say</code>. Voices, takes and the one-time setup are on the <a href="sound.html#voice">Sound</a> page, and so is <a href="sound.html#words">word timing</a>, for an action that lands on the word that names it.</p>
         <p>Measured on macOS 27 with <code>say</code>: the same sentence, voice and pace give the same file to the byte; an eight-step story came to 41.2 s, 33.6 s of them spoken, at about 170 words a minute; a 6.6 s draft with its voice rendered in 12 s.</p>
 
         <div class="pager">

@@ -4,14 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Rendering &middot; Manovella docs</title>
-<meta name="description" content="How Manovella renders: formats, aspects, covers, chapters, motion-blur quality, resumable chunks and the cool defaults of utility QoS and an 80 C governor." />
+<meta name="description" content="How Manovella renders: formats, a 4:4:4 master, motion-blur quality, the checks on a film in motion, cool defaults, and delivery to a platform's limits." />
 <link rel="canonical" href="https://manovella.mov/guide/rendering.html" />
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Manovella" />
 <meta property="og:title" content="Rendering &middot; Manovella docs" />
-<meta property="og:description" content="How Manovella renders: formats, aspects, covers, chapters, motion-blur quality, resumable chunks and the cool defaults of utility QoS and an 80 C governor." />
+<meta property="og:description" content="How Manovella renders: formats, a 4:4:4 master, motion-blur quality, the checks on a film in motion, cool defaults, and delivery to a platform's limits." />
 <meta property="og:url" content="https://manovella.mov/guide/rendering.html" />
 <meta property="og:image" content="https://manovella.mov/og.png" />
 <meta property="og:image:width" content="1200" />
@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Manovella: product films, written as code" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Rendering &middot; Manovella docs" />
-<meta name="twitter:description" content="How Manovella renders: formats, aspects, covers, chapters, motion-blur quality, resumable chunks and the cool defaults of utility QoS and an 80 C governor." />
+<meta name="twitter:description" content="How Manovella renders: formats, a 4:4:4 master, motion-blur quality, the checks on a film in motion, cool defaults, and delivery to a platform's limits." />
 <meta name="twitter:image" content="https://manovella.mov/og.png" />
 <link rel="preload" href="../fonts/geist/geist-100-900-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="../base.css" />
@@ -35,11 +35,12 @@
       <article class="page">
         <p class="eyebrow">Reference</p>
         <h1>Rendering</h1>
-        <p class="lead">Outputs, aspects, covers and chapters, the quality of the blur, and the heat defaults: utility QoS, a third of the cores and an 80 &deg;C governor.</p>
+        <p class="lead">Outputs, aspects, covers and chapters, the quality of the blur, the checks that read a film while it moves, the heat defaults (utility QoS, a third of the cores and an 80 &deg;C governor) and delivery to a platform&rsquo;s limits.</p>
 
         <h2 id="outputs">Outputs</h2>
         <ul>
           <li><b>Files</b>: the output&rsquo;s extension picks the format. <code>.mp4</code> (H.264, or HEVC with <code>HEVC=1</code>), <code>.mov</code> (ProRes 422 HQ), <code>.webm</code>, <code>.gif</code>.</li>
+          <li><b>A 4:4:4 master</b>: <code>CHROMA=444</code> (or <code>PROMO_META.chroma = 444</code>) ends an <code>.mp4</code> as H.264 High 4:4:4 Predictive, so thin coloured text and one-pixel UI strokes are not softened by 4:2:0; the finished-file check then expects it. <code>.mp4</code> and H.264 only. It is a master to keep or to edit from, never the file to publish: AVFoundation and Chrome on an Apple Silicon Mac played it, while hardware decoders and the platforms&rsquo; players are documented as taking 4:2:0 only, so the delivered file stays 4:2:0.</li>
           <li><b>Transparent</b>: a page that leaves its background clear (the look <code>transparent</code>, <code>#look=transparent</code>, kept off the Studio&rsquo;s sheet) rendered with <code>ALPHA=1</code> comes out with its alpha, as <code>.mov</code> (ProRes 4444) or <code>.webm</code> (VP9 with alpha), to lay over footage in an editor. <code>.mp4</code> and <code>.gif</code> carry no alpha and are refused. Tried on single-scene pages: a timeline film also needs an <code>under</code> that draws the transparent backdrop, or its cuts fill with an opaque colour.</li>
           <li><b>Aspects</b>: 16:9, 1:1, 4:5 or 9:16. A second aspect is a second layout, composed for its own frame, never a crop of the first.</li>
           <li><b>Size and speed</b>: 60 fps and 1080 pixels on the short side by default: 1920 &times; 1080, or 1080 &times; 1920 upright.</li>
@@ -52,7 +53,25 @@
         <p>A frame that moves fast (a push, a whip) gets 48 subframes instead: at 16 its moments showed as copies about 12 px apart. A quick pass measures every frame&rsquo;s speed first; on a 56 s reel 8.5 % of the frames were fast, a render about a fifth longer. The <b>shutter</b> (<code>SHUTTER</code>, 360&deg; by default) sets how much of each frame the sixteen cover: 180&deg; is a film camera&rsquo;s, crisper, at the same cost.</p>
 
         <h2 id="checks">Checks</h2>
-        <p>A page that loses a WebGL context (Chrome keeps 16 a page, and a lost one draws nothing) fails the capture instead of delivering an empty backdrop, and each cut keeps its chunks in a folder of its own, so a square cut never deletes the master&rsquo;s. Before the first frame, the soundtrack: a file without sound or an <code>AUDIO_AT</code> past its end stops the render, a track shorter than the film or a silent stretch is said. After the last, the file: its size, frames, length and sound are read back, and a file that does not match fails the render.</p>
+        <p>A still shows one moment, and a film can pass every still and hold one picture for ten seconds. So the checks before a render read the film while it moves, and each fails with a number. A check that does not apply to a film (a loop check on a film that is not a loop, clicks on a film without a cursor) is left out, with the reason.</p>
+        <div class="tablewrap">
+        <table class="keys">
+          <thead><tr><th>Check</th><th>Fails when</th></tr></thead>
+          <tbody>
+            <tr><td class="k"><code>motioncheck.mjs</code></td><td>The film holds one picture for more than 1.5 s without the page having planned it (a title card left to be read is declared), or a planned move, or a cut half way, does not show as a spike in the frames&rsquo; speed. A loop&rsquo;s last and first frames are joined across the seam. It writes <code>motion.png</code>, the speed curve with holds and moves marked.</td></tr>
+            <tr><td class="k"><code>render.mjs seekcheck</code></td><td>A frame drawn on a fresh page differs from the same frame drawn right after the one before it: the page carries state between frames. Up to twelve distinct frames, the settled moments first, each 100 dB PSNR or more (<code>seekcheck 30</code> for more frames).</td></tr>
+            <tr><td class="k"><code>render.mjs loopcheck</code></td><td>A loop&rsquo;s last frame is not its first: the PSNR must be infinite.</td></tr>
+            <tr><td class="k"><code>layoutcheck.mjs</code></td><td>A headline leaves the safe area (5 % of the short side), overlaps another, would read under 9 pt on a phone showing the film 390 pt wide, has too little contrast with what is behind it, or is up for less than 0.3 s a word plus 0.5 s; a headline or other text crosses a mark the page keeps clear (the logo, the product), judged every 1/30 s; the product is under 170 px wide at 1080p. On a 9:16 page, a headline in the bands where Reels and Shorts draw their own interface: a failure where both cover it (at 1080 &times; 1920 the top 269 px, the bottom 672 px, 48 px on the left and 65 px on the right), a warning where one does.</td></tr>
+            <tr><td class="k"><code>clickcheck.mjs</code></td><td>A click would not be seen: the clicked point still moving on screen, or the cursor not at rest before the press and through it.</td></tr>
+            <tr><td class="k"><code>render.mjs beats</code></td><td>The page&rsquo;s beats miss the track&rsquo;s by more than 35 ms. When nothing could be measured (no track, a track with no beat) it says so with another exit code, never a pass.</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p><code>layoutcheck.mjs</code> judges the settled moments and the busiest frame between each two, and <code>render.mjs sheet</code> puts those busiest frames on the contact sheet too: a headline crossing the logo happens mid-move, where no settled still looks. <code>contact.mjs --phone</code> lays the sheet out at a phone&rsquo;s width, 390 pt, to look at a vertical cut as a phone shows it. One pass measures every frame&rsquo;s speed and the checks share it.</p>
+        <p>During the render, a page that loses a WebGL context (Chrome keeps 16 a page, and a lost one draws nothing) fails the capture instead of delivering an empty backdrop, and each cut keeps its chunks in a folder of its own, so a square cut never deletes the master&rsquo;s. Before the first frame, the soundtrack: a file without sound or an <code>AUDIO_AT</code> past its end stops the render, a track shorter than the film or a silent stretch is said. After the last, the file: its size, frames, length, colour tags and sound are read back, and a file that does not match fails the render.</p>
+
+        <h2 id="webgl">WebGL and 3D</h2>
+        <p>The shader looks, eight of the cuts and a <a href="3d.html">3D shot</a> are drawn with WebGL. <code>render.mjs</code> says in its first line what draws a page&rsquo;s WebGL, a GPU or Chrome&rsquo;s software renderer, and <code>GL=software</code> asks for the software one, to see what a machine without a GPU draws. The pictures differ a little between the two (51 dB on the 3D demo), so every part of one film is rendered on one kind of machine, and a render resumed on the other is refused. Each WebGL look is one of Chrome&rsquo;s 16 contexts; the shader cuts share one, and so do all the 3D shots of a page.</p>
 
         <h2 id="length">Length</h2>
         <ul>
@@ -89,6 +108,23 @@
 
         <h2 id="delivery">Delivery</h2>
         <p>The finished films leave the work folder for a folder of their own, and the work folder goes to the Trash (the Recycle Bin on Windows; <code>gio</code> or trash-cli on Linux) once its source is safe in the product&rsquo;s kit. See <a href="films.html#delivery">Making a film</a>. <code>deliver.mjs</code> puts each cover through ImageOptim when it is installed, with an SSIM against the original: a real release film&rsquo;s posters went from 1.0 MB to 0.13 MB at SSIM 0.9995.</p>
+        <h3 id="platform">To a platform&rsquo;s limits</h3>
+        <p><code>deliver.mjs &hellip; --for x</code> holds a video or a GIF to X&rsquo;s limits before it is delivered, and <code>deliver.mjs check &lt;file&gt; --for x</code> does the same for a file not delivered yet. Each limit is measured on the finished file and printed with its number, and one not met stops the delivery with nothing copied, naming what would meet it.</p>
+        <div class="tablewrap">
+        <table class="keys">
+          <thead><tr><th>For X</th><th>The limits</th></tr></thead>
+          <tbody>
+            <tr><td class="k">A video</td><td>32 &times; 32 to 1920 &times; 1200 (1200 &times; 1900 upright), a shape from 1:2.39 to 2.39:1, 40 fps at most, 25 Mbps, 140 s, 512 MB: X&rsquo;s ordinary upload for an account without a paid plan, as its help pages list it (read 2026-11-28). And what this kit holds a video to beside them: H.264 High, <code>yuv420p</code>, AAC, faststart, &minus;14 LUFS within 1, a true peak at or under &minus;2 dBTP.</td></tr>
+            <tr><td class="k">A GIF</td><td>15 MB, 1280 &times; 1080, 350 frames and 300 million pixels in all (<code>GIF_W</code>, <code>GIF_FPS</code> and a range bring one under).</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <ul>
+          <li><b>A render is 60 fps by default, so a 60 fps film cannot be posted to X as it is.</b> What fails on frame rate, loudness or true peak alone is repaired on the delivered copy (or with <code>check &lt;file&gt; --for x --fix &lt;out&gt;</code>): the frame rate written at 30 fps, the audio re-encoded to &minus;14 LUFS, subtitles and chapters carried over, the picture otherwise copied. The copy is measured against every limit again and put in place only once it passes.</li>
+          <li><b>The render&rsquo;s own file is never touched</b>, and a repaired copy does not count as the render&rsquo;s safe copy when the work folder goes to the Trash.</li>
+          <li><b>A size, shape, bitrate or length over the limit takes a new render</b>, and a file Manovella never makes (two audio streams, non-square pixels) is refused by name, not repaired.</li>
+          <li><b>X is the one platform today.</b> The targets are a table in <code>deliver.mjs</code>: another platform is one more entry. X&rsquo;s Media Studio, another upload with other limits, is not covered.</li>
+        </ul>
 
         <div class="pager">
           <a href="parts.html"><small>Previous</small><b>&larr; Parts and tutorials</b></a>

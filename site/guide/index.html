@@ -48,6 +48,7 @@
           <li><b>A coding agent</b>: Claude Code, or <a href="#agents">Codex CLI, GitHub Copilot CLI or Gemini CLI</a>.</li>
           <li><b>Node</b> (tested with 24.3), <b>ffmpeg</b> (tested with 9.0.2) and <b>Google Chrome</b>. The renderer drives Chrome through <code>playwright-core</code>, installed in each film&rsquo;s work folder: nothing else is downloaded. With Homebrew: <code>brew install node ffmpeg</code>.</li>
           <li><b>Xcode Command Line Tools</b> (<code>swiftc</code>), optional: for the Studio&rsquo;s own window and the chip&rsquo;s thermometer. Without them the Studio opens in a Chrome app window, and renders are held on macOS&rsquo;s thermal state.</li>
+          <li><b>Blender, optional</b>: only to make a 3D model ready for a film or to render a hero shot (see <a href="3d.html">3D</a>). Blender 4.2 LTS or later, free: <code>brew install --cask blender</code>, or blender.org. A film whose model is already a GLB needs none: three.js is in the kit, and nothing is downloaded for it.</li>
           <li><b>Voices, optional.</b> Python 3.13 on a Mac (3.12 elsewhere) and a one-time setup (see <a href="sound.html#voice">Sound</a>). Without them a film speaks with a macOS voice, or not at all.</li>
         </ul>
 
@@ -59,6 +60,7 @@
           <li><b>Renders</b> run at below-normal priority, with a heat governor on Linux and none on Windows: see <a href="rendering.html#heat">Rendering</a>.</li>
           <li><b>The Trash</b>: on Linux <code>gio</code> or trash-cli; on Windows the Recycle Bin.</li>
           <li><b>Voices</b>: the voice models run on PyTorch from a Python 3.12, Chatterbox and Orpheus best on an NVIDIA GPU; the macOS voices are the Mac&rsquo;s. See <a href="sound.html#voice-elsewhere">Sound</a>.</li>
+          <li><b>3D</b>: three.js runs wherever Chrome does, in software where there is no GPU. Blender is looked for where it installs itself (<code>MANOVELLA_BLENDER</code>, or <code>"blender"</code> in the settings, names another); its part has been run on macOS only.</li>
           <li><b>Type</b>: SF Pro and SF Symbols are licensed for Apple platforms only, so a film of a Mac app is made on a Mac. Web products and command-line tools are not affected.</li>
         </ul>
 
@@ -72,7 +74,7 @@ claude plugin install manovella@manovella</code></pre>
         <p>To update by hand, run <code>claude plugin marketplace update manovella</code> and then <code>claude plugin update manovella@manovella</code>. Or declare it in <code>~/.claude/settings.json</code> (merged into what is there) and Claude Code keeps the plugin current: <code>{ "extraKnownMarketplaces": { "manovella": { "source": { "source": "github", "repo": "gfazioli/manovella" }, "autoUpdate": true } } }</code>.</p>
 
         <h3 id="agents">Other coding agents</h3>
-        <p>The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so three other agents install Manovella too. How good a film is follows the agent&rsquo;s model. The installs are tested, and in Copilot CLI so is a film&rsquo;s way from the Studio to its stills; Codex and Gemini CLI are next (<a href="https://github.com/gfazioli/manovella/issues/1">#1</a>). This guide says Claude for the agent: in another one, read its name.</p>
+        <p>The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so three other agents install Manovella too. How good a film is follows the agent&rsquo;s model. The installs are tested; in Copilot CLI so is a film&rsquo;s way from the Studio to its stills, and a film has been made end to end with Codex CLI; Gemini CLI is next (<a href="https://github.com/gfazioli/manovella/issues/1">#1</a>). This guide says Claude for the agent: in another one, read its name.</p>
         <div class="tablewrap">
         <table class="keys">
           <thead><tr><th>Agent</th><th>Install</th></tr></thead>
@@ -86,7 +88,7 @@ claude plugin install manovella@manovella</code></pre>
         <p>For the Studio, ask Codex or Copilot CLI for Manovella&rsquo;s Studio; Gemini CLI has <code>/manovella:studio</code>.</p>
         <p>A film installs packages and voice models from the network, writes its work folder outside the project, starts Chrome and the Studio, and renders for minutes. Give the agent room for that:</p>
         <ul>
-          <li><b>Codex</b>: its default sandbox (no network) asks at every such command; approve them, or start it with <code>--sandbox danger-full-access</code> for a film.</li>
+          <li><b>Codex</b>: its default sandbox (no network) asks at every such command; approve them, or start it with <code>--sandbox danger-full-access</code> for a film. A one-shot <code>codex exec</code> ends at each question the skill asks you; it goes on with <code>codex exec --sandbox danger-full-access resume --last "&lt;answer&gt;"</code>, once per question, or run Codex interactively.</li>
           <li><b>Copilot CLI</b>: <code>--add-dir ~/Downloads</code> (or <code>--allow-all-paths</code>) and <code>--allow-all-urls</code>, or <code>--allow-all</code> for both.</li>
           <li><b>Gemini CLI</b>: it asks before each tool; <code>--approval-mode auto_edit</code> approves its file edits, <code>yolo</code> every tool.</li>
           <li><b>Every agent</b>: a render at 1080p60 takes about 29 times the film&rsquo;s length, so the shell&rsquo;s command timeout must allow it, or the render goes on detached and resumes with <code>RESUME=1</code>.</li>

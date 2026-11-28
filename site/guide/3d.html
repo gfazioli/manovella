@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3D &middot; Manovella docs</title>
+<meta name="description" content="3D in a Manovella film: a product&rsquo;s own model drawn by three.js inside seek(t), Blender headless for models and hero shots, costs and where it runs." />
+<link rel="canonical" href="https://manovella.mov/guide/3d.html" />
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Manovella" />
+<meta property="og:title" content="3D &middot; Manovella docs" />
+<meta property="og:description" content="3D in a Manovella film: a product&rsquo;s own model drawn by three.js inside seek(t), Blender headless for models and hero shots, costs and where it runs." />
+<meta property="og:url" content="https://manovella.mov/guide/3d.html" />
+<meta property="og:image" content="https://manovella.mov/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Manovella: product films, written as code" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="3D &middot; Manovella docs" />
+<meta name="twitter:description" content="3D in a Manovella film: a product&rsquo;s own model drawn by three.js inside seek(t), Blender headless for models and hero shots, costs and where it runs." />
+<meta name="twitter:image" content="https://manovella.mov/og.png" />
+<link rel="preload" href="../fonts/geist/geist-100-900-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="../base.css" />
+<link rel="stylesheet" href="style.css" />
+<script src="docs.js" defer></script>
+</head>
+<body data-page="3d" data-title="3D">
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="doc">
+      <article class="page">
+        <p class="eyebrow">Guide</p>
+        <h1>3D</h1>
+        <p class="lead">A physical product as a model inside the film: three.js drawn by <code>seek(t)</code>, Blender run headless to make a model ready and to render hero shots, what each costs and where it runs.</p>
+
+        <p>A film can show an object in three dimensions, two ways. The default is the product&rsquo;s own model drawn by three.js inside the page&rsquo;s <code>seek(t)</code>, between the look&rsquo;s backdrop and the headlines (<code>space.js</code>; <code>space.html</code> is its template). The other is a hero shot rendered by Blender and drawn by <code>t</code> like a picture, for what three.js does not draw. <code>space.html</code>, on the kit&rsquo;s sample model:</p>
+        <figure class="shot">
+          <div class="frame">
+            <img src="../img/space.jpg" alt="A product in 3D: the title card, a turn, an orbit, the model&rsquo;s own animation, two more looks" width="1600" height="671" loading="lazy" />
+          </div>
+          <figcaption>A product in 3D, on three looks.</figcaption>
+        </figure>
+
+        <h2 id="when">When to use it</h2>
+        <ul>
+          <li><b>For a physical product or a hero object</b>: hardware, packaging, a thing people hold. It is the <a href="formats.html">Product in 3D</a> format.</li>
+          <li><b>Never in place of the real UI.</b> A product&rsquo;s screens are still rebuilt as vector, and a product that is software and nothing else gets no 3D shot because one is possible: <i>Devices in 3D</i> stays the format for its surfaces.</li>
+          <li><b>The model is the product&rsquo;s own</b>, asked for like any other asset: its CAD export, its <code>.blend</code>, a GLB of yours or from the product&rsquo;s repository. Never one from a model library standing in for the product, never a generated one. The Acme Pod in the kit is a sample for the templates and the tests, and is in no product&rsquo;s film.</li>
+        </ul>
+
+        <h2 id="model">Making a model ready</h2>
+        <div class="code">
+          <button class="copy" type="button">copy</button>
+          <pre><code>B=&lt;skill&gt;/scripts/blender.mjs
+node $B where                                   # is Blender there, and which
+node $B prepare model.fbx src/models/acme.glb   # or .blend .obj .stl .ply .usd .gltf
+node $B embed src/models/acme.glb               # a GLB that is ready: no Blender</code></pre>
+        </div>
+        <p>From the film&rsquo;s work folder (<a href="by-hand.html">By hand</a> says where the skill&rsquo;s folder is). <code>prepare</code> runs Blender headless and writes a plain GLB: transforms applied, centred, stood on the ground, its longest side 1, decimated to 60,000 triangles in all (<code>--tris</code>), textures at most 2048 px (<code>--texture</code>), every material as glTF&rsquo;s PBR; a model that moves keeps its animation. It prints the triangles before and after, the materials&rsquo; names, the animations and their lengths, and a note for each thing glTF could not carry (a procedural texture, a shader that was not a Principled BSDF). Beside the GLB it writes the same file as a script, <code>acme.glb.js</code>: a page opened from disk can fetch nothing, so the page loads its model with a script tag.</p>
+        <p>Only a film with 3D gets the 3D files in its <code>src/</code>: <code>three/</code> (three.js 0.187 as one script, 647 KB, with its MIT licence), <code>space.js</code> and the model&rsquo;s script. Nothing is downloaded for them.</p>
+
+        <h2 id="page">In the page</h2>
+        <p><code>space.js</code> is the engine&rsquo;s 3D layer. A page makes a shot, loads its model before frame 0, and then sets from <code>t</code>, on every frame, everything that moves, and draws once:</p>
+        <div class="code">
+          <button class="copy" type="button">copy</button>
+          <pre><code>const SHOT = SPACE.shot({ W, H, rig: 'auto', tone: LOOK.tone, accent: C.accent });
+const pod = await SHOT.load('models/acme.glb');    // before frame 0
+const CAM = SPACE.orbit([[0.8, -16, 9, 2.45, 0.6, 0.95]],
+                        { yaw: 28, pitch: 14, dist: 2.9 });
+// in seek(t): everything that moves, from t; then one draw
+pod.turn(360 * FILM.spr(t, 0.8, 0.5, 1));
+pod.pose('Dial', t - 4.6);                         // its own animation, at a time
+SHOT.draw(ctx, CAM(t), { shift: [330, 20] });</code></pre>
+        </div>
+        <div class="tablewrap">
+        <table class="keys">
+          <thead><tr><th>Call</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td class="k"><code>SPACE.shot</code>, <code>SHOT.load</code></td><td>A scene with its light rig, and a GLB loaded into it. The page is ready only once the model is.</td></tr>
+            <tr><td class="k"><code>SPACE.orbit</code></td><td>The camera on the engine&rsquo;s springs: yaw and pitch in degrees, the distance in the model&rsquo;s longest sides.</td></tr>
+            <tr><td class="k"><code>model.turn</code>, <code>model.pose</code></td><td>A turn in degrees, and the glTF&rsquo;s own animation at a time: no clock runs it.</td></tr>
+            <tr><td class="k"><code>model.tint</code>, <code>model.part</code></td><td>A material in the brand&rsquo;s colour, by the name <code>prepare</code> printed; a node of the model, to move by hand.</td></tr>
+            <tr><td class="k"><code>SHOT.draw</code></td><td>The shot onto the frame; <code>shift</code> moves the picture in pixels without changing its perspective: the model beside a headline.</td></tr>
+            <tr><td class="k"><code>SHOT.project</code>, <code>SHOT.box</code></td><td>Where a point of the model, or the whole model, lands on the frame: a callout&rsquo;s line, a cursor&rsquo;s target, the box the checks read.</td></tr>
+            <tr><td class="k"><code>SPACE.sequence</code></td><td>A hero shot rendered by Blender, drawn by <code>t</code> (<a href="#hero">below</a>).</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <ul>
+          <li><b>Set everything from <code>t</code>.</b> three.js keeps a scene between frames, so a thing set on one frame and not on the next is carried over: the one way a 3D shot stops being a function of time. <code>render.mjs seekcheck</code> catches it.</li>
+          <li><b>The light follows the look</b>: <code>rig: 'auto'</code> is <code>daylight</code> on a light tone (a soft room, a key from the upper left, a light shadow on the ground) and <code>studio</code> on a dark one (a dim room, a hard key, a rim in the accent from behind); <code>soft</code> is nearly shadowless. The ground is invisible and shows only the shadow, so the look&rsquo;s backdrop stays the backdrop.</li>
+          <li><b>It is a film like the rest.</b> Each subframe is one draw at its own moment, so a turning model blurs as a moving card does, and the subframe&rsquo;s jitter goes into the 3D camera, so edges in a slow orbit do not shimmer. A look, a transition and <code>ALPHA=1</code> take the layer as they take any other, and every shot of a page shares one WebGL context.</li>
+          <li><b>The checks see it as they see a window</b>: the model&rsquo;s box is the product&rsquo;s size and a mark no headline may cross, its turn and its camera moves are planned moves, a title card a planned hold. <code>space.html</code> passes <code>layoutcheck.mjs</code>, <code>motioncheck.mjs</code>, <code>seekcheck</code> and <code>loopcheck</code> (<a href="rendering.html#checks">Checks</a>).</li>
+        </ul>
+
+        <h2 id="hero">A hero shot from Blender</h2>
+        <p>For what <code>space.js</code> does not draw: glass and refraction, light that bounces, a simulation, a depth of field. Blender renders the shot as PNGs with alpha, at the film&rsquo;s frame rate, shutter and size, and the page draws them by <code>t</code>:</p>
+        <div class="code">
+          <button class="copy" type="button">copy</button>
+          <pre><code># a frame or two first
+node $B render scene.blend src/hero --frames 1-2 --size 640x360 --samples 24
+# then the shot, at the film's frame rate, shutter and size
+node $B render scene.blend src/hero --seconds 2 \
+  --fps 60 --shutter 360 --size 1920x1080</code></pre>
+        </div>
+        <ul>
+          <li><b>A model gets a stage of its own</b> (a camera, a studio light, a ground that only catches the shadow, a turntable); a <code>.blend</code> is rendered through its own camera, lights and animation.</li>
+          <li><b>Its motion blur is Blender&rsquo;s own</b>, set to the film&rsquo;s shutter: a frame of the sequence is a picture, and the engine can blur how the picture moves across the frame, not what moves inside it.</li>
+          <li><b>The page draws it</b> with <code>SPACE.sequence('hero')</code>, by <code>t</code>, like a picture. Every frame is loaded before the page is ready: about 1.5 MB of memory a 1920 &times; 1080 frame, so keep a shot to a few seconds.</li>
+          <li><b>It renders cool</b>, like <code>render.mjs</code>: a third of the cores, the <code>utility</code> QoS class, the thermal governor between frames, and one render at a time, Chrome&rsquo;s or Blender&rsquo;s.</li>
+          <li><b>It writes only into its folder</b>: a <code>.blend</code>&rsquo;s own File Output nodes are switched off first, and said. <code>--resume</code> keeps the frames there only when the model and every setting are what they were rendered with.</li>
+        </ul>
+        <p>What a 1920 &times; 1080 frame of the sample cost on an M1 Max, by engine:</p>
+        <div class="tablewrap">
+        <table class="keys">
+          <thead><tr><th>Engine</th><th>A frame</th><th>What you get</th></tr></thead>
+          <tbody>
+            <tr><td class="k">Cycles on the CPU, the default</td><td>133 s (64 samples, 3 of 10 cores)</td><td>The same frame is the same file every time, on a machine with no GPU too. Two seconds at 30 fps are over two hours.</td></tr>
+            <tr><td class="k">Cycles with <code>--gpu</code></td><td>13 s, after a first frame of three minutes</td><td>Two runs differ by a few pixels (94 dB), and by more from the CPU&rsquo;s (45 dB).</td></tr>
+            <tr><td class="k"><code>--engine eevee</code></td><td>half a second</td><td>The same file twice, on the GPU. No shadow on the look unless the scene has a floor of its own.</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p>So EEVEE for a shot three.js could nearly draw, Cycles for what only a path tracer draws, and Claude says the time before a Cycles shot starts.</p>
+
+        <h2 id="cost">What it costs, and where it runs</h2>
+        <ul>
+          <li><b>In a render</b>: a subframe of <code>space.html</code> took 46 ms on a plain look against 38 ms for <code>promo.html</code> (an M1 Max), so the 3D layer is about 8 ms of it; half a second at full quality took 39 to 41 s. The same frame drawn after other frames is the same file, and half a second rendered twice is the same mp4.</li>
+          <li><b>In the film&rsquo;s folder</b>: three.js and the sample model are 925 KB.</li>
+          <li><b>three.js runs wherever Chrome does.</b> On a machine without a GPU Chrome draws WebGL in software, which <code>render.mjs</code> says in its first line; forced on the same Mac with <code>GL=software</code>, a subframe took 163 ms. The pictures differ a little from a GPU&rsquo;s (51 dB on <code>space.html</code>), so render every part of one film on one kind of machine. CI draws a still of the 3D demo in software on Linux and on Windows.</li>
+          <li><b>Blender&rsquo;s part has been run on macOS only.</b> On Linux and Windows <code>blender.mjs</code> looks where Blender installs itself, and has not been tried there.</li>
+        </ul>
+
+        <h2 id="blender">Blender</h2>
+        <p>Optional, and yours: Manovella never installs or downloads it. It is needed only to make a model ready or to render a hero shot; without it <code>blender.mjs</code> stops and says where to get it (blender.org, or <code>brew install --cask blender</code>: free, a download of about 400 MB, 1 GB installed). <b>Blender 4.2 LTS or later</b>; an older one is refused, by its version. Tried with 4.2.23 and 5.3.0 on macOS. When it is not where the system installs it, name it with <code>"blender"</code> in <code>settings.json</code> or <code>MANOVELLA_BLENDER</code> for one run: see <a href="settings.html#blender">Settings</a>.</p>
+        <p>Where your agent has a Blender MCP server, a model can be built or adjusted in a Blender left open while you watch; the result is saved as a <code>.blend</code>, and <code>prepare</code> takes it from there. Nothing in the kit needs it.</p>
+
+        <h2 id="studio">In the Studio</h2>
+        <p><i>Product in 3D</i> is one of the <a href="formats.html">twelve formats</a> of the <a href="studio.html">Studio</a>&rsquo;s format step. With it chosen, the previews show the kit&rsquo;s sample model where the window would be, lit by the look&rsquo;s tone; the film shows your product&rsquo;s own model.</p>
+
+        <div class="pager">
+          <a href="sound.html"><small>Previous</small><b>&larr; Sound</b></a>
+          <a class="next" href="settings.html"><small>Next</small><b>Settings &rarr;</b></a>
+        </div>
+      </article>
+    </main>
+  </div>
+</div>
+</body>
+</html>

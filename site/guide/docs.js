@@ -12,6 +12,7 @@
       { id: "films",    label: "Making a film",   href: "films.html" },
       { id: "release",  label: "Release films",   href: "release-films.html" },
       { id: "sound",    label: "Sound",           href: "sound.html" },
+      { id: "3d",       label: "3D",              href: "3d.html" },
       { id: "settings", label: "Settings",        href: "settings.html" }
     ]},
     { group: "Catalogue", items: [
