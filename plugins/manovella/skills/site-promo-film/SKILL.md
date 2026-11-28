@@ -170,8 +170,10 @@ the brief back, and write every storyboard, with:
   seconds, `B(n)`, and the frames fall where they do: `seek(t)` takes any `t`. A film without music
   still has a grid: pick its BPM.
 - **The motion**: each kind of move's spring, as its frequency `f` and damping `ζ` (0.78–0.92, §3),
-  with its settle time, `ln(5·10⁴) / (ζ·2π·f)` s (§5); the pace (0.8, 1 or 1.25); the shutter in
-  degrees.
+  with its settle time, `FILM.settle(f, ζ)`, the seconds until the spring is exactly at its end:
+  `node -e "globalThis.window = {}; require('<skill dir>/template/film.js'); console.log(window.FILM.settle(1.4, 0.9))"`.
+  Under ζ 1 that is `ln(5·10⁴) / (ζ·2π·f)`; from ζ 1 up it is longer (f 0.5, ζ 1: 4.30 s, where the
+  formula gives 3.44). Then the pace (0.8, 1 or 1.25) and the shutter in degrees.
 - **The type**: each headline's words, its size in px (the phone minimum is `9 × width / 390`, §3)
   and its time on screen against `0.3 s × words + 0.5 s`.
 - **BANNED**, a list for this film: §3's bans, what the user ruled out, and what the product's
@@ -195,7 +197,7 @@ A storyboard's rows, here at 60 fps and 120 BPM (30 frames a beat), with an inve
 | t (s) | frames | beats | what happens | motion | type | proved by |
 | --- | --- | --- | --- | --- | --- | --- |
 | 0.0–2.0 | 0–119 | 0–3 | title card: logo lockup, URL; the loop point | a planned hold, 2.0 s (`holds`) | none | `loopcheck` inf |
-| 2.0–6.0 | 120–359 | 4–11 | the camera pushes to the quota bar; the headline lands on beat 4; the cursor leaves at 3.0 s, rests from 5.0 s, clicks on beat 11 (5.5 s) | camera f 1.4, ζ 0.9: settled in 1.4 s; cursor f 0.85 / 0.75 | `rise`, 5 words, 64 px, up 4.0 s (2.0 s needed) | `motioncheck`: a spike at 2.0 s; `clickcheck` at 5.5 s; `layoutcheck` |
+| 2.0–6.0 | 120–359 | 4–11 | the camera pushes to the quota bar; the headline lands on beat 4; the cursor leaves at 3.0 s and clicks on beat 11 (5.5 s) | camera f 1.4, ζ 0.9: settled in 1.37 s; cursor f 0.85, ζ 0.9 across and f 0.75, ζ 0.92 down: under 1 pt left of a 1000 pt move after 2.0 s | `rise`, 5 words, 64 px, up 4.0 s (2.0 s needed) | `motioncheck`: a spike at 2.0 s; `clickcheck` at 5.5 s; `layoutcheck` |
 
 ## 1 — Pull the real brand, and keep it honest
 
@@ -425,7 +427,7 @@ chapter (`FX.sequence`), parallax, `keys`, the effects (`LOOK.glass()`, `LOOK.ri
   height is still animating.
 - Camera: springs on x, y and **log** zoom.
 - Everything must be at rest at the loop point, so check settle times against the end:
-  settle ≈ ln(5·10⁴) / (ζ·2π·f) seconds.
+  `FILM.settle(f, ζ)` seconds: under ζ 1, ln(5·10⁴) / (ζ·2π·f); from ζ 1 up, longer (§0).
 
 **The stage: nothing may step or shimmer in a slow move.** Three rules; `references/build.md` has
 what each one measured, and the four edits that port a kit built before the stage.
@@ -516,20 +518,30 @@ Scratch files too (a probe's output, a list, a test still): in the work folder, 
 Whoever built a film has stopped seeing it. After your own checks pass and before the user is asked
 for the go, someone who did not build it reviews it against the brief.
 
-- **Make the draft**: `PREVIEW=1 node render.mjs video ../<name>-draft.mp4` (§2b). The motion
-  graph is `motion.png`, which `motioncheck.mjs` wrote beside the page (§6).
-- **The reviewer receives** only these: the brief as it was said back, with its BANNED and DONE
-  lists (§0), and the storyboard that was picked; the contact sheet, and for a vertical cut the
-  phone sheet (`contact.mjs … --phone`); `motion.png`; the draft; the checks' output. Not the
-  page's source, and not your notes or conclusions.
-- **Who**: in Claude Code, a fresh subagent, its prompt those files' paths and "review this film
-  against this brief and say what you would change". In an agent without subagents, a fresh session
-  started in the work folder with that prompt and nothing of this conversation (`codex exec`, a new
-  chat). Where neither can run, the user, given the same files and the same question.
+- **Make the draft**, from `src/`: `PREVIEW=1 node render.mjs video ../<name>-draft.mp4` (§2b). A
+  transparent film has no .mp4 (`ALPHA=1` takes a `.mov` or a `.webm`, §7):
+  `ALPHA=1 PREVIEW=1 node render.mjs video ../<name>-draft.webm`. Below, `<draft>` is that file.
+  The motion graph is `motion.png`, which `motioncheck.mjs` wrote beside the page (§6).
+- **Pull the draft's frames**, for a reviewer that cannot play a video. From the work folder
+  (`<name>-work/`, where the draft is), into a folder made first, since ffmpeg does not make it:
+  `mkdir -p review/draft-frames && ffmpeg -i <draft> -vf fps=2 review/draft-frames/%03d.png`.
+- **The reviewer receives** only these. `review/review.txt` (in a folder, and a `.txt`: a loose
+  file at the top of the work folder stops `trash`, `references/delivery.md`): the brief as it was said back, with its
+  BANNED and DONE lists (§0), the storyboard that was picked, the paths of the files below from
+  the work folder, and the question "review this film against this brief and say what you would
+  change". The contact sheet, and for a vertical cut the phone sheet (`contact.mjs … --phone`);
+  `motion.png`; `<draft>` and `review/draft-frames/`; the checks' output. Not the page's source,
+  and not your notes or conclusions.
+- **Who**: in Claude Code, a fresh subagent whose prompt is `review/review.txt`. In Codex, a fresh
+  session that can change nothing; the work folder is not a git repository, which `codex exec`
+  refuses without its flag:
+  `codex exec --ephemeral --skip-git-repo-check -s read-only -C <work folder> - < <work folder>/review/review.txt`.
+  In another agent without subagents, a new session started in the work folder with that file and
+  nothing of this conversation. Where none can run, the user, given the same files and the same
+  question.
 - **The reviewer returns** a list: each finding with its time or its still, the line of the brief
   or the BANNED entry it goes against, and the change it would make; then each row of the
-  storyboard, met or not. A reviewer that cannot play a video pulls frames from the draft
-  (`ffmpeg -i <name>-draft.mp4 -vf fps=2 draft-frames/%03d.png`).
+  storyboard, met or not.
 - **The builder fixes or argues**: each finding is fixed (then the stills and the checks again) or
   answered in one line with why it stays. Show the user the findings and the answers with the
   contact sheet (§6), and wait for the go.

@@ -40,5 +40,5 @@ is `xdg-open` on Linux and `start "" <file>` on Windows (deliver.mjs prints the 
 system); `trash` is `deliver.mjs trash`, which moves to the trash through `gio` or trash-cli, or
 to the Recycle Bin; pictures are converted with ffmpeg where this says `sips`; the settings file is
 `~/.config/manovella/settings.json` (Windows: `%APPDATA%\manovella\settings.json`); the voice models
-run on PyTorch from a Python 3.12 (§2b, "Off an Apple Silicon Mac"), and the macOS voices are not there. A film of a Mac app that
+run on PyTorch from a Python 3.12 (`references/voice.md`, "Off an Apple Silicon Mac"), and the macOS voices are not there. A film of a Mac app that
 needs SF Pro or SF Symbols is made on a Mac: their licence is Apple platforms'.
