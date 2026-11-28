@@ -686,7 +686,8 @@ try {
       // grain is a new pattern every frame by design; seek leaves it out on request
       for (const [k, t] of Object.entries(cases)) writeFileSync(join(dir, k + '.png'), await shot(page, t, { loopcheck: true }));
       for (const k of ['lastSub', 'lastFrame']) {
-        console.log(k, 'average:' + await psnrOf(join(dir, 'first.png'), join(dir, k + '.png')));
+        const db = await psnrOf(join(dir, 'first.png'), join(dir, k + '.png'));
+        console.log(k, db === 'inf' ? 'identical (PSNR inf)' : 'differs (PSNR ' + db + ' dB)');
       }
       rmSync(dir, { recursive: true, force: true });
     }

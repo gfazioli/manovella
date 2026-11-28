@@ -16,7 +16,7 @@ the engine.**
 
 | File | What it is |
 | --- | --- |
-| `template/promo.html` | The engine plus an 8-second demo: closed-form springs, sum-of-springs tracks, a camera, text helpers (tabular figures, flips), headlines, a real cursor, a one-object morph chain, and a WebGL compositor for true 3D. Opens and renders as is. |
+| `template/promo.html` | The engine plus an 8-second demo: closed-form springs, sum-of-springs tracks, a camera, text helpers (tabular figures, flips), headlines, a real cursor, a one-object morph chain, and a WebGL compositor for true 3D. Opens and renders as is: copy it into `src/` and edit that copy, never write a page from scratch. |
 | `template/reel.html` | A long film on a timeline: six scenes, six **formats** (kinetic type, a browser, a bento grid with a rack focus, a terminal, a 3D cover-flow of devices, an end card), five transitions, a look per scene, chapters. ~56 s, not a loop. The catalogue of §2, running. |
 | `template/film.js` | The engine the pages share: the **stage** (subpixel jitter per subframe, so nothing steps or shimmers in slow moves), `FILM.draw` for rasters, springs and cameras, the **timeline** (scenes, chapters, checkpoints, and twenty-four transitions: sixteen on the 2D canvas, eight as fragment shaders on one WebGL2 context) and effects (depth of field, knockout type, typing). Documented at the top. |
 | `template/parts.js` | Vector parts: a macOS window, a browser, a terminal, an iPhone, an iPad, a MacBook, an iMac, keycaps, a switch, a ring, a button, the pointer. Each returns the rect its content goes in. |
@@ -753,6 +753,7 @@ Measured while building it:
 
 ## 5 — Build
 
+- **Start from the template**: copy `template/promo.html` (with `film.js`, `fx.js`, `parts.js`, `type.js`) into `src/` and edit that copy. Never write the page from scratch: the template opens and renders as is, and every engine feature is already wired in it.
 - One HTML file at the output resolution. `seek(t, opts)` is a pure function of `t`: no
   CSS transitions, no timers, no state between frames. The page exposes
   `window.PROMO_META = { width, height, fps, duration, bpm }` and `window.ready` (a promise
@@ -951,6 +952,8 @@ node render.mjs sheet sheet                    # a timeline film: every scene se
 mv sheet sheet-v1 && node render.mjs sheet sheet                # after a fix: the same checkpoints again,
 node contact.mjs --compare before=sheet-v1 after=sheet ab.png    # and each one before and after it
 ```
+
+`--compare` lays out stills of one size: with several aspects (16:9 and 1:1), run it once per aspect.
 
 Look at every frame yourself first: cramped, off-grid, illegible at that zoom, clip
 remnants (descenders, cut glyphs), slivers at the frame edge, empty holds, a ripple

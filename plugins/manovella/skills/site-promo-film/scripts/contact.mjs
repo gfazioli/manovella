@@ -167,7 +167,7 @@ if (args[0] === '--compare') {
   const { shared, missing } = match(columns);
   if (!shared.length) die(`the folders share no still by name: nothing to lay side by side (${columns.map((c) => `${c.label}: ${stills(c.dir).length}`).join(', ')})`);
   const sizes = columns.map((c) => ({ label: c.label, sizes: [...new Set(shared.map((f) => size(join(c.dir, f)).join('×')))] }));
-  if (new Set(sizes.flatMap((c) => c.sizes)).size > 1) die(`the stills differ in size (${sizes.map((c) => `${c.label} ${c.sizes.join(' and ')}`).join(', ')}): render them at one size to compare them`);
+  if (new Set(sizes.flatMap((c) => c.sizes)).size > 1) die(`the stills differ in size (${sizes.map((c) => `${c.label} ${c.sizes.join(' and ')}`).join(', ')}): --compare takes one aspect per call: run it once for each aspect (the 16:9 folders together, the 1:1 ones together), or render them all at one size`);
   const scratch = mkdtempSync(join(tmpdir(), 'contact-')); // the page names its stills by absolute URL
   try { await shoot(compare(columns, shared, missing), scratch, out); } finally { rmSync(scratch, { recursive: true, force: true }); }
   for (const m of missing) console.log(`  ${m}`);
