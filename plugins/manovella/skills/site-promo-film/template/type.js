@@ -14,6 +14,8 @@
  *                                                 than measure for flap's cells and swap's widest
  *                                                 word); null before it arrives and once it has left.
  *                                                 What scripts/layoutcheck.mjs checks
+ *   TYPE.legible(spec, t) → 0..1                  how much of it can be read at t (wipe's edge, decode's locked
+ *                                                 letters; 1 for the others): scripts/layoutcheck.mjs's reading time
  *   TYPE.STYLES, TYPE.MARKS                       name → one line on what it does
  *
  * spec = {
@@ -180,6 +182,24 @@
     }
     if (style === 'flap') { const chars = L.lines.reduce((s, l) => s + l.text.length, 0); return T.at + (chars - 1) * T.st + 9 * 0.06 / T.pace; }
     return T.at + Math.max(0, n - 1) * T.st + F().settle(T.f, T.z);
+  }
+  /** How much of the headline can be read at t, 0 to 1, for the two styles that draw all of its text and hide part of
+   *  it: wipe (its gradient's edge sweeps the line; read where the fill is at least half there) and decode (a letter
+   *  is its own only once locked). The others are as legible as they are opaque, which the glyphs they draw say
+   *  (1 here). What scripts/layoutcheck.mjs credits reading time by. */
+  function legible(spec, t) {
+    const style = spec.style || 'rise';
+    if (style !== 'wipe' && style !== 'decode') return 1;
+    const T = timing(spec), L = layout(spec, null), spr = F().spr;
+    let seen = 0, all = 0;
+    for (const u of units(L, T.S.unit)) {
+      const pi = spr(t, T.at + u.index * T.st, T.f, T.z), po = T.out == null ? 0 : spr(t, T.out + u.index * T.ost, T.of, T.oz);
+      if (style === 'decode') { all++; if (pi > 0.72 && po < 0.5) seen++; continue; }
+      const x = lineX(spec, u.line), w = u.line.width, fe = spec.size * 0.9, n = u.line.text.length;
+      const edge = (p) => clamp((x - fe + p * (w + 2 * fe) - fe / 2 - x) / w); // where the gradient is half there, as a share of the line
+      all += n; seen += n * Math.max(0, edge(pi) - (po > 0 ? edge(po) : 0));
+    }
+    return all ? seen / all : 1;
   }
   function measure(spec) { const L = layout(spec, spec.style === 'swap' ? (spec.words || [''])[0] : null); return { width: L.width, height: L.height }; }
 
@@ -576,7 +596,7 @@
   }
 
   window.TYPE = {
-    load, draw, settled, measure, extent,
+    load, draw, settled, measure, extent, legible,
     STYLES: Object.fromEntries(Object.entries(STYLE).map(([k, v]) => [k, v.about])),
     MARKS,
   };

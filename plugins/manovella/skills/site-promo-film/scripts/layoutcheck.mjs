@@ -169,7 +169,7 @@ try {
             scope: scope(), order: window.__order,
             box });
         }
-        window.__head = { key: spec.lines.join(' '), ui: !!spec.ui }; // the glyphs it draws are noted as texts, tagged with the headline
+        window.__head = { key: spec.lines.join(' '), ui: !!spec.ui, legible: TYPE.legible ? TYPE.legible(spec, t) : 1 }; // the glyphs it draws are noted as texts, tagged with the headline
         try { return draw(g, t, spec); } finally { window.__head = null; }
       };
     }
@@ -330,9 +330,13 @@ try {
         // readable: the COMPLETE headline: as many of its characters drawn on the frame as it has, each at an effective
         // opacity (globalAlpha, which the page's own fades multiply into) of 0.5 or more and 90 % inside its clips. A focus
         // headline still faint, a typed one with a letter left or only begun, a word still sliding up and a buffer's draws do not count
-        const shown = new Map();
-        for (const x of window.__texts) if (x.head && !x.head.ui && x.alpha >= 0.5 && x.vis >= 0.9 && x.canvas === frame) shown.set(x.head.key, (shown.get(x.head.key) || 0) + x.text.replace(/\s/g, '').length);
-        const heads = [...shown].filter(([key, n]) => n >= key.replace(/\{\}|\s/g, '').length).map(([key]) => key);
+        // (and TYPE.legible: wipe draws all its text under a gradient that hides most of it, decode scrambles what is not locked)
+        const shown = new Map(), clear = new Map();
+        for (const x of window.__texts) if (x.head && !x.head.ui && x.alpha >= 0.5 && x.vis >= 0.9 && x.canvas === frame) {
+          shown.set(x.head.key, (shown.get(x.head.key) || 0) + x.text.replace(/\s/g, '').length);
+          clear.set(x.head.key, Math.min(clear.get(x.head.key) ?? 1, x.head.legible));
+        }
+        const heads = [...shown].filter(([key, n]) => n >= key.replace(/\{\}|\s/g, '').length && clear.get(key) >= 0.98).map(([key]) => key);
         return { hit, marks: marks.map((m) => m.name), buffers, heads, begun: [...shown.keys()] };
       }, [t, declares ? meta.marks : [], LIMITS.overlap]);
       for (const n of s.marks) markNames.add(n);
@@ -346,7 +350,7 @@ try {
       for (const k of s.begun) begun.add(k);
       for (const text of s.heads) {
         const e = live.get(text) || { runs: [] }, last = e.runs.at(-1);
-        if (last && t - last.to <= flicker) last.to = t; else e.runs.push({ from: t, to: t }); // a counter's digit mid-roll is not a new headline
+        if (last && t - last.to <= flicker) { last.to = t; last.n++; } else e.runs.push({ from: t, to: t, n: 1 }); // a counter's digit mid-roll is not a new headline
         live.set(text, e);
       }
     }
@@ -364,7 +368,7 @@ try {
       for (const [text, e] of live) {
         const words = text.split(/\s+/).filter(Boolean).length, need = READ.perWord * words + READ.base;
         for (const r of e.runs) {
-          const on = r.to - r.from + STEP;
+          const on = r.n * STEP; // the samples it was complete in: a gap inside a merged run is not credited
           readingJudged++;
           const bad = on < need - 1e-9;
           if (bad) code = 1;
