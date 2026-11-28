@@ -1044,7 +1044,7 @@ node deliver.mjs <delivery> ../<name>.mp4 ../<name>-square.mp4 \
   compose box and the apps) at the limits of an account without a paid plan, as help.x.com/en/using-x/x-videos
   lists them (read 2026-11-28): 32x32 to 1920x1200 (1200x1900 upright), 1:2.39 to 2.39:1, **40 fps
   at most**, 25 Mbps, 140 s, 512 MB; plus H.264 High, `yuv420p`, AAC, faststart, -14 LUFS (within
-  1) and a true peak at or under -2 dBTP, which the issue asks for. Media Studio is another method
+  1) and a true peak at or under -2 dBTP, which X's page does not list: the delivery practice this kit holds a video to. Media Studio is another method
   (8 GB, 1920x1080, 60 fps) and is not covered. A render is 60 fps by default, so a 60 fps film
   cannot be posted as it is. What fails on frame rate, loudness or true peak alone is fixed on the
   delivered copy (or `check <file> --for x --fix <out>`): the frame rate written at 30 fps (every

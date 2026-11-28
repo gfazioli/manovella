@@ -184,8 +184,10 @@ const hasAlpha = (v) => /^(yuva|gbrap|rgba|bgra|argb|abgr)/.test(v.pix_fmt || ''
 // method, which differs and is NOT covered: https://help.x.com/en/using-x/media-studio-faqs (read the same day) says it
 // is "only valid for Media Studio" and lists 8 GB, .MP4 or .MOV, 1920x1080 at most (1280x720 recommended), H264, 60 FPS
 // at most, 5-8 mbps recommended, stereo/mono AAC (LC). The H.264 High, yuv420p, faststart and -14 LUFS / -2 dBTP rules
-// are not on either page: they come from the issue this was made for. The GIF limits (15 MB, 1280x1080, 350 frames,
-// 300 million pixels) likewise; Media Studio's page lists 15 MB and 2048x2048 for a GIF.
+// are not on either page: they are the delivery practice this kit holds a video to (what plays everywhere, at the
+// loudness platforms normalise to, with room for the AAC encode's peaks). The GIF limits (15 MB, 1280x1080, 350
+// frames, 300 million pixels) are X's developer documentation's for media uploads, as quoted by the article these
+// ideas came from, not re-read here; Media Studio's page lists 15 MB and 2048x2048 for a GIF.
 const MB15 = 15 * 1000 * 1000; // X's "15 MB": counted in megabytes of 10^6 bytes, the way a platform's own limit is (its tightest reading)
 const TARGETS = {
   x: {
