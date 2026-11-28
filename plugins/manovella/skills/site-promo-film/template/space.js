@@ -21,8 +21,8 @@
  *                           'light' | 'dark' (what 'auto' reads: LOOK.tone); accent [r, g, b] (the studio rig's
  *                           rim light); floor (true: a ground at y = 0 that shows only the shadow), shadow
  *                           (its opacity, 0-1), exposure (1), env (the room light's strength, by rig)
- *   SHOT.load(url, o) → Promise<model>   a .glb, taken by its file name from the script that holds it (read once),
- *                           else fetched (a page served over http). o.fit (1): its longest side in scene units; o.ground (true):
+ *   SHOT.load(url, o) → Promise<model>   a .glb, taken by its file name from the script that holds it (as often as
+ *                           it is loaded: every load is a model of its own), else fetched (a page served over http). o.fit (1): its longest side in scene units; o.ground (true):
  *                           stood on y = 0 and centred on the vertical axis (false: centred in height too)
  *   SHOT.add(object)        a three.js object of your own (THREE.Mesh…), into the scene
  *   SHOT.draw(ctx, pose, o) the scene through `pose`, onto ctx. o.alpha (1), o.shift [x, y] px: the whole
@@ -52,10 +52,12 @@
  *                           the frame's own moment, seq.draw(ctx, (opts.frame ?? t) - t0, …): with a shutter
  *                           that opens before the frame (SHUTTER_PHASE) the subframes' own times fall in two
  *                           pictures, each already blurred by Blender, and the blend would show both; t
- *                           still places and fades it. Every frame is loaded up
- *                           front: Chrome keeps them as PNGs and decodes on the draw, about 1.4 MB a 1080p frame
- *                           held, flat however often it plays (464 MB at 240 frames); a window of frames or
- *                           decoding ahead measured worse (up to 400 MB and an async seek; 670 to 800 MB).
+ *                           still places and fades it. SPACE.sequence(name, { dir: 'shots/hero/' }) when its
+ *                           folder is not <name>/ beside the page. Every frame is loaded up front: Chrome keeps
+ *                           them as PNGs and decodes on the draw, so a page holds 192 MB with 60 frames of
+ *                           1920x1080 and 464 MB with 240 (about 1.5 MB a frame over the page's own 100 MB),
+ *                           flat however often it plays; a window of frames or decoding ahead measured worse
+ *                           (up to 400 MB and an async seek; 670 to 800 MB).
  * SPACE.gpu()               what draws WebGL here, as the browser names it (a GPU, or SwiftShader in software)
  *
  * How it stays a film:
@@ -142,16 +144,20 @@
 
   // ---------------------------------------------------------------- a model
   const bytesOf = (b64) => { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+  // A model's bytes, by its file name: the script's text is decoded once and let go, the bytes kept, so
+  // a second shot can load the same model (deleted with the text, its load failed at window.ready).
+  const BYTES = new Map();
   async function glbBytes(url) {
     const name = url.split(/[\\/]/).pop().split(/[?#]/)[0];
     const held = (window.SPACE_ASSETS || {})[name];
-    if (held) { delete window.SPACE_ASSETS[name]; return bytesOf(held); } // read once: the text is let go, the model is in the scene
+    if (held) { BYTES.set(name, bytesOf(held)); delete window.SPACE_ASSETS[name]; }
+    if (BYTES.has(name)) return BYTES.get(name);
     try {
       const r = await fetch(url);
       if (!r.ok) throw new Error(`${r.status}`);
       return await r.arrayBuffer();
     } catch (e) {
-      throw new Error(`space: ${url} could not be loaded (${e.message}). A page opened from disk cannot fetch a file: load the model as a script, <script src="${url}.js"></script> (scripts/blender.mjs prepare or embed writes it), before this runs. A model is read from its script once: load it once, and keep what load returns`);
+      throw new Error(`space: ${url} could not be loaded (${e.message}). A page opened from disk cannot fetch a file: load the model as a script, <script src="${url}.js"></script> (scripts/blender.mjs prepare or embed writes it), before this runs`);
     }
   }
   function wrapModel(THREE, gltf, o) {
