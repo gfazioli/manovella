@@ -371,7 +371,8 @@ function lockCut(file, cut) {
 }
 // How fast each frame moves, from F0: the mean difference to the next one (0-255). Each frame is captured once at a quarter of its
 // size, without jitter or grain, on `pages` pages of the first browser at once, and ffmpeg gives
-// the mean absolute difference (0-255) between it and the next frame: the speed across the interval
+// the mean absolute difference (0-255) between it and the next frame, taken per colour channel and weighted to luma
+// afterwards (a red that turns a green of the same brightness is a change; on grey it is the plain difference): the speed across the interval
 // its subframes span. Measured on reel.html against 16 and 48 subframes (no jitter, no grain,
 // lossless): the two part below 52 dB PSNR from a speed of about 6, and agree to 61-68 dB under 2.
 async function frameSpeeds(browser, meta, F0, F1, pages, heat) {
@@ -381,7 +382,7 @@ async function frameSpeeds(browser, meta, F0, F1, pages, heat) {
     const page = await openPage(browser, meta);
     let ff, out = '';
     const closed = ffmpeg(['-v', 'error', '-f', 'image2pipe', '-i', '-', '-vf',
-      'format=gray,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-', '-f', 'null', '-'],
+      'format=gbrp,tblend=all_mode=difference,format=gray,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-', '-f', 'null', '-'],
     { stdio: ['pipe', 'pipe', 'inherit'], onSpawn: (p) => { ff = p; p.stdout.on('data', (d) => (out += d)); } });
     try {
       for (let f = a; f <= b; f++) { // b as well: the last frame's interval ends on it
@@ -561,7 +562,7 @@ try {
     const files = new Set([...SCRIPTS.filter((x) => !/^[a-z]+:/i.test(x)).map((x) => resolve(HERE, x.split('#')[0].split('?')[0])), ...OPENED]);
     for (const name of META.inputs || []) for (const f of filesUnder(resolve(HERE, name))) files.add(f);
     for (const f of [...files].sort()) { try { const st = statSync(f); h.update(`${f}|${st.mtimeMs}|${st.size}`); } catch { h.update(f + '|gone'); } }
-    h.update(JSON.stringify({ F0, F1, FPS, DUR, w: META.width, h: META.height }));
+    h.update(JSON.stringify({ F0, F1, FPS, DUR, w: META.width, h: META.height, ALPHA })); // a transparent cut captures other pixels
     const key = h.digest('hex').slice(0, 16);
     let kept = null;
     if (process.env.FRESH !== '1' && existsSync(file)) { try { kept = JSON.parse(readFileSync(file, 'utf8')); } catch { /* a half-written file: measure again */ } }
@@ -677,6 +678,7 @@ try {
     const FROM = Number(process.env.FROM || 0), TO = Number(process.env.TO || DUR);
     if (!(FROM >= 0 && TO <= DUR + 1e-9 && TO > FROM)) throw new Error(`FROM/TO must lie within 0..${DUR}`);
     const F0 = Math.round(FROM * FPS), F1 = Math.round(TO * FPS), file = speedsFile(args.find((a) => !a.startsWith('--')), F0, F1);
+    if (F1 <= F0) throw new Error(`FROM=${FROM} TO=${TO} is no frame at ${FPS} fps: a range needs at least one`);
     const got = await speedsOf(F0, F1, file), { speeds } = got;
     if (args.includes('--moments') && !got.moments) { // the busiest frames between the page's checkpoints, or between 8 even times
       const pts = checkpointsOr(8);
@@ -697,7 +699,10 @@ try {
     // A cut's name is readable and bounded: a Studio page's hash runs to hundreds of bytes, past the
     // 255 of a file name, so a hash (or a long name) is cut short and a digest of the whole added
     const id = basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH);
-    const cut = id.replace(/[^\w.-]+/g, '-').slice(0, 40) + (PAGE_HASH || id.length > 40 ? '-' + createHash('sha1').update(id).digest('hex').slice(0, 8) : '');
+    // A draft (PREVIEW) and a render a check asks for (CUT_TAG, motioncheck.mjs's) have a folder of their own: a fresh
+    // render clears its folder, which must never be the kept chunks of a master that was stopped, or kept with KEEP=1
+    const tag = [PREVIEW && 'preview', process.env.CUT_TAG].filter(Boolean).join('-');
+    const cut = id.replace(/[^\w.-]+/g, '-').slice(0, 40) + (PAGE_HASH || id.length > 40 ? '-' + createHash('sha1').update(id).digest('hex').slice(0, 8) : '') + (tag && '.' + tag.replace(/[^\w-]+/g, '-'));
     const segRoot = join(HERE, '.segments.noindex'), segDir = join(segRoot, cut);
     mkdirSync(segRoot, { recursive: true });
     lockCut(join(segRoot, cut + '.lock'), cut);
@@ -706,6 +711,7 @@ try {
     const FROM = Number(process.env.FROM || 0), TO = Number(process.env.TO || DUR);
     if (!(FROM >= 0 && TO <= DUR + 1e-9 && TO > FROM)) throw new Error(`FROM/TO must lie within 0..${DUR}`);
     const F0 = Math.round(FROM * FPS), F1 = Math.round(TO * FPS), frames = F1 - F0, len = frames / FPS;
+    if (frames <= 0) throw new Error(`FROM=${FROM} TO=${TO} is no frame at ${FPS} fps: a range needs at least one`);
     const AUDIO = process.env.AUDIO, withAudio = AUDIO && ext !== '.gif';
     const beat = 60 / (META.bpm || 120), at = Number(process.env.AUDIO_AT || 0) + FROM;
     const src = !withAudio ? null : AUDIO === 'click' // a decaying ping on every beat, higher on each bar's first

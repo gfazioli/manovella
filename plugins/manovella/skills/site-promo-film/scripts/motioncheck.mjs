@@ -79,7 +79,7 @@ let freezes = null; // [{ from, to }] from the draft, or null: not asked
 if (flags.has('--draft')) {
   mkdirSync(scratch, { recursive: true });
   const draft = join(scratch, 'draft.mp4');
-  r = spawnSync(process.execPath, [render, 'video', draft], { env: { ...env, PREVIEW: '1' }, stdio: ['ignore', 'inherit', 'inherit'] });
+  r = spawnSync(process.execPath, [render, 'video', draft], { env: { ...env, PREVIEW: '1', CUT_TAG: 'motioncheck' }, stdio: ['ignore', 'inherit', 'inherit'] });
   if (r.status !== 0) fail('the draft (PREVIEW=1 render.mjs video) failed (above)');
   const f = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', draft, '-vf', `freezedetect=n=${L.hold / 255}:d=0.5`, '-an', '-f', 'null', '-'], { encoding: 'utf8' });
   const out = f.stderr || '';
