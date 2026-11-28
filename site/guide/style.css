@@ -146,7 +146,8 @@ body.lb-lock { overflow: hidden; }
 .keys caption { text-align: left; font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); padding: 0 0 8px; }
 .keys th { text-align: left; font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); font-weight: 500; padding: 6px 10px; border-bottom: 1px solid var(--border-strong); }
 .keys td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-.keys td.k { width: 150px; white-space: nowrap; }
+.keys td.k { width: 150px; white-space: nowrap; } /* a key: a command, a file, a few words (the build holds it to 48 characters a line) */
+.keys.asks td.k { width: 45%; white-space: normal; } /* an ask: a sentence, so it wraps */
 .keys tr:last-child td { border-bottom: 0; }
 .tablewrap { overflow-x: auto; margin: 0 0 22px; }
 .tablewrap .keys { margin: 0; min-width: 480px; }
