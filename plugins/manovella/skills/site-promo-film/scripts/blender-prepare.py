@@ -7,7 +7,7 @@
 #   1. imports the model (.glb .gltf .fbx .obj .stl .ply .usd .usda .usdc .usdz; a .blend is opened by Blender)
 #   2. turns curves, text and surfaces into meshes, and drops what is hidden from the render
 #   3. a model that does not move: every mesh with its modifiers and its transform applied, so the file
-#      holds plain geometry at the origin. A model that moves (an action, an armature, shape keys) keeps
+#      holds plain geometry at the origin. A model that moves (an action, NLA strips, an armature, shape keys) keeps
 #      its objects and its animation, under one root that carries the placement (static: true flattens it too)
 #   4. centres it on the vertical axis, stands it on the ground (ground: false centres it in height too)
 #      and scales its longest side to `size`
@@ -166,9 +166,20 @@ def main():
     if not meshes:
         raise SystemExit('prepare: the model has no surface to export (no mesh with faces)')
 
-    moves = any(ob.animation_data and ob.animation_data.action for ob in scene.objects) \
+    def strips(ob):   # an action pushed down to the NLA: no active action, and the object still moves
+        ad = ob.animation_data
+        return bool(ad) and any(not t.mute and len(t.strips) for t in ad.nla_tracks)
+    active, nla = [ob for ob in scene.objects if ob.animation_data and ob.animation_data.action], [ob for ob in scene.objects if strips(ob)]
+    moves = bool(active) or bool(nla) \
         or any(ob.type == 'ARMATURE' for ob in scene.objects) or any(ob.data.shape_keys for ob in meshes)
     static = bool(A.get('static')) or not moves
+    # What plays comes from the NLA alone: each track is exported as the scene evaluates it (a strip's start,
+    # its scale, its repeats), a clip a track, named as the track. With active actions too, each action is
+    # exported as it is, the ones on strips among them, and a strip's own timing is not applied: said.
+    mode = 'NLA_TRACKS' if nla and not active else 'ACTIONS'
+    if nla and not static:
+        note('its animation is in NLA strips: exported as the scene plays them, a clip a track' if mode == 'NLA_TRACKS'
+             else 'it has active actions and NLA strips: every action is exported as it is, a strip\'s own start and scale not applied')
     if moves and static:
         note('static: the model\'s animation is dropped, its first frame kept')
 
@@ -253,7 +264,7 @@ def main():
         export_cameras=False, export_lights=False, export_extras=False,
         export_materials='EXPORT', export_texcoords=True, export_normals=True,
         export_draco_mesh_compression_enable=False,
-        export_animations=not static, export_animation_mode='ACTIONS', export_force_sampling=True,
+        export_animations=not static, export_animation_mode=mode, export_force_sampling=True,
         export_optimize_animation_size=True, export_anim_slide_to_zero=True, export_skins=True, export_morph=True)
     with open(A['report'], 'w', encoding='utf-8') as f:
         json.dump({'static': static, 'tris_in': tris_in, 'tris_out': tris_out, 'objects': len(meshes),
