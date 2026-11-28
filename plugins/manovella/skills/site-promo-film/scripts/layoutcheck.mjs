@@ -33,7 +33,8 @@
 //     PROMO_META.marks, [{ name, box: [x, y, w, h], from?, to? }] in frame pixels for one that stays put, and/or
 //     the box FILM.mark gives as it draws (its third argument: { g, box } in g's transform) for one that moves.
 //     No headline may
-//     cross a mark, nor any text drawn into its box by something other than the mark. Who draws a text is
+//     cross a mark, nor any text drawn into its box by something other than the mark (the glyphs actually
+//     drawn, a headline's too). Who draws a text is
 //     FILM.mark(name, () => { … }) (film.js): what runs inside is the mark's own, and its text may lie in
 //     its box. Text drawn BEFORE the mark's first stroke passes under it, which is the fix this rule asks for
 //     of a shape that converges onto a logo (SKILL §3): it is not a failure. Seen: every fillText and
@@ -108,11 +109,16 @@ try {
   const meta = await page.evaluate(() => {
     // ---- who draws what: every text drawn on a 2D canvas, with the rectangular clips it was drawn in,
     // and the order the frame's strokes came in (a mark's first paint, against a text drawn before it)
-    window.__texts = []; window.__markFirst = {}; window.__order = 0; window.__inType = false;
-    if (!window.FILM?.bboxOf) return { ...window.PROMO_META, stale: false, hasTypeDraw: false }; // a page without film.js has neither marks nor TYPE
+    window.__texts = []; window.__markFirst = {}; window.__order = 0; window.__head = null;
+    if (window.FILM?.mark) window.FILM.markDrawn = []; // film.js notes where each mark is only when asked: here (a film's own renders keep nothing)
     const CP = CanvasRenderingContext2D.prototype, S = new WeakMap(), scope = () => (window.FILM?.markScope ? window.FILM.markScope() : null);
     const st = (g) => S.get(g) || (S.set(g, { clip: null, path: null, stack: [] }), S.get(g));
-    const bbox = (g, x, y, w, h) => { const [bx, by, bw, bh] = window.FILM.bboxOf(g, [x, y, w, h]); return [bx, by, bx + bw, by + bh]; };
+    // a box through g's transform: written here, not taken from FILM.bboxOf, so a film that ships an older film.js is still checked
+    const bbox = (g, x, y, w, h) => {
+      const m = g.getTransform(), xs = [], ys = [];
+      for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) { xs.push(m.a * px + m.c * py + m.e); ys.push(m.b * px + m.d * py + m.f); }
+      return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+    };
     const meet = (a, b) => (!a ? b : [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])]);
     const wrap = (name, before) => { const o = CP[name]; CP[name] = function (...a) { before.call(this, ...a); return o.apply(this, a); }; };
     wrap('save', function () { const s = st(this); s.stack.push([s.clip, s.path]); });
@@ -129,13 +135,13 @@ try {
     }
     for (const n of ['fillText', 'strokeText']) {
       wrap(n, function (text, x, y) {
-        if (window.__inType || !String(text).trim()) return;
+        if (!String(text).trim()) return;
         const m = this.measureText(text);
         let box = bbox(this, x - m.actualBoundingBoxLeft, y - m.actualBoundingBoxAscent, m.actualBoundingBoxLeft + m.actualBoundingBoxRight, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
         const c = st(this).clip;
         if (c) box = meet(box, c);
         window.__order++;
-        if (box[2] > box[0] && box[3] > box[1]) window.__texts.push({ text: String(text), canvas: this.canvas, box, alpha: this.globalAlpha, scope: scope(), order: window.__order });
+        if (box[2] > box[0] && box[3] > box[1]) window.__texts.push({ text: String(text), canvas: this.canvas, box, alpha: this.globalAlpha, scope: scope(), order: window.__order, head: window.__head });
       });
     }
     if (window.TYPE?.extent) {
@@ -162,8 +168,8 @@ try {
             scope: scope(), order: window.__order,
             box });
         }
-        window.__inType = true; // the glyphs it draws are the headline's, noted above, not texts of their own
-        try { return draw(g, t, spec); } finally { window.__inType = false; }
+        window.__head = { key: spec.lines.join(' '), ui: !!spec.ui }; // the glyphs it draws are noted as texts, tagged with the headline
+        try { return draw(g, t, spec); } finally { window.__head = null; }
       };
     }
     const seek0 = window.seek;
@@ -275,7 +281,8 @@ try {
     // the product's width, where it is at rest: a hero that shrinks to a dot is the commonest miss
     if (atRest && product && product[2] > 0) {
       const W = meta.width, H = meta.height, min = LIMITS.product * Math.min(W, H) / 1080;
-      const visible = Math.max(0, Math.min(product[0] + product[2], W) - Math.max(product[0], 0));
+      const across = Math.min(product[1] + product[3], H) - Math.max(product[1], 0); // on both axes: a box panned off the top is not in the frame
+      const visible = across > 0 ? Math.max(0, Math.min(product[0] + product[2], W) - Math.max(product[0], 0)) : 0;
       products++;
       const bad = visible < min;
       if (bad) code = 1;
@@ -302,10 +309,9 @@ try {
         marks = marks.filter((m) => m.box && m.box[2] > 0 && m.box[3] > 0).map((m) => ({ name: m.name, box: [m.box[0], m.box[1], m.box[0] + m.box[2], m.box[1] + m.box[3]] }));
         const first = window.__markFirst, hit = [];
         const meetOf = (a, b) => [Math.min(a[2], b[2]) - Math.max(a[0], b[0]), Math.min(a[3], b[3]) - Math.max(a[1], b[1])];
-        const items = [
-          ...(window.__heads || []).filter((h) => h.alpha >= 0.02).map((h) => ({ what: `headline "${h.lines.join(' ')}"`, canvas: h.canvas, box: h.box, scope: h.scope, order: h.order })),
-          ...window.__texts.filter((x) => x.alpha >= 0.02).map((x) => ({ what: `text "${x.text.length > 30 ? x.text.slice(0, 29) + '…' : x.text}"`, canvas: x.canvas, box: x.box, scope: x.scope, order: x.order })),
-        ];
+        // the glyphs actually drawn, a headline's too (a style that slides in from the side crosses a mark while its
+        // resting block is clear: TYPE.extent is for the checkpoints' layout, not for this)
+        const items = window.__texts.filter((x) => x.alpha >= 0.02).map((x) => ({ what: x.head ? `headline "${x.head.key}"` : `text "${x.text.length > 30 ? x.text.slice(0, 29) + '…' : x.text}"`, canvas: x.canvas, box: x.box, scope: x.scope, order: x.order }));
         let buffers = 0;
         const seenItems = new Set();
         for (const it of items) {
@@ -319,7 +325,10 @@ try {
             if (w > overlap && h > overlap) hit.push({ mark: m.name, what: it.what, by: it.scope, w: Math.round(w), h: Math.round(h) });
           }
         }
-        const heads = (window.__heads || []).filter((h) => h.alpha >= 0.5 && !h.ui).map((h) => h.lines.join(' '));
+        // readable: a glyph of a headline drawn on the frame at an effective opacity (globalAlpha, which the page's
+        // own fades multiply into) of 0.5 or more and inside its clip: a focus headline still faint, a typed one before its words and a
+        // buffer's draws do not count
+        const heads = window.__texts.filter((x) => x.head && !x.head.ui && x.alpha >= 0.5 && x.canvas === frame).map((x) => x.head.key);
         return { hit, marks: marks.map((m) => m.name), buffers, heads: [...new Set(heads)] };
       }, [t, declares ? meta.marks : [], LIMITS.overlap]);
       for (const n of s.marks) markNames.add(n);
