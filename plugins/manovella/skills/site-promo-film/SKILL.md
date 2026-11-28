@@ -27,7 +27,7 @@ the engine.**
 | `template/space.js` | A 3D shot in a film (§5b), on three.js: `SPACE.shot` (a scene and a light rig that follows the look's tone), `load` a GLB, `SPACE.orbit` (a camera on springs), a model's `turn`, `pose` (its glTF animation at a time) and `tint`, `project` (a point of the model on the frame), `SPACE.sequence` (a hero shot rendered by Blender, drawn by `t`). Documented at the top. Copied into a film only when it has 3D. |
 | `template/space.html` | A product in 3D, an 8 s loop: the sample model turns once, the camera goes to its dial, the dial turns. The page a 3D film starts from. |
 | `template/three/` | three.js r187 as one classic script (`three.min.js`, 647 KB, with its glTF loader) and its MIT `LICENSE`, which travels with it. Built by the repository's `scripts/vendor-three.mjs`. |
-| `template/models/` | `acme.glb` and `acme.glb.js`: the Acme Pod, the kit's sample model (its own, MIT), for the templates, the Studio and the tests. Never in a product's film. |
+| `template/models/` | `acme.glb.js`: the Acme Pod, the kit's sample model (its own, MIT), as the script a page loads, for the templates, the Studio and the tests; `blender.mjs sample <out.glb>` writes the `.glb` again. Never in a product's film. |
 | `scripts/blender.mjs` | (with `blender-prepare.py`, `blender-render.py` and `blender-acme.py` beside it: run it from the skill's own `scripts/`) Blender, headless, where it is installed (§5b): `prepare <model> <out.glb>` (a .blend, .fbx, .obj, .stl, .ply, .usd or .gltf as a plain GLB, centred, scaled, decimated, and as a script the page loads), `render` (a hero shot as PNGs with alpha, cool like `render.mjs`), `embed`, `sample`, `where`, `--selftest`. Without Blender it stops with exit 3 and says where to get it. Documented at the top. |
 | `scripts/render.mjs` | `stills <dir> t…`, `sheet <dir>` (the timeline's checkpoints, and the busiest frame between each two), `looks <dir> <t>`, `loopcheck`, `seekcheck [n]` (frame k cold against frame k after k-1: state carried between frames), `speeds [out.json]` (how fast each frame moves: what `motioncheck.mjs` reads), `video <out> [workers]`. Reads size, fps, duration and chapters from the page; jitters every subframe; renders in resumable chunks; `FROM`/`TO`, `PREVIEW=1`, `RESUME=1`, `KEEP=1`, `AUDIO=`, `SHUTTER=`; the extension picks the format (.mp4, .mov ProRes, .webm, .gif; `HEVC=1`; `CHROMA=444` for a 4:4:4 H.264 master; `ALPHA=1` for a transparent .mov or .webm); checks the track before the render and the file after it; fails a capture whose page lost a WebGL context, and a second render of a cut while one runs; says what draws a page's WebGL (a GPU, or software: `GL=software` asks for it). Documented at the top. |
 | `scripts/narrate.mjs` | A film's story (`story.json`: a sentence a step, a tutorial's or a promo's that speaks) into a voice, a clock and subtitles: `voice/*.aiff`, `narration.wav` (the film's `AUDIO`), `narration.js` (each step's time, for the page) and `captions.srt` / `.vtt`. The Mac's `say`, or `--from` a folder of your own recordings. `"human": "natural"` varies the pauses as a person's; a model's sounds (`[chuckle]`) are kept out of the subtitles. Documented at the top. |
@@ -883,8 +883,12 @@ picture (`blender.mjs render`). The first is the default; the second is for what
   bounces, a simulation, a depth of field. `node blender.mjs render <model|scene.blend> src/<name>
   --fps <the film's> --shutter <the film's> --size <WxH> --seconds <s>` writes `src/<name>/0001.png…`
   with alpha and `sequence.js`; the page loads that script, then
-  `const HERO = await SPACE.sequence('<name>')` in `window.ready` and `HERO.draw(ctx, t - t0, { x, y, w, h })`
-  in `seek`, in the context's own transform, like a picture.
+  `const HERO = await SPACE.sequence('<name>')` in `window.ready`, and in an `async` `seek`:
+  `await HERO.prepare(t - t0)`, then `HERO.draw(ctx, t - t0, { x, y, w, h })`, in the context's own
+  transform, like a picture. Only the frame of the moment and the three after it are held (126 MB of
+  the page at ready, whatever the shot's length), so the frame must be awaited before it is drawn;
+  `render.mjs` awaits `seek`. Name the folder in `PROMO_META.inputs` (`['<name>']`), so `RESUME=1`
+  knows its frames.
   - A model gets a stage of its own (a camera at `--pose yaw,pitch,dist,fov`, the numbers
     `SPACE.orbit` takes; a studio light; a ground that only catches the shadow; a turntable); a
     `.blend` is rendered through its own camera, lights and animation. `--tint Accent=#RRGGBB` as

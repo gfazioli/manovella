@@ -190,7 +190,7 @@ verify); this page is the catalogue.
 | `template/space.js` | A 3D shot in a film, on three.js: a model, a camera on springs, a light rig that follows the look, a glTF animation set by time, a Blender-rendered sequence drawn by `t`. |
 | `template/space.html` | A product in 3D, an 8 s loop of the sample model. |
 | `template/three/` | three.js r187 as one classic script (647 KB) and its MIT licence. |
-| `template/models/` | The Acme Pod, the kit's sample model (`acme.glb`, and `acme.glb.js` for a page opened from disk). |
+| `template/models/` | The Acme Pod, the kit's sample model, as the script a page opened from disk loads (`acme.glb.js`); `blender.mjs sample` writes its `.glb` again. |
 | `scripts/blender.mjs` | Blender, headless: a model made ready for the page (`prepare`), a hero shot rendered as frames with alpha (`render`), cool like `render.mjs` (`blender-prepare.py`, `blender-render.py`, `blender-acme.py`). |
 | `template/parts.js` | Vector parts: a macOS window, a browser, a terminal, an iPhone, an iPad, a MacBook, an iMac, keycaps, a switch, a ring. |
 | `template/parts.html` | Every part on one 16:10 sheet, a page like the others: `PAGE=parts.html node render.mjs stills parts 0` makes the PNG that `docs/parts.jpg` is converted from (`sips -s format jpeg -s formatOptions 92`). |
@@ -287,7 +287,7 @@ SHOT.draw(ctx, CAM(t), { shift: [330, 20] });
   on a machine without a GPU, 163 ms (the same Mac with `GL=software`).
 - **A hero shot from Blender**, for what `space.js` does not draw (glass, bounced light, a
   simulation): `node scripts/blender.mjs render <model|scene.blend> hero --fps 30 --seconds 2`
-  writes PNGs with alpha and `SPACE.sequence('hero')` draws them by `t`. Its motion blur is
+  writes PNGs with alpha and `SPACE.sequence('hero')` draws them by `t`, a few frames held at a time. Its motion blur is
   Blender's own, set to the film's shutter. A 1920×1080 frame of the sample took 133 s in Cycles on
   the CPU (64 samples, 3 of 10 cores; the same file every time), 13 s with `--gpu`, half a second
   with `--engine eevee` (no shadow on the ground). It runs on a third of the cores in the utility
