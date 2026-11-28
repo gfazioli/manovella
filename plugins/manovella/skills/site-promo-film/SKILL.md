@@ -183,14 +183,14 @@ the brief back, and write every storyboard, with:
 
   | Check | Passes when |
   | --- | --- |
-  | `layoutcheck.mjs` | exit 0: every headline inside the safe area (5 % of the short side), at least 9 pt on a phone 390 pt wide (45 px in a 1920-wide film, 25 px in a 1080-wide one), contrast 3:1 (4.5:1 under 24 px), up `0.3 s × words + 0.5 s`, across no mark; the product at least 170 px wide at 1080p |
+  | `layoutcheck.mjs` | exit 0: every headline inside the safe area (5 % of the short side), at least 9 pt on a phone 390 pt wide (45 px in a 1920-wide film, 25 px in a 1080-wide one), contrast 3:1 (4.5:1 under 24 px), up `0.3 s × words + 0.5 s`, across no mark; the product at least 170 px wide at 1080p. A 9:16 cut also keeps them out of the bands Reels and Shorts both cover: at 1080×1920 the top 269 px (14 %), the bottom 672 px (35 %), 48 px on the left, 65 px (6 %) on the right; a band only one of them covers is a warning (both platforms' numbers: its header) |
   | `motioncheck.mjs` | exit 0: no unplanned hold over 1.5 s, every planned move a spike |
   | `clickcheck.mjs`, a film with a cursor | exit 0: at each click the clicked point under 5 px/s on screen, the cursor under 2 pt of travel in the 0.4 s before the press and the 0.2 s after it |
   | `render.mjs seekcheck` | 12 frames, each 100 dB PSNR or more, cold against after the frame before |
   | `render.mjs loopcheck`, a loop | PSNR inf |
-  | `render.mjs beats`, a track with a beat | exit 0: the page's `B(n)` within 35 ms of the track's beats |
+  | the beat check, a track with a beat | `AUDIO=<track> AUDIO_AT=<s> PAGE=<page> node render.mjs beats` exits 0 and prints `the page's N beats land on the track's (…), within M ms`, N above 0 and M 35 or under. Exit 1 is a miss; exit 2 is nothing measured (no `AUDIO`, no `beats.mjs` beside it, a page with no `B(n)`, a track with no beat), never a pass |
   | the reviewer (§6b) | every finding fixed, or answered in one line |
-  | the finished file (§7) | the render ends with its probe passed (size, frames = fps × duration, BT.709 tags, sound); three to five frames pulled from the mp4 and one at every click time, looked at; `deliver.mjs --for x` exit 0 for a film that goes to X (§8) |
+  | the finished file (§7) | `render.mjs video` ends with its `checked:` line, the file read back: the size asked for; a video's frames exactly `round(TO × fps) − round(FROM × fps)` (the whole film: `round(duration × fps)`), a GIF's `round(seconds × GIF_FPS)` within one (`GIF_FPS` is 30 unless set); the length within a frame; BT.709 tags, except a GIF; `yuv420p` in an H.264 .mp4 (`yuv444p` with `CHROMA=444`); alpha with `ALPHA=1`; sound when `AUDIO` was given. Then three to five frames pulled from the file and one at every click time, looked at; `deliver.mjs --for x` exit 0 for a film that goes to X (§8) |
 
 A storyboard's rows, here at 60 fps and 120 BPM (30 frames a beat), with an invented headline:
 
@@ -525,6 +525,8 @@ for the go, someone who did not build it reviews it against the brief.
 - **Pull the draft's frames**, for a reviewer that cannot play a video. From the work folder
   (`<name>-work/`, where the draft is), into a folder made first, since ffmpeg does not make it:
   `mkdir -p review/draft-frames && ffmpeg -i <draft> -vf fps=2 review/draft-frames/%03d.png`.
+  For a transparent film's `.webm`, `ffmpeg -c:v libvpx-vp9 -i <draft> …`: ffmpeg's own VP9
+  decoder drops the alpha, and the frames come out opaque.
 - **The reviewer receives** only these. `review/review.txt` (in a folder, and a `.txt`: a loose
   file at the top of the work folder stops `trash`, `references/delivery.md`): the brief as it was said back, with its
   BANNED and DONE lists (§0), the storyboard that was picked, the paths of the files below from
@@ -586,9 +588,9 @@ GIF, a 4:4:4 master, alpha), to set the shutter, and before changing the workers
   tempo, whether it holds, the bars, the section starts, and the bpm and `AUDIO_AT` for the page (a
   track that drifts: `--out src/beats.js` and `FILM.beats`). Every `render.mjs video` with
   `AUDIO=<track>` first measures the page's `B(n)` against the track's beats; `render.mjs beats`
-  does only that, exit 1 when they miss (35 ms).
+  does only that: exit 1 when they miss (35 ms), 2 when nothing was measured.
 - **The file is probed when it is written**: its size, its frames, its length within a frame, its
-  BT.709 tags, its sound when `AUDIO` was given. A file that does not match fails the render with
+  BT.709 tags (not a GIF's), its sound when `AUDIO` was given. A file that does not match fails the render with
   what is wrong, the chunks kept.
 - Then **extract three to five frames from the mp4 and look at them** — a clean render log proves
   nothing about the picture. **Pull one at every click time too**: a still at the exact time

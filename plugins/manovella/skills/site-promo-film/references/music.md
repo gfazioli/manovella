@@ -27,6 +27,6 @@ beat. A voice, alone or over music, is `references/voice.md`.
   `--out src/beats.js`, `<script src="beats.js">`, and `const B = FILM.beats(BEATS.beats,
   <AUDIO_AT>)`: the cuts follow it. Every `render.mjs video` with `AUDIO=<track>` first measures
   the page's `B(n)` against the track's beats and prints where they part and what makes them land;
-  `render.mjs beats` does only that, exit 1 when they miss. The bars are a guess from the bass and
+  `render.mjs beats` does only that, exit 1 when they miss, 2 when nothing was measured. The bars are a guess from the bass and
   the harmony (right on eight grooves of nine): if the bar lands a beat late, move `AUDIO_AT` a beat.
   No pulse (a pad, a drumless track) is said as such, and the film keeps its own grid.
