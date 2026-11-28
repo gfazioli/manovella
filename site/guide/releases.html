@@ -4,14 +4,14 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Release notes &middot; Manovella docs</title>
-<meta name="description" content="Every Manovella release, newest first: Kokoro, a small voice model, in 1.17, device frames in 1.16, a deck of cards in 1.15, the Studio's Settings in 1.14." />
+<meta name="description" content="Every Manovella release, newest first: checks in motion, sound effects, word timing and 3D in 1.26, any agent and any system in 1.22, Kokoro in 1.17." />
 <link rel="canonical" href="https://manovella.mov/guide/releases.html" />
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png" />
 <meta property="og:type" content="article" />
 <meta property="og:site_name" content="Manovella" />
 <meta property="og:title" content="Release notes &middot; Manovella docs" />
-<meta property="og:description" content="Every Manovella release, newest first: Kokoro, a small voice model, in 1.17, device frames in 1.16, a deck of cards in 1.15, the Studio's Settings in 1.14." />
+<meta property="og:description" content="Every Manovella release, newest first: checks in motion, sound effects, word timing and 3D in 1.26, any agent and any system in 1.22, Kokoro in 1.17." />
 <meta property="og:url" content="https://manovella.mov/guide/releases.html" />
 <meta property="og:image" content="https://manovella.mov/og.png" />
 <meta property="og:image:width" content="1200" />
@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Manovella: product films, written as code" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="Release notes &middot; Manovella docs" />
-<meta name="twitter:description" content="Every Manovella release, newest first: Kokoro, a small voice model, in 1.17, device frames in 1.16, a deck of cards in 1.15, the Studio's Settings in 1.14." />
+<meta name="twitter:description" content="Every Manovella release, newest first: checks in motion, sound effects, word timing and 3D in 1.26, any agent and any system in 1.22, Kokoro in 1.17." />
 <meta name="twitter:image" content="https://manovella.mov/og.png" />
 <link rel="preload" href="../fonts/geist/geist-100-900-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="../base.css" />
@@ -38,13 +38,55 @@
         <p class="lead">Every Manovella release, newest first.</p>
 
         <div id="releases" class="rel-list">
-          <p class="rel-count">19 releases, newest first. Click any version to unfold its notes.</p>
+          <p class="rel-count">21 releases, newest first. Click any version to unfold its notes.</p>
         <section class="rel rel-latest">
           <div class="rel-head">
+            <span class="rel-ver">1.26.0</span>
+            <span class="rel-name">Checked in motion, heard, in 3D</span>
+            <span class="rel-date">November 2026</span>
+          </div>
+          <div class="rel-body">
+            <p>Four steps since 1.22, released as one: checks that look at a film while it moves, sound and delivery, 3D, and a shorter skill.</p>
+            <h3>Checks in motion</h3>
+            <ul>
+              <li><code>motioncheck.mjs</code>: does the film move when it should, and rest only when it means to. It reads every frame&rsquo;s speed and fails a hold over 1.5 s that the page did not plan, or a planned move with no spike; a loop&rsquo;s last and first frames join across the seam. It writes <code>motion.png</code>, the speed curve with holds and moves marked.</li>
+              <li><code>render.mjs seekcheck</code>: a frame drawn on a fresh page must equal the same frame drawn right after the one before it, at 100 dB. A page that carries state between frames fails.</li>
+              <li><code>layoutcheck.mjs</code> keeps named marks clear: a page names the boxes it keeps clear, the logo or the product, and a headline or any other text drawn across one fails while they cross. A headline must stay readable at least 0.3 s a word plus 0.5 s, the product must be at least 170 px wide at 1080p, and the moments in motion are judged like the settled ones.</li>
+              <li>On a 9:16 page, the bands where Reels and Shorts draw their own interface: a headline in them fails where both cover it, and is a warning where one does.</li>
+              <li><code>render.mjs sheet</code> adds the busiest frames between the settled moments, so a crossing mid-move shows on the contact sheet, and <code>contact.mjs --phone</code> lays a sheet out at a phone&rsquo;s width.</li>
+              <li>The templates declare their marks and their product&rsquo;s box. Two findings were fixed on the way: the promo&rsquo;s wordmark crossed its growing card, and the release template&rsquo;s headline overlapped the window for 0.06 s.</li>
+            </ul>
+            <h3>Sound and delivery</h3>
+            <ul>
+              <li><code>sfx.mjs</code>: sound effects made in code, timed from the film&rsquo;s own clock: a click on each click, a breath on each cut, a tick on each typed letter, each one frame after its picture event. Synthesised, the same file every time, quiet, and off unless asked. <code>mix.mjs --sfx</code> lays them in.</li>
+              <li><code>words.mjs</code>: a time for each word of a voice-over, so an action lands on the word that names it (<code>FILM.word</code>, <code>step.word</code>). Whisper base hears each recording on your machine, and its words are matched to the story&rsquo;s sentence letter by letter. Against Kokoro&rsquo;s own word times, starts are within a median 30 ms. The model is a download only <code>voice.mjs --setup words</code> makes: about 150 MB on an Apple Silicon Mac, about 290 MB elsewhere.</li>
+              <li><code>deliver.mjs --for x</code>, and <code>deliver.mjs check &lt;file&gt; --for x</code>: every limit of X&rsquo;s ordinary upload measured on the finished file and printed with its number (1920 &times; 1200, 40 fps, 25 Mbps, 140 s, 512 MB, and a GIF&rsquo;s own). A film that fails on frame rate, loudness or true peak alone is repaired on the delivered copy, 30 fps and &minus;14 LUFS, measured again and published only if it passes; the render is never touched.</li>
+              <li><code>CHROMA=444</code>: an <code>.mp4</code> as H.264 High 4:4:4 Predictive, a master for thin coloured text and UI strokes. The delivered file stays 4:2:0, which every player takes.</li>
+            </ul>
+            <h3>3D</h3>
+            <ul>
+              <li><code>space.js</code>: a product&rsquo;s own model drawn by three.js inside the page&rsquo;s <code>seek(t)</code>, between the look&rsquo;s backdrop and the headlines, one draw per subframe: the engine&rsquo;s motion blur, cuts, looks and <code>ALPHA=1</code> carry it. A camera on the engine&rsquo;s springs, the model&rsquo;s own animation set by time, a 3D point projected to the frame for a callout. three.js 0.187 ships in the kit (MIT) and is copied into a film only when it uses 3D.</li>
+              <li><code>blender.mjs</code>: Blender, headless. <code>prepare</code> turns a .blend, .fbx, .obj, .stl, .ply, .usd or .gltf into a plain GLB the page loads; <code>render</code> makes a hero shot as frames with alpha, in film time, cool like a render: a third of the cores, the thermal governor between frames. Blender 4.2 LTS or later, your own install.</li>
+              <li>The Studio has a twelfth format, <i>Product in 3D</i>, previewed on the engine with the kit&rsquo;s sample model. It is for a physical product or a hero object, never a substitute for the real UI.</li>
+              <li><code>render.mjs</code> says what draws a page&rsquo;s WebGL, a GPU or software, and takes <code>GL=software</code>.</li>
+              <li>The guide has a page for it: <a href="3d.html">3D</a>.</li>
+            </ul>
+            <h3>The skill, and what two runs found</h3>
+            <ul>
+              <li>The skill is less than half its size: the contract and the steps, each with the check that proves it, and twelve references an agent reads when a step names one.</li>
+              <li>The brief and the storyboards are written in numbers: the clock in seconds and frames, frames per beat, each spring with its settle time, a banned list for the film, and the checks it must pass, each with its limit.</li>
+              <li>Before the final render a reviewer that did not build the film gets the brief, the sheets, the motion graph and a draft, and returns what it would change; the builder fixes or argues. A subagent in Claude Code, a fresh read-only session in Codex, a fresh session or you elsewhere.</li>
+              <li>From a film made end to end with Codex CLI: the Studio also reads the brand colour from a page&rsquo;s own <code>&lt;style&gt;</code> and its <code>theme-color</code> meta; a look takes a colour as a hex string or an RGB array; a film starts from a copy of a template, never from an empty page; the README says how a one-shot <code>codex exec</code> answers the skill&rsquo;s questions.</li>
+              <li>From the voice models run on an NVIDIA GPU: the log names the device and the model actually used.</li>
+            </ul>
+          </div>
+        </section>
+        <details class="rel">
+          <summary><div class="rel-head">
             <span class="rel-ver">1.22.0</span>
             <span class="rel-name">Any agent, any system</span>
             <span class="rel-date">November 2026</span>
-          </div>
+          </div></summary>
           <div class="rel-body">
             <ul>
               <li>Codex CLI, GitHub Copilot CLI and Gemini CLI install Manovella too: the first two from the same marketplace, Gemini as an extension each release carries. Copilot CLI has made a film's way from the Studio to the stills; the README&rsquo;s <em>Other coding agents</em> says how to install each and what a film needs from it.</li>
@@ -53,7 +95,7 @@
               <li>The voice models off Apple Silicon, on PyTorch from a Python 3.12: Kokoro on the CPU (<code>--setup kokoro</code>), Chatterbox Turbo and Orpheus best on an NVIDIA GPU (<code>--setup chatterbox orpheus</code>). The README says what changes on each system.</li>
             </ul>
           </div>
-        </section>
+        </details>
         <details class="rel">
           <summary><div class="rel-head">
             <span class="rel-ver">1.19.0</span>
