@@ -135,15 +135,25 @@ def pick_device():
     want = os.environ.get('VOICE_DEVICE', '')
     if want not in ('', 'cpu', 'cuda'):
         sys.exit(f"voice-torch.py: VOICE_DEVICE is cpu or cuda, not {want}")
-    if want == 'cpu' or not torch.cuda.is_available():
+    # the device actually used, said once to stderr (voice.mjs passes it on): a run on the CPU was a silent surprise on a GPU box
+    def say(line):
+        print(f"voice-torch.py: {line}", file=sys.stderr, flush=True)
+    if want == 'cpu':
+        say('on the CPU (VOICE_DEVICE=cpu)')
         return 'cpu'
-    if want == 'cuda':
-        return 'cuda'
+    if not torch.cuda.is_available():
+        say('on the CPU (no CUDA GPU)')
+        return 'cpu'
     major, minor = torch.cuda.get_device_capability()
+    gpu = f"{torch.cuda.get_device_name()}, sm_{major}{minor}"
+    if want == 'cuda':
+        say(f'on cuda ({gpu}; VOICE_DEVICE=cuda)')
+        return 'cuda'
     if not any(int(a.split('_')[1]) // 10 == major for a in torch.cuda.get_arch_list() if a.startswith('sm_')):
-        print(f"voice-torch.py: {torch.cuda.get_device_name()} (sm_{major}{minor}) is newer than this PyTorch's CUDA kernels "
-              f"({' '.join(torch.cuda.get_arch_list())}): saying it on the CPU (VOICE_DEVICE=cuda tries the GPU anyway)", file=sys.stderr, flush=True)
+        say(f"{torch.cuda.get_device_name()} (sm_{major}{minor}) is newer than this PyTorch's CUDA kernels "
+            f"({' '.join(torch.cuda.get_arch_list())}): saying it on the CPU (VOICE_DEVICE=cuda tries the GPU anyway)")
         return 'cpu'
+    say(f'on cuda ({gpu})')
     return 'cuda'
 
 

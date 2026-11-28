@@ -497,7 +497,7 @@ function main() {
     for (const p of recut) { finish(p.raw, p.wav, p.filters); index[p.name] = p.keys; }
     save();
   }
-  console.log(`${steps.length} steps by ${model}${voice ? `, ${voice}` : ''} at tempo ${tempo}${temperature == null ? '' : `, temperature ${temperature}${M.tone ? ` (${M.tone})` : ''}`}${human ? `, ${human}` : ''} (${resay.length} said, ${recut.length} cut now) → ${dir}`);
+  console.log(`${steps.length} steps by ${MLX ? model : TORCH_REPO[model] || model} (${MLX ? 'MLX' : 'PyTorch'})${voice ? `, ${voice}` : ''} at tempo ${tempo}${temperature == null ? '' : `, temperature ${temperature}${M.tone ? ` (${M.tone})` : ''}`}${human ? `, ${human}` : ''} (${resay.length} said, ${recut.length} cut now) → ${dir}`);
   if (argv.includes('--recordings')) return;
 
   // The rest is narrate.mjs's, from these recordings.
