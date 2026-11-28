@@ -79,9 +79,10 @@ jobs:
           cp -R "$SKILL"/template/space.html "$SKILL"/template/space.js "$SKILL"/template/film.js "$SKILL"/template/fx.js "$SKILL"/template/type.js "$SKILL"/template/three "$SKILL"/template/models "$SKILL"/scripts/render.mjs "$W"/
           cd "$W" && time PAGE=space.html node render.mjs stills stills 3.25 && time PAGE=space.html node render.mjs loopcheck
           cp stills/t03.25.png "$RUNNER_TEMP/shots/space-3d.png"
-          # the model is in the picture: its dark band, where the backdrop alone is light
-          Y=$(ffmpeg -v error -i stills/t03.25.png -vf "crop=240:80:1240:520,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-" -f null - | sed -n 's/.*YAVG=//p')
-          echo "the band's mean luma: $Y" && awk -v y="$Y" 'BEGIN { exit !(y > 0 && y < 110) }'
+          # the model is in the picture: the same still without its 3D layer (#space=off) must differ from it, and by much
+          PAGE='space.html#space=off' node render.mjs stills without 3.25
+          D=$(ffmpeg -v error -i stills/t03.25.png -i without/t03.25.png -filter_complex "blend=all_mode=difference,format=gray,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-" -f null - | sed -n 's/.*YAVG=//p')
+          echo "mean difference between the still with the model and without it, of 255: $D" && awk -v d="$D" 'BEGIN { exit !(d > 5) }'
       - name: Half a second of the demo, rendered
         run: |
           W="$RUNNER_TEMP/pw/film/src" && mkdir -p "$W"
@@ -148,9 +149,10 @@ jobs:
           cp -R "$SKILL"/template/space.html "$SKILL"/template/space.js "$SKILL"/template/film.js "$SKILL"/template/fx.js "$SKILL"/template/type.js "$SKILL"/template/three "$SKILL"/template/models "$SKILL"/scripts/render.mjs "$W"/
           cd "$W" && time PAGE=space.html node render.mjs stills stills 3.25 && time PAGE=space.html node render.mjs loopcheck
           cp stills/t03.25.png "$RUNNER_TEMP/shots/space-3d.png"
-          # the model is in the picture: its dark band, where the backdrop alone is light
-          Y=$(ffmpeg -v error -i stills/t03.25.png -vf "crop=240:80:1240:520,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-" -f null - | sed -n 's/.*YAVG=//p')
-          echo "the band's mean luma: $Y" && awk -v y="$Y" 'BEGIN { exit !(y > 0 && y < 110) }'
+          # the model is in the picture: the same still without its 3D layer (#space=off) must differ from it, and by much
+          PAGE='space.html#space=off' node render.mjs stills without 3.25
+          D=$(ffmpeg -v error -i stills/t03.25.png -i without/t03.25.png -filter_complex "blend=all_mode=difference,format=gray,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-" -f null - | sed -n 's/.*YAVG=//p')
+          echo "mean difference between the still with the model and without it, of 255: $D" && awk -v d="$D" 'BEGIN { exit !(d > 5) }'
       - name: Half a second of the demo, rendered
         run: |
           W="$RUNNER_TEMP/pw/film/src" && mkdir -p "$W"
