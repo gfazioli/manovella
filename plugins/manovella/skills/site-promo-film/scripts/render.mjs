@@ -381,8 +381,13 @@ async function frameSpeeds(browser, meta, F0, F1, pages, heat) {
     const a = F0 + i * per, b = Math.min(F1, a + per);
     const page = await openPage(browser, meta);
     let ff, out = '';
-    const closed = ffmpeg(['-v', 'error', '-f', 'image2pipe', '-i', '-', '-vf',
-      'format=gbrp,tblend=all_mode=difference,format=gray,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-', '-f', 'null', '-'],
+    // opaque: the colour difference, as luma. A transparent capture (ALPHA=1) takes the larger of that and the alpha's own
+    // difference: black fading in over nothing changes only its alpha
+    const graph = ALPHA ? 'format=gbrap,tblend=all_mode=difference,split[d][e];[d]format=gray[c];[e]alphaextract[al];[c][al]blend=all_mode=lighten,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-'
+      : 'format=gbrp,tblend=all_mode=difference,format=gray,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-';
+    // -reinit_filter 0: a transparent capture's PNGs are not all one pixel format (an empty frame is smaller), and ffmpeg
+    // would restart the graph at each change and drop a frame's difference
+    const closed = ffmpeg(['-v', 'error', ...(ALPHA ? ['-reinit_filter', '0'] : []), '-f', 'image2pipe', '-i', '-', ...(ALPHA ? ['-filter_complex'] : ['-vf']), graph, '-f', 'null', '-'],
     { stdio: ['pipe', 'pipe', 'inherit'], onSpawn: (p) => { ff = p; p.stdout.on('data', (d) => (out += d)); } });
     try {
       for (let f = a; f <= b; f++) { // b as well: the last frame's interval ends on it
@@ -558,7 +563,7 @@ try {
   const writeAtomic = (file, text) => { mkdirSync(dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; writeFileSync(tmp, text); renameSync(tmp, file); }; // a reader never sees half a file
   async function speedsOf(F0, F1, file) {
     const h = createHash('sha1');
-    h.update('speeds-1'); h.update(PAGE_FILE + '#' + PAGE_HASH); h.update(readFileSync(PAGE));
+    h.update('speeds-2'); h.update(PAGE_FILE + '#' + PAGE_HASH); h.update(readFileSync(PAGE));
     const files = new Set([...SCRIPTS.filter((x) => !/^[a-z]+:/i.test(x)).map((x) => resolve(HERE, x.split('#')[0].split('?')[0])), ...OPENED]);
     for (const name of META.inputs || []) for (const f of filesUnder(resolve(HERE, name))) files.add(f);
     for (const f of [...files].sort()) { try { const st = statSync(f); h.update(`${f}|${st.mtimeMs}|${st.size}`); } catch { h.update(f + '|gone'); } }
@@ -571,7 +576,7 @@ try {
     const speeds = await frameSpeeds(browser, META, F0, F1, workers, heat);
     heat.stop();
     const { checkpoints, holds, moves } = META;
-    const got = { key, page: basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH), fps: FPS, duration: DUR, F0, F1, speeds: speeds.map((x) => +x.toFixed(4)), checkpoints, holds, moves, holdMax: META.holdMax, pause: META.pause };
+    const got = { key, page: basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH), fps: FPS, duration: DUR, F0, F1, speeds: speeds.map((x) => +x.toFixed(4)), checkpoints, holds, moves, holdMax: META.holdMax, pause: META.pause, loop: META.loop !== false };
     writeAtomic(file, JSON.stringify(got));
     return got;
   }
@@ -593,9 +598,13 @@ try {
       moments = motionMoments(speeds, 0, FPS, points.map((q) => q.t), DUR, points.map((q) => q.label));
     }
     mkdirSync(out, { recursive: true });
+    // a sheet made again into this folder (after a timing edit) drops the stills the last one listed and this one does not
+    // (labels.json names them); no other file is touched
+    const plan = [...points, ...moments].sort((a, b) => a.t - b.t), keep = new Set(plan.map((q) => stillName(q.t, DUR)));
+    try { for (const k of Object.keys(JSON.parse(readFileSync(join(out, 'labels.json'), 'utf8')))) if (!keep.has(k) && /^[\w.-]+$/.test(k)) rmSync(join(out, k + '.png'), { force: true }); } catch { /* no sheet here before */ }
     const page = await openPage(browser, META);
     const labels = {};
-    for (const { t, label } of [...points, ...moments].sort((a, b) => a.t - b.t)) {
+    for (const { t, label } of plan) {
       const k = stillName(t, DUR);
       writeFileSync(join(out, k + '.png'), await shot(page, Number(t)));
       labels[k] = label || '';
@@ -643,7 +652,9 @@ try {
     // the render's, no jitter; the grain is a function of the frame, so it is in. Identical is the answer
     // (inf); SEEK_DB (default 100) leaves room for a rasteriser's last level on a few hundred pixels (the reel's
     // frame 227 measured 107), and a carried scratch canvas measured 77.7.
-    const n = Number(args[0] || 12), last = Math.round(FPS * DUR) - 1, limit = Number(process.env.SEEK_DB || 100);
+    const n = args[0] === undefined ? 12 : Number(args[0]), last = Math.round(FPS * DUR) - 1, limit = Number(process.env.SEEK_DB || 100);
+    if (!Number.isInteger(n) || n < 1) throw new Error(`seekcheck takes a whole number of frames, 1 or more: ${args[0]}`);
+    if (last < 1) throw new Error('a film of one frame has no frame that follows another: nothing for seekcheck to compare');
     const at = (t) => Math.min(last, Math.max(1, Math.round(t * FPS)));
     const named = [...new Set((META.checkpoints || []).map((c) => at(c.t)))].sort((a, b) => a - b);
     let frames = named.length > n ? Array.from({ length: n }, (_, i) => named[Math.floor(i * named.length / n)]) : named;
@@ -680,7 +691,7 @@ try {
     const F0 = Math.round(FROM * FPS), F1 = Math.round(TO * FPS), file = speedsFile(args.find((a) => !a.startsWith('--')), F0, F1);
     if (F1 <= F0) throw new Error(`FROM=${FROM} TO=${TO} is no frame at ${FPS} fps: a range needs at least one`);
     const got = await speedsOf(F0, F1, file), { speeds } = got;
-    if (args.includes('--moments') && !got.moments) { // the busiest frames between the page's checkpoints, or between 8 even times
+    if (args.includes('--moments')) { // the busiest frames between the page's checkpoints, or between 8 even times; worked out each time (MOVE may differ)
       const pts = checkpointsOr(8);
       got.moments = motionMoments(speeds, F0, FPS, pts.map((q) => q.t), DUR, pts.map((q) => q.label));
       writeAtomic(file, JSON.stringify(got));

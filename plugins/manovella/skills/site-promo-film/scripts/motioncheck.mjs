@@ -36,7 +36,7 @@
 // in green where they spike and red where they do not.
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright-core';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, rmdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -61,7 +61,8 @@ const pageFile = resolve(file), here = dirname(pageFile);
 const L = { hold: Number(process.env.HOLD || 0.05), holdMin: 0.5, spike: Number(process.env.SPIKE || 1), moveWindow: 0.25, holdMax: 3, pause: 1.5 };
 const render = join(dirname(fileURLToPath(import.meta.url)), 'render.mjs');
 const env = { ...process.env, PAGE: target };
-const scratch = join(here, '.motioncheck.noindex');
+const scratchRoot = join(here, '.motioncheck.noindex');
+let scratch = null; // this run's own folder under it, made when a draft is asked for: another check's is never touched
 const fail = (m, code = 2) => { console.log(`motioncheck: ${m}`); process.exit(code); };
 
 if (!existsSync(render)) fail(`render.mjs is not beside this file (${render}): it measures the speeds`);
@@ -77,9 +78,10 @@ const tOf = (k) => (F0 + k) / fps;
 
 let freezes = null; // [{ from, to }] from the draft, or null: not asked
 if (flags.has('--draft')) {
-  mkdirSync(scratch, { recursive: true });
+  mkdirSync(scratchRoot, { recursive: true });
+  scratch = mkdtempSync(join(scratchRoot, 'run-'));
   const draft = join(scratch, 'draft.mp4');
-  r = spawnSync(process.execPath, [render, 'video', draft], { env: { ...env, PREVIEW: '1', CUT_TAG: 'motioncheck' }, stdio: ['ignore', 'inherit', 'inherit'] });
+  r = spawnSync(process.execPath, [render, 'video', draft], { env: { ...env, PREVIEW: '1', CUT_TAG: `motioncheck-${process.pid}` }, stdio: ['ignore', 'inherit', 'inherit'] });
   if (r.status !== 0) fail('the draft (PREVIEW=1 render.mjs video) failed (above)');
   const f = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', draft, '-vf', `freezedetect=n=${L.hold / 255}:d=0.5`, '-an', '-f', 'null', '-'], { encoding: 'utf8' });
   const out = f.stderr || '';
@@ -93,8 +95,8 @@ if (flags.has('--draft')) {
 // ---------------------------------------------------------------- planned
 const cps = S.checkpoints || [];
 const holdMax = Number(env.HOLD_MAX || S.holdMax || L.holdMax), pause = Number(env.PAUSE || S.pause || L.pause);
-const declaredHolds = (S.holds || []).map((h) => [h.t0, h.t1, h.label || 'declared']);
-const restTimes = cps.filter((c) => /settled|rest/i.test(c.label || '')).map((c) => c.t);
+const declaredHolds = (S.holds || []).flatMap((h) => [[h.t0, h.t1, h.label || 'declared'], [h.t0 + S.duration, h.t1 + S.duration, h.label || 'declared']]); // and as the start comes round again after the end
+const restTimes = cps.filter((c) => /settled|rest/i.test(c.label || '')).flatMap((c) => [c.t, c.t + S.duration]);
 const moves = [
   ...(S.moves || []).map((m) => ({ a: m.t0, b: m.t1, label: m.label || 'declared' })),
   ...cps.filter((c) => /→|->/.test(c.label || '')).map((c) => ({ a: c.t - L.moveWindow, b: c.t + L.moveWindow, label: c.label })),
@@ -109,14 +111,18 @@ function unplanned(from, to) {
   const settled = (x, y) => restTimes.some((c) => c >= x - 0.5 && c <= y + 0.5);
   return pieces.filter(([x, y]) => y - x > pause + 1e-9 && !(settled(x, y) && y - x <= holdMax + 1e-9));
 }
-// holds by the speeds
-const holds = [];
+// holds by the speeds. Runs of still frames, which on a loop that the check covers whole join across the seam: a viewer
+// sees the end's stillness and the start's as one hold (S.loop: PROMO_META.loop, anything but false)
+const runs = [];
 for (let k = 0; k < speeds.length;) {
   if (speeds[k] >= L.hold) { k++; continue; }
   let e = k; while (e < speeds.length && speeds[e] < L.hold) e++;
-  if ((e - k) / fps >= L.holdMin - 1e-9) holds.push({ from: tOf(k), to: tOf(e) });
+  runs.push([k, e]);
   k = e;
 }
+const wraps = S.loop !== false && F0 === 0 && F0 + speeds.length === Math.round(S.duration * fps) && runs.length > 1 && runs[0][0] === 0 && runs.at(-1)[1] === speeds.length;
+if (wraps) { const first = runs.shift(); runs[runs.length - 1] = [runs.at(-1)[0], speeds.length + first[1]]; } // past the end: the start again
+const holds = runs.filter(([k, e]) => (e - k) / fps >= L.holdMin - 1e-9).map(([k, e]) => ({ from: tOf(k), to: tOf(e), wraps: e > speeds.length }));
 const judge = (list) => list.map((h) => ({ ...h, bad: unplanned(h.from, h.to) }));
 const byS = judge(holds), byF = freezes && judge(freezes);
 
@@ -144,7 +150,7 @@ const say = (name, list, advisory = false) => {
   for (const h of long) {
     const bad = h.bad.length;
     if (bad && !advisory) code = 1;
-    console.log(`${bad ? (advisory ? 'warn' : 'FAIL') : 'ok  '} ${name}: hold ${secs(h.from)} to ${secs(h.to)} (${(h.to - h.from).toFixed(2)} s)${bad ? ` unplanned from ${h.bad.map(([x, y]) => `${secs(x)} to ${secs(y)}`).join(', ')}` : ' planned'}`);
+    console.log(`${bad ? (advisory ? 'warn' : 'FAIL') : 'ok  '} ${name}: hold ${secs(h.from)} to ${secs(h.to)} (${(h.to - h.from).toFixed(2)} s${h.wraps ? ', across the loop\'s seam' : ''})${bad ? ` unplanned from ${h.bad.map(([x, y]) => `${secs(x)} to ${secs(y)}`).join(', ')}` : ' planned'}`);
   }
 };
 say('speeds', byS);
@@ -194,7 +200,7 @@ if (!flags.has('--no-png')) {
     console.log(`graph → ${out}`);
   } finally { await browser.close(); }
 }
-rmSync(scratch, { recursive: true, force: true });
+if (scratch) { rmSync(scratch, { recursive: true, force: true }); try { rmdirSync(scratchRoot); } catch { /* another run's folder is in it */ } }
 console.log(code ? 'the film holds where it did not plan to, or a planned move does not move: see above (declare a hold in PROMO_META.holds, or fix the motion)'
   : `${speeds.length} frames (${secs(t0)} to ${secs(t1)}): every hold planned, every planned move a spike${checked.some((m) => m.cut && m.peak < L.spike) ? ` (${checked.filter((m) => m.cut && m.peak < L.spike).length} cut by the range, not measured)` : ''}`);
 process.exit(code);
