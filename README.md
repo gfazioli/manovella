@@ -207,6 +207,8 @@ Give the agent room for that:
 
 - **Codex**: its default sandbox (`workspace-write`, no network) asks at every such command; approve
   them, or start it with `--sandbox danger-full-access` for a film.
+  `codex exec` ends at each question the skill asks the person, so a one-shot run goes on with
+  `codex exec resume <thread-id>` once per question; or run Codex interactively.
 - **Copilot CLI**: `--add-dir ~/Downloads` (or `--allow-all-paths`) and `--allow-all-urls` for the
   downloads, or `--allow-all` for both.
 - **Gemini CLI**: it asks before each tool; `--approval-mode auto_edit` approves its file edits,
