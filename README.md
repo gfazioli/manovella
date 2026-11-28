@@ -202,9 +202,10 @@ the skill installed by itself).
 ### Other coding agents
 
 The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so three other
-agents install Manovella too. The installs below are tested. In Copilot CLI so is a film's way from
-the Studio to its stills (the Studio detached and waited on, the brief read, three storyboards, a page
-built, stills and a contact sheet); Codex and Gemini CLI are next
+agents install Manovella too. The installs below are tested. Codex CLI (0.172) has made a film end to
+end from a clean install from GitHub: the Studio detached and waited on, the brief, three storyboards,
+a page built, stills and contact sheets, a short render and the delivery. Copilot CLI has gone as far
+as the stills. Gemini CLI installs and lists the skills; a film made with it is not tested yet
 ([#1](https://github.com/gfazioli/manovella/issues/1)). How good the film is follows the agent's
 model.
 
