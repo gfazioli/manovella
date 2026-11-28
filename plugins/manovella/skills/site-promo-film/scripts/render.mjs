@@ -611,7 +611,8 @@ try {
     const files = new Set([...SCRIPTS.filter((x) => !/^[a-z]+:/i.test(x)).map((x) => resolve(HERE, x.split('#')[0].split('?')[0])), ...OPENED]);
     for (const name of META.inputs || []) for (const f of filesUnder(resolve(HERE, name))) files.add(f);
     for (const f of [...files].sort()) { try { const st = statSync(f); h.update(`${f}|${st.mtimeMs}|${st.size}`); } catch { h.update(f + '|gone'); } }
-    h.update(JSON.stringify({ F0, F1, FPS, DUR, w: META.width, h: META.height, ALPHA })); // a transparent cut captures other pixels
+    // a transparent cut captures other pixels; and so does a page drawn in software, or by another renderer
+    h.update(JSON.stringify({ F0, F1, FPS, DUR, w: META.width, h: META.height, ALPHA, ...(process.env.GL === 'software' && { GL: 'software' }), ...(DRAWS && { DRAWS }) }));
     const key = h.digest('hex').slice(0, 16);
     let kept = null;
     if (process.env.FRESH !== '1' && existsSync(file)) { try { kept = JSON.parse(readFileSync(file, 'utf8')); } catch { /* a half-written file: measure again */ } }
@@ -762,7 +763,8 @@ try {
     const id = basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH);
     // A draft (PREVIEW) and a render a check asks for (CUT_TAG, motioncheck.mjs's) have a folder of their own: a fresh
     // render clears its folder, which must never be the kept chunks of a master that was stopped, or kept with KEEP=1
-    const tag = [PREVIEW && 'preview', process.env.CUT_TAG].filter(Boolean).join('-');
+    // (and so has a render drawn in software on purpose, GL=software: it is a check of what another machine draws)
+    const tag = [PREVIEW && 'preview', process.env.GL === 'software' && 'software', process.env.CUT_TAG].filter(Boolean).join('-');
     const cut = id.replace(/[^\w.-]+/g, '-').slice(0, 40) + (PAGE_HASH || id.length > 40 ? '-' + createHash('sha1').update(id).digest('hex').slice(0, 8) : '') + (tag && '.' + tag.replace(/[^\w-]+/g, '-'));
     const segRoot = join(HERE, '.segments.noindex'), segDir = join(segRoot, cut);
     mkdirSync(segRoot, { recursive: true });

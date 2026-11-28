@@ -1,8 +1,8 @@
 # The engine and the Studio off the maintainer's Mac: deliver.mjs's selftest, the Studio's selftest
 # (headless Chrome, every step of the wizard), one still of the 3D demo (three.js, drawn in software:
 # the runners have no GPU) and the shortest render there is (PREVIEW, half a second), on Linux and on
-# Windows. blender.mjs runs the checks that need no Blender: the runners have none. GitHub's runners carry Google Chrome; ffmpeg comes from the system's
-# packages (apt, Chocolatey). The film folder sits under the one playwright-core is installed in, so
+# Windows. blender.mjs runs the checks that need no Blender: the runners have none. GitHub's runners
+# carry Google Chrome; ffmpeg comes from the system's packages (apt, Chocolatey). The film folder sits under the one playwright-core is installed in, so
 # render.mjs finds it by Node's own lookup, with no link (Windows makes none without privileges).
 name: Engine
 
