@@ -28,7 +28,8 @@ everything in a subshell, `( cd <folder> && … )`: a bare `cd` is refused by a 
 ## Drive it
 
 - `node beats.mjs <track> [--out beats.js]`: the analysis, as a user sees it.
-- `AUDIO=<track> AUDIO_AT=<s> node render.mjs beats` (PAGE= for another page): the beat check.
+- `AUDIO=<track> AUDIO_AT=<s> node render.mjs beats` (PAGE= for another page): the beat check. Exit 0 only when beats were
+  measured and land, 1 on a miss, 2 when nothing was measured (no `AUDIO`, a page with no `B(n)`, a track with no beat).
   A copy of promo.html with its META bpm edited is the quickest page that lands or misses.
 - One render, the smallest: `PREVIEW=1 FROM=0 TO=0.5 AUDIO=… node render.mjs video out.mp4` (2 s,
   cool). Never a full film.

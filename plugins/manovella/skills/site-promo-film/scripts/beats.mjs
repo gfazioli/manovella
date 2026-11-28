@@ -299,25 +299,27 @@ export function analyze(file, { from = 0, len = 0 } = {}) {
   return out;
 }
 
-/** The page's beats (film seconds) against the track's, the track started at `at`: for render.mjs. */
+/** The page's beats (film seconds) against the track's, the track started at `at`: for render.mjs.
+ *  n is how many of the page's beats were measured: ok with n 0 compared nothing (a track with no beat). */
 export function check(A, pageBeats, at, dur) {
-  if (!Number.isFinite(at) || at < 0) return { ok: false, lines: [`beats: AUDIO_AT must be seconds into the track, 0 or more`] };
-  if (!A.bpm) return { ok: true, lines: [`beats: the track has no beat to follow (${A.why}): the cuts keep the film's own grid`] };
+  if (!Number.isFinite(at) || at < 0) return { ok: false, n: 0, lines: [`beats: AUDIO_AT must be seconds into the track, 0 or more`] };
+  if (!A.bpm) return { ok: true, n: 0, lines: [`beats: the track has no beat to follow (${A.why}): the cuts keep the film's own grid`] };
   const end = A.from + A.duration - at; // where the track runs out, in film seconds
-  if (end <= 0) return { ok: false, lines: [`beats: AUDIO_AT=${at} is past the track's end (${(A.from + A.duration).toFixed(2)} s)`] };
+  if (end <= 0) return { ok: false, n: 0, lines: [`beats: AUDIO_AT=${at} is past the track's end (${(A.from + A.duration).toFixed(2)} s)`] };
   const tb = A.beats.map((t) => t - at).filter((t) => t > -0.5 && t < dur + 0.5), lines = [];
   const near = (t) => tb.reduce((b, x) => (Math.abs(x - t) < Math.abs(b - t) ? x : b), Infinity);
   const errs = pageBeats.filter((t) => t >= 0 && t <= Math.min(dur, end - 0.1)).map((t) => ({ t, e: t - near(t) }));
   const off = errs.find((x) => !(Math.abs(x.e) <= 0.035)), worst = errs.reduce((m, x) => Math.max(m, Math.abs(x.e)), 0);
   const nextBar = A.downbeats.find((t) => t >= at - 0.035), onBar = nextBar != null && Math.abs(nextBar - at) <= 0.035;
   const what = `${A.bpm} BPM, ${A.steady ? `steady` : `drifting (${A.drift} ms off one grid)`}`;
-  if (!off) lines.push(`beats: the page's ${errs.length} beats land on the track's (${what}), within ${Math.round(1000 * worst)} ms`);
+  if (!errs.length) lines.push(`beats: none of the page's beats falls in the film's stretch of the track (${what})`);
+  else if (!off) lines.push(`beats: the page's ${errs.length} beats land on the track's (${what}), within ${Math.round(1000 * worst)} ms`);
   else lines.push(`beats: the page's beats leave the track's (${what}) at ${off.t.toFixed(2)} s, ${Math.round(1000 * off.e)} ms off (${Math.round(1000 * worst)} at worst)`);
   if (off && A.steady) lines.push(`  bpm: ${A.bpm} in PROMO_META, and AUDIO_AT on a bar's first beat: ${A.downbeats.filter((t) => t >= at - 0.035).slice(0, 3).join(', ') || A.downbeats.slice(0, 3).join(', ')}`);
   if (off && !A.steady) lines.push(`  no fixed bpm follows it: node beats.mjs <track> --out beats.js, then const B = FILM.beats(BEATS.beats, ${at})`);
   if (!off && !onBar && nextBar != null) lines.push(`  t = 0 is on a beat but not a bar's first (a guess from the bass and the harmony): AUDIO_AT=${nextBar} starts on one`);
   if (end < dur) lines.push(`  the track runs out ${(dur - end).toFixed(2)} s before the film ends`);
-  return { ok: !off, lines };
+  return { ok: !off, n: errs.length, lines };
 }
 
 // ---------------------------------------------------------------- a groove with known beats, for the self-test
@@ -355,12 +357,15 @@ function selftest() {
     const page = (bpm) => Array.from({ length: 40 }, (_, n) => n * 60 / bpm);
     const good = check(A, page(123), A.downbeats[0], 18), bad = check(A, page(120), A.downbeats[0], 18);
     ok(good.ok && !bad.ok && bad.lines.join(' ').includes('bpm: 123'), `check: a page at 123 lands, one at 120 is told 123 (${bad.lines[0].replace(/^beats: /, '')})`);
+    ok(good.n > 0 && good.lines[0].includes(`${good.n} beats land`), `check: it says how many beats it measured (${good.n})`);
     const f2 = join(dir, 'drift.wav'), T2 = synth(f2, { bpm: 110, drift: 0.1, bars: 12 }), D = analyze(f2);
     ok(D.bpm && !D.steady, `a groove from 110 to 121 BPM: ${D.steady ? 'steady' : 'not steady'} (${D.drift} ms off one grid)`);
     const F2 = fm(D.beats, T2.beats);
     ok(F2 >= 0.9, `its beats follow it: F ${F2.toFixed(2)}`);
     const f3 = join(dir, 'noise.wav'); synth(f3, { noise: true }); const N = analyze(f3);
     ok(!N.bpm, `pink noise: no beat (${N.why})`);
+    const none = check(N, page(120), 0, 18);
+    ok(none.ok && none.n === 0, `check: a track with no beat measures nothing (n ${none.n}), which render.mjs beats exits 2 on`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
   console.log(failed ? `${failed} failed` : 'all passed');
   return failed ? 1 : 0;

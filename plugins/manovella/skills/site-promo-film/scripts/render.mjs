@@ -19,7 +19,9 @@
 //                                                  sheet, layoutcheck and motioncheck reuse it while the key matches.
 //                                                  FRESH=1 measures again (or delete that folder)
 //   node render.mjs video <out> [workers]          SUB subframes per frame, blended with tmix
-//   node render.mjs beats                          AUDIO=<track>: the page's beats against the track's (below)
+//   node render.mjs beats                          AUDIO=<track>: the page's beats against the track's (below);
+//                                                  exit 0 only when beats were measured and land, 1 on a miss,
+//                                                  2 when nothing was measured
 //
 // The page is ./promo.html unless PAGE=<path>, which may carry a hash: PAGE='release.html#square'.
 // It must expose window.PROMO_META = { width, height, fps, duration, bpm?, loop?, chapters?, checkpoints?, inputs? },
@@ -71,7 +73,9 @@
 //                track) and the page's B(n) laid on it from AUDIO_AT: the tempo, whether the page's beats
 //                land on the track's (within 35 ms), and the bpm and AUDIO_AT that make them land if they
 //                do not. It never stops a render (a track that is not there does, before it starts);
-//                `render.mjs beats` prints only that, exit 1 on a miss. The track is checked before the
+//                `render.mjs beats` prints only that: exit 1 on a miss, and 2 when nothing was measured (no
+//                AUDIO, no beats.mjs beside this file, a page with no B(n), a track with no beat), never 0
+//                for a comparison that did not happen. The track is checked before the
 //                render as well: a file without sound, or AUDIO_AT past its end, stops it there; a track
 //                that ends before the film, or a second or more of silence in it, is said, and the
 //                render goes on.
@@ -1047,8 +1051,11 @@ try {
       for (const c of chaps) console.log(`${clock(c.s)} ${c.title}`);
     }
   } else if (mode === 'beats') {
+    // 0 only when the page's beats were measured against the track's and land: a run that compared nothing
+    // (no AUDIO, no beats.mjs, a page with no B(n), a track with no beat) is exit 2, as for the other checks
     const r = await beatCheck(META, PAGE_BEATS);
-    if (r && !r.ok) process.exitCode = 1;
+    if (!r || (r.ok && !r.n)) { console.log('beats: nothing measured'); process.exitCode = 2; }
+    else if (!r.ok) process.exitCode = 1;
   } else {
     console.error('usage: render.mjs stills <dir> t… | sheet <dir> [n] | looks <dir> <t> [preset…] | loopcheck | seekcheck [n] | speeds [out.json] | video <out> [workers] | beats');
     process.exitCode = 2;
