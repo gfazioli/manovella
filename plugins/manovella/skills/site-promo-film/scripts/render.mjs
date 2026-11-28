@@ -105,11 +105,15 @@
 //                macOS that is the GPU already (ANGLE on Metal): with --ignore-gpu-blocklist
 //                --use-angle=metal added, half a second of space.html and of reel.html's 3D scene rendered
 //                to the same file, byte for byte, in the same time (37 s against 39 and 41; 49 against 46;
-//                an M1 Max, Chrome 158), so render.mjs passes neither. In software the same Mac took 163 ms a
-//                subframe of space.html for 46 on the GPU, 343 for 38 on promo.html (its 2D canvas is
-//                drawn in software too), and the frames differ a little from the GPU's (PSNR 51 to 62 dB):
-//                render every part of one film on one kind of machine. A page with WebGL says what
-//                draws it, once: `webgl: ANGLE (Apple, ANGLE Metal Renderer: …)`.
+//                an M1 Max, Chrome 158), so render.mjs passes neither. What a subframe costs (seek and
+//                capture, 1920x1080, a plain look, the same Mac), on the GPU and in software:
+//                  promo.html   38 ms    343 ms   (in software its 2D canvas is drawn in software too)
+//                  space.html   46 ms    163 ms   (the 3D layer is about 8 of the 46; the page is ready in
+//                                                  0.14 s on the GPU, 2.8 s in software)
+//                and the frames differ a little from the GPU's (PSNR 51 to 62 dB): render every part of
+//                one film on one kind of machine. On CI's Linux and Windows runners, which have no GPU,
+//                `stills` of one frame of space.html takes 5 to 7 s, Chrome's launch included. A page with
+//                WebGL says what draws it, once: `webgl: ANGLE (Apple, ANGLE Metal Renderer: …)`.
 // The extension of <out> picks the format: .mp4 (H.264 or HEVC), .mov (ProRes 422 HQ, for an editor),
 // .webm (VP9, for the web), .gif (GIF_FPS=30, GIF_W=960, a palette per film). PROMO_META.chapters
 // ([{ t, title }]) becomes chapter marks in an .mp4 or .mov, and a list to paste into a YouTube
@@ -557,10 +561,12 @@ try {
   // loads more, and a resumed render skips that pass, so a list read later would differ between the two
   const OPENED = [...LOADED];
   // what draws the page's WebGL, said once when it has any: a GPU, or SwiftShader in software (slower, and
-  // not the same pixels: about 51 to 62 dB from the GPU's). Asked on a context of its own, in the probe's
+  // not the same pixels: about 51 to 62 dB from the GPU's). A page with a 3D shot answers on its own
+  // renderer's context (space.js); any other is asked on a context made for the question, in the probe's
   // page, which is closed next.
   const DRAWS = META ? await probe.evaluate(() => {
     if (!window.__filmGL()[1]) return null;
+    if (window.SPACE?.gpu) return String(window.SPACE.gpu());
     const gl = document.createElement('canvas').getContext('webgl2'), x = gl && gl.getExtension('WEBGL_debug_renderer_info');
     return gl ? String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) : null;
   }) : null;
