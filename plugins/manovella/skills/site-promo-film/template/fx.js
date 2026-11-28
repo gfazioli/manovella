@@ -769,12 +769,12 @@ void main() {
     if (!PRESETS[name]) throw new Error(`fx: no look preset '${name}' (${Object.keys(PRESETS).join(', ')})`);
     const L = PRESETS[name][1]();
     for (const [k, v] of Object.entries(cfg)) L[k] = isObj(v) && isObj(L[k]) ? { ...L[k], ...v } : v;
-    // every palette role is a colour: [r, g, b] or '#rrggbb', converted here once (a string left as it was reached the gradients as NaN)
-    const pal = Object.fromEntries(Object.entries(cfg.palette || {}).map(([k, v]) => [k, rgbOf(v, `palette.${k}`)]));
+    // a palette role is a colour, [r, g, b] or '#rrggbb', checked and converted when a look resolves it (an entry no look uses may be anything)
+    const pal = { ...(cfg.palette || {}) };
     // a colour: [r, g, b], '#rrggbb', a palette role, or { mix: [colour, colour, p] } (p of the second, in OKLab)
     const resolve = (v, P, what = 'a colour') => {
       if (Array.isArray(v) || (typeof v === 'string' && v[0] === '#')) return rgbOf(v, what);
-      if (typeof v === 'string' && P[v]) return P[v];
+      if (typeof v === 'string' && Object.hasOwn(P, v) && P[v] != null) return rgbOf(P[v], `palette.${v}`);
       if (isObj(v) && Array.isArray(v.mix)) return mixLab(resolve(v.mix[0], P, what), resolve(v.mix[1], P, what), v.mix[2] ?? 0.5);
       throw new Error(`fx: ${what} is '${isObj(v) ? JSON.stringify(v) : v}', not a colour or a palette role`);
     };
@@ -803,12 +803,12 @@ void main() {
       const roles = L.keyRoles || ['accent', 'a', 'b'];
       const last = L.keys[L.keys.length - 1][1];
       roles.forEach((r, i) => {
-        if (col(last[i] ?? r).some((v, j) => Math.round(v) !== Math.round(col(r)[j]))) {
+        if (col(last[i] ?? r, 'keys').some((v, j) => Math.round(v) !== Math.round(col(r, 'keyRoles')[j]))) {
           throw new Error('fx: the last key must return the colours to their first values, or the loop breaks');
         }
       });
-      const tr = roles.map((r, i) => [0, 1, 2].map((c) => track(toLab(col(r))[c],
-        L.keys.map(([tb, cs, f = 0.6, z = 1]) => [tb, toLab(col(cs[i] ?? r))[c], f, z]))));
+      const tr = roles.map((r, i) => [0, 1, 2].map((c) => track(toLab(col(r, 'keyRoles'))[c],
+        L.keys.map(([tb, cs, f = 0.6, z = 1]) => [tb, toLab(col(cs[i] ?? r, 'keys'))[c], f, z]))));
       palAt = (t) => { const P = { ...pal }; roles.forEach((r, i) => { P[r] = fromLab(tr[i].map((fn) => fn(t))); }); return P; };
     }
     const baseCols = (P) => {
@@ -833,12 +833,12 @@ void main() {
     if (L.keys?.length && lights.length) {
       const last = L.keys[L.keys.length - 1][1];
       lights.forEach((l, i) => {
-        if (col(last[i] ?? l.color).some((v, j) => Math.round(v) !== Math.round(l.rgb[j]))) {
+        if (col(last[i] ?? l.color, 'keys').some((v, j) => Math.round(v) !== Math.round(l.rgb[j]))) {
           throw new Error('fx: the last key must return the lights to their first colours, or the loop breaks');
         }
       });
       const tr = lights.map((l, i) => [0, 1, 2].map((c) => track(toLab(l.rgb)[c],
-        L.keys.map(([tb, cs, f = 0.6, z = 1]) => [tb, toLab(col(cs[i] ?? l.color))[c], f, z]))));
+        L.keys.map(([tb, cs, f = 0.6, z = 1]) => [tb, toLab(col(cs[i] ?? l.color, 'keys'))[c], f, z]))));
       lightRGB = (i, t) => fromLab(tr[i].map((fn) => fn(t)));
     }
 
@@ -858,7 +858,7 @@ void main() {
       if (f) x.filter = f;
       x.drawImage(img, -3 * b, -3 * b, c.width + 6 * b, c.height + 6 * b); x.filter = 'none';
       if (base.duotone) { // a gradient map by compositing, no read-back: grey × the light, then screened with the dark
-        const [d0, d1] = base.duotone.map(col);
+        const [d0, d1] = base.duotone.map((c, i) => col(c, `base.duotone[${i}]`));
         x.globalCompositeOperation = 'multiply'; x.fillStyle = rgba(d1); x.fillRect(0, 0, c.width, c.height);
         x.globalCompositeOperation = 'screen'; x.fillStyle = rgba(d0); x.fillRect(0, 0, c.width, c.height);
       }

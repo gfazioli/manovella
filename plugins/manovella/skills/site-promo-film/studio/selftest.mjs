@@ -1494,6 +1494,13 @@ await until(() => s.code() !== null);
   const restored = `${await foldSum(page, 'colour')} | ${await page.inputValue('.color input[type=text]')} | ${await page.isChecked('.check input')}`;
   check(guessed === 'Read from the brand · the previews use #0A84FF, guessed from manifest.json theme_color' && chosen === '#FF0000 · chosen in the Studio | Back to the brand’s colour, #0A84FF' && restored === `${guessed} | #0A84FF | true`,
     `colour: the brand's colour, guessed from the source, comes back after another was chosen, and the card never says both (${guessed} → ${chosen} → ${restored})`);
+  { // the colour of a page that styles itself: its <style> variable is read, a dark theme-color (the page's background) is not
+    const make = (name, html) => { const d = join(TMP, 'accent-' + name); mkdirSync(d, { recursive: true }); execSync(`git init -q "${d}"`); writeFileSync(join(d, 'index.html'), html); execSync(`git -C "${d}" add index.html`); return d; };
+    const guess = async (d) => (await (await fetch(`${at.origin}/api/product?path=${encodeURIComponent(d)}&k=${at.searchParams.get('k')}`)).json()).accent;
+    const inline = await guess(make('inline', '<html><head><style>:root{--brand:#2563eb}</style></head></html>'));
+    const dark = await guess(make('dark', '<html><head><meta name="theme-color" content="#090C16"><style>:root{--bg:#090C16}</style></head></html>'));
+    check(inline?.hex === '#2563EB' && dark === null, `colour: a page's own <style> variable is the guess (${inline?.hex} from ${inline?.from}), a dark theme-color is not (${JSON.stringify(dark)})`);
+  }
   await openFold(page, 'repo');
   // the dialog: the defaults marked, a folder added, the work folder chosen and put back
   await page.click('#settings'); await page.waitForSelector('#settings-dlg[open] .set-pane:not(.ab-pane)');

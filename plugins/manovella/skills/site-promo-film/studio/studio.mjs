@@ -36,8 +36,8 @@
 // the Studio's Settings write), else the parent of the repository the command runs in, so a workspace's
 // siblings are offered; a repository anywhere else can be chosen with the Mac's folder picker. A linked worktree (whose .git is a file) is skipped. For the product picked,
 // it reads the homepage (package.json), the latest tag, whether a film kit exists (scripts/film), and
-// guesses the brand accent from the source: an Xcode AccentColor, a web manifest's theme_color, or a
-// --brand / --accent / --primary CSS variable. The skill still reads the real brand; this is a hint.
+// guesses the brand accent from the source: an Xcode AccentColor, a web manifest's theme_color, a
+// --brand / --accent / --primary CSS variable (in a stylesheet, or a page's own <style>), or a page's theme-color meta. The skill still reads the real brand; this is a hint.
 //
 // Pictures: the most recent images in the picture folders (pictureFolders in settings.json, else
 // ~/Pictures; three levels deep, no photo libraries or app bundles), or one the user drops or chooses; each is converted once with sips
@@ -243,6 +243,12 @@ function colorsetHex(c) { // Xcode: components as "0.357", "0x5B" or "91"
   const k = c?.color?.components; if (!k) return null;
   return '#' + [k.red, k.green, k.blue].map((x) => hex2(v(x))).join('').toUpperCase();
 }
+/** A colour that can be a brand's: not near-black, near-white or grey (a theme-color is often the page's own background). */
+function brandLike(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 510, chroma = (max - min) / 255;
+  return chroma >= 0.15 && l > 0.12 && l < 0.92;
+}
 async function guessAccent(repo) {
   let files = [];
   try { files = (await run('git', ['-C', repo, 'ls-files'], { maxBuffer: 64 << 20 })).stdout.split('\n'); } catch { return null; }
@@ -262,7 +268,7 @@ async function guessAccent(repo) {
   }
   for (const f of files.filter((f) => /(^|\/)(site\.webmanifest|manifest\.json|manifest\.webmanifest)$/.test(f)).slice(0, 5)) {
     const j = readJSON(join(repo, f));
-    if (/^#[0-9a-f]{6}$/i.test(j?.theme_color || '')) return { hex: j.theme_color.toUpperCase(), from: `${f} theme_color` };
+    if (/^#[0-9a-f]{6}$/i.test(j?.theme_color || '') && brandLike(j.theme_color)) return { hex: j.theme_color.toUpperCase(), from: `${f} theme_color` };
   }
   const re = /--(?:[a-z]+-)?(?:brand|accent|primary)(?:-color)?(?:-500)?\s*:\s*(#[0-9a-fA-F]{6})\b/;
   const skip = (f) => /(^|\/)(vendor|dist|build|node_modules)\//.test(f);
@@ -272,7 +278,10 @@ async function guessAccent(repo) {
     if (m) return { hex: m[1].toUpperCase(), from: `${f} ${m[0].split(':')[0].trim()}` };
   }
   // a page that styles itself: the <style> blocks of a small HTML page or component, then its theme-color meta
-  const pages = files.filter((f) => /\.(html?|vue|svelte|astro)$/.test(f) && !skip(f)).sort((a, b) => a.split('/').length - b.split('/').length).slice(0, 200).filter(small);
+  const notPage = /(^|\/)(docs?|release-notes|tests?|__tests__|fixtures?|examples?|coverage|\.?storybook|stories)\//i;
+  const pages = files.filter((f) => /\.(html?|vue|svelte|astro)$/.test(f) && !skip(f) && !notPage.test(f)).sort((a, b) => a.split('/').length - b.split('/').length || /(^|\/)index\.[a-z]+$/.test(b) - /(^|\/)index\.[a-z]+$/.test(a)).slice(0, 200).filter(small);
+  // equal to the page's own background (--bg, --background, background: on body or :root): then it is not the brand
+  const isBackground = (text, hex) => new RegExp(`(?:--(?:[a-z]+-)?(?:bg|background)[a-z-]*|background(?:-color)?)\\s*:\\s*${hex}\\b`, 'i').test(text);
   const sources = pages.map((f) => [f, readFileSync(join(repo, f), 'utf8')]);
   for (const [f, text] of sources) {
     for (const block of text.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
@@ -284,7 +293,7 @@ async function guessAccent(repo) {
     for (const tag of text.matchAll(/<meta\b[^>]*>/gi)) {
       if (!/\bname\s*=\s*["']theme-color["']/i.test(tag[0])) continue;
       const m = tag[0].match(/\bcontent\s*=\s*["'](#[0-9a-fA-F]{6})["']/i);
-      if (m) return { hex: m[1].toUpperCase(), from: `${f} theme-color` };
+      if (m && brandLike(m[1]) && !isBackground(text, m[1])) return { hex: m[1].toUpperCase(), from: `${f} theme-color` };
     }
   }
   return null;
