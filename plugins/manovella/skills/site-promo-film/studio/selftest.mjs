@@ -560,6 +560,7 @@ const promo = await wizard('promo', async ({ page, idle, shot }) => {
   // a Product in 3D first: the stand-in is a 3D model, drawn by three.js (space.js) where the window would be. What
   // the stage says it drew, what drew it, and the model's share of its box against the backdrop's own colour
   await page.click('#steps li[data-step=format] button'); await openFold(page, 'formats'); await fmtCard('Bento'); await fmtCard('Terminal'); await fmtCard('Product in 3D'); await page.click('#next'); await idle();
+  await shot('4-3d'); // the looks, each on the 3D stand-in
   const solid = await page.evaluate(() => {
     const n = (x) => +(new URL(x.contentWindow.location.href).searchParams.get('n') || 0);
     const f = [...document.querySelectorAll('#liveA, #liveB')].filter((x) => x.contentWindow?.location.pathname.endsWith('/stage.html')).sort((a, b) => n(b) - n(a))[0];
