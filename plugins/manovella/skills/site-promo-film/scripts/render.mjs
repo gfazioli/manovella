@@ -7,6 +7,17 @@
 //                                                  two of them (MOTION=0: without); writes labels.json for contact.mjs
 //   node render.mjs looks <outdir> <t> [preset…]   frame t once per fx.js look preset, for choosing
 //   node render.mjs loopcheck                      frame 0 against the last subframe (PSNR must be inf)
+//   node render.mjs seekcheck [n]                  frame k rendered cold (a page of its own) against frame k
+//                                                  rendered right after frame k-1, at n frames (default 12: the
+//                                                  checkpoints, then evenly spread): state carried between frames
+//   node render.mjs speeds [out.json] [--moments]  how fast each frame moves (0-255), FROM/TO: what motioncheck.mjs
+//                                                  and layoutcheck.mjs read (--moments: and the busiest frames between
+//                                                  checkpoints, in the file). One pass a page: the result is kept in
+//                                                  .speeds.noindex/<page>.json beside it, keyed on the page, its hash,
+//                                                  the range, and the size and mtime of every script and file it loads
+//                                                  (film.js, fx.js, type.js, parts.js, narration.js, beats.js…);
+//                                                  sheet, layoutcheck and motioncheck reuse it while the key matches.
+//                                                  FRESH=1 measures again (or delete that folder)
 //   node render.mjs video <out> [workers]          SUB subframes per frame, blended with tmix
 //   node render.mjs beats                          AUDIO=<track>: the page's beats against the track's (below)
 //
@@ -174,9 +185,9 @@ function linuxThermometer() {
 }
 /** The thermal governor: `heat.hot` is true while the chip is above TEMP_MAX (workers hold between frames
  *  until it is 8 degrees cooler); `heat.stop()` ends it. Says what it found, with the worker count. */
-function startHeat(workers) {
+async function startHeat(workers) {
   const TMAX = Number(process.env.TEMP_MAX ?? 80), thermo = TMAX > 0 ? thermometer() : null;
-  const heat = { hot: false, now: null, peak: null, held: 0, since: 0, unit: thermo?.unit, stop() {} };
+  const heat = { hot: false, now: null, peak: null, held: 0, since: 0, unit: thermo?.unit, stop() {} }; // stop: only a running governor has one
   if (thermo) {
     const limit = thermo.unit === '°C' ? TMAX : 2, back = thermo.unit === '°C' ? TMAX - 8 : 1;
     const tick = async () => {
@@ -186,10 +197,10 @@ function startHeat(workers) {
       if (!heat.hot && v >= limit) { heat.hot = true; heat.since = Date.now(); console.log(`heat: ${v} ${thermo.unit} >= ${limit}, workers holding`); }
       else if (heat.hot && v <= back) { heat.hot = false; heat.held += Date.now() - heat.since; console.log(`heat: ${v} ${thermo.unit}, resuming`); }
     };
-    const first = tick();
+    await tick();
     const governor = setInterval(tick, 2000).unref(); // unref: a render that throws still exits
     heat.stop = () => { clearInterval(governor); if (heat.hot) heat.held += Date.now() - heat.since; };
-    heat.ready = first.then(() => console.log(`${workers} workers, QoS ${process.env.FILM_QOS || 'default'}, governor at ${limit} ${thermo.unit}${heat.now != null ? ` (now ${heat.now})` : ''}`));
+    console.log(`${workers} workers, QoS ${process.env.FILM_QOS || 'default'}, governor at ${limit} ${thermo.unit}${heat.now != null ? ` (now ${heat.now})` : ''}`);
   } else console.log(`${workers} workers, QoS ${process.env.FILM_QOS || 'default'}, no thermal governor${TMAX > 0 ? ' (no thermometer here)' : ''}`);
   return heat;
 }
@@ -531,6 +542,32 @@ try {
     ? (f, s, n = SUB) => inFilm((f * n + s * SHUTTER / 360) / (FPS * n) + PHASE / 360 / FPS)
     : (f, s, n = SUB) => (f * n + s * SHUTTER / 360) / (FPS * n);
 
+  const evenTimes = (n) => Array.from({ length: n }, (_, i) => ({ t: +((i + 0.5) * DUR / n).toFixed(2), label: '' }));
+  const checkpointsOr = (n) => (META.checkpoints?.length ? META.checkpoints : evenTimes(n)); // the page's moments, or n even ones
+  // The speeds of a range, kept in .speeds.noindex/ beside the page and reused while the page, the range and every
+  // file it loads are as they were (sheet, layoutcheck and motioncheck each need them; one pass serves all three).
+  const speedsFile = (name) => resolve(name || join(HERE, '.speeds.noindex', (basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH)).replace(/[^\w.-]+/g, '-').slice(0, 60) + '.json'));
+  async function speedsOf(F0, F1, file) {
+    const h = createHash('sha1');
+    h.update('speeds-1'); h.update(PAGE_FILE + '#' + PAGE_HASH); h.update(readFileSync(PAGE));
+    const files = new Set([...SCRIPTS.filter((x) => !/^[a-z]+:/i.test(x)).map((x) => resolve(HERE, x.split('#')[0].split('?')[0])), ...OPENED]);
+    for (const name of META.inputs || []) for (const f of filesUnder(resolve(HERE, name))) files.add(f);
+    for (const f of [...files].sort()) { try { const st = statSync(f); h.update(`${f}|${st.mtimeMs}|${st.size}`); } catch { h.update(f + '|gone'); } }
+    h.update(JSON.stringify({ F0, F1, FPS, DUR, w: META.width, h: META.height }));
+    const key = h.digest('hex').slice(0, 16);
+    let kept = null;
+    if (process.env.FRESH !== '1' && existsSync(file)) { try { kept = JSON.parse(readFileSync(file, 'utf8')); } catch { /* a half-written file: measure again */ } }
+    if (kept?.key === key) { console.log(`speeds: ${file} is current (FRESH=1 measures again)`); return kept; }
+    const workers = Number(process.env.WORKERS || workersDefault()), heat = await startHeat(workers);
+    const speeds = await frameSpeeds(browser, META, F0, F1, workers, heat);
+    heat.stop();
+    const { checkpoints, holds, moves } = META;
+    const got = { key, page: basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH), fps: FPS, duration: DUR, F0, F1, speeds: speeds.map((x) => +x.toFixed(4)), checkpoints, holds, moves, holdMax: META.holdMax, pause: META.pause };
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(got));
+    return got;
+  }
+
   if (mode === 'stills') {
     const [out, ...times] = args;
     mkdirSync(out, { recursive: true });
@@ -540,15 +577,11 @@ try {
     const [out, nArg] = args;
     if (!out) throw new Error('usage: render.mjs sheet <outdir> [n]');
     const n = Number(nArg || 12);
-    const points = META.checkpoints?.length && !nArg ? META.checkpoints
-      : Array.from({ length: n }, (_, i) => ({ t: +((i + 0.5) * DUR / n).toFixed(2), label: '' }));
+    const points = nArg ? evenTimes(n) : checkpointsOr(n);
     // the busiest frame between each two checkpoints, which the stills at rest do not show
     let moments = [];
     if (process.env.MOTION !== '0') {
-      const workers = workersDefault(), heat = startHeat(workers);
-      await heat.ready;
-      const speeds = await frameSpeeds(browser, META, 0, Math.round(FPS * DUR), workers, heat);
-      heat.stop();
+      const { speeds } = await speedsOf(0, Math.round(FPS * DUR), speedsFile());
       moments = motionMoments(speeds, 0, FPS, points.map((q) => q.t), DUR, points.map((q) => q.label));
     }
     mkdirSync(out, { recursive: true });
@@ -600,9 +633,9 @@ try {
     // after frame k-1 on a page that has been walking the film: a page that carries something from one frame
     // to the next (a scratch canvas, a cache a frame filled) draws the two differently. Same screenshots as
     // the render's, no jitter; the grain is a function of the frame, so it is in. Identical is the answer
-    // (inf); SEEK_DB (default 90) leaves room for a rasteriser's last level on a few hundred pixels, and a
-    // carried scratch canvas measured 77.7.
-    const n = Number(args[0] || 12), last = Math.round(FPS * DUR) - 1, limit = Number(process.env.SEEK_DB || 90);
+    // (inf); SEEK_DB (default 100) leaves room for a rasteriser's last level on a few hundred pixels (the reel's
+    // frame 227 measured 107), and a carried scratch canvas measured 77.7.
+    const n = Number(args[0] || 12), last = Math.round(FPS * DUR) - 1, limit = Number(process.env.SEEK_DB || 100);
     const at = (t) => Math.min(last, Math.max(1, Math.round(t * FPS)));
     const named = [...new Set((META.checkpoints || []).map((c) => at(c.t)))].sort((a, b) => a - b);
     let frames = named.length > n ? Array.from({ length: n }, (_, i) => named[Math.floor(i * named.length / n)]) : named;
@@ -635,19 +668,13 @@ try {
   } else if (mode === 'speeds') {
     const FROM = Number(process.env.FROM || 0), TO = Number(process.env.TO || DUR);
     if (!(FROM >= 0 && TO <= DUR + 1e-9 && TO > FROM)) throw new Error(`FROM/TO must lie within 0..${DUR}`);
-    const F0 = Math.round(FROM * FPS), F1 = Math.round(TO * FPS), workers = Number(process.env.WORKERS || workersDefault());
-    const heat = startHeat(workers);
-    await heat.ready;
-    const speeds = await frameSpeeds(browser, META, F0, F1, workers, heat);
-    heat.stop();
-    const id = basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH);
-    const file = resolve(args[0] || join(HERE, '.speeds.noindex', id.replace(/[^\w.-]+/g, '-').slice(0, 60) + '.json'));
-    mkdirSync(dirname(file), { recursive: true });
-    const { checkpoints, holds, moves } = META;
-    // the busiest frames between the page's checkpoints, or between 8 even times where it has none (as layoutcheck.mjs's)
-    const pts = checkpoints?.length ? checkpoints : Array.from({ length: 8 }, (_, i) => ({ t: +((i + 0.5) * DUR / 8).toFixed(2), label: '' }));
-    const moments = motionMoments(speeds, F0, FPS, pts.map((q) => q.t), DUR, pts.map((q) => q.label));
-    writeFileSync(file, JSON.stringify({ page: id, fps: FPS, duration: DUR, F0, F1, speeds: speeds.map((x) => +x.toFixed(4)), checkpoints, holds, moves, holdMax: META.holdMax, pause: META.pause, moments }));
+    const F0 = Math.round(FROM * FPS), F1 = Math.round(TO * FPS), file = speedsFile(args.find((a) => !a.startsWith('--')));
+    const got = await speedsOf(F0, F1, file), { speeds } = got;
+    if (args.includes('--moments') && !got.moments) { // the busiest frames between the page's checkpoints, or between 8 even times
+      const pts = checkpointsOr(8);
+      got.moments = motionMoments(speeds, F0, FPS, pts.map((q) => q.t), DUR, pts.map((q) => q.label));
+      writeFileSync(file, JSON.stringify(got));
+    }
     console.log(`speeds of ${speeds.length} frames from ${(F0 / FPS).toFixed(2)} s: mean ${(speeds.reduce((a, b) => a + b, 0) / speeds.length).toFixed(2)}, max ${Math.max(...speeds).toFixed(1)}`);
     console.log(`speeds → ${file}`);
   } else if (mode === 'video') {
@@ -691,7 +718,7 @@ try {
 
     const started = Date.now();
     let done = 0, doneSub = 0, lastLog = 0, since; // since: the workers' start, for the eta
-    const heat = startHeat(workers); await heat.ready; // the thermal governor: workers hold between frames while the chip is above TEMP_MAX
+    const heat = await startHeat(workers); // the thermal governor: workers hold between frames while the chip is above TEMP_MAX
     if (SUB > 1 && SHUTTER !== 360) console.log(`shutter ${SHUTTER}°: the ${SUB} subframes cover ${+(SHUTTER / 3.6).toFixed(1)}% of each frame`);
     if (PHASE) console.log(`shutter phase ${PHASE}°: it opens ${Math.abs(PHASE / 3.6).toFixed(1)}% of a frame ${PHASE < 0 ? 'before' : 'after'} the frame's moment`);
 

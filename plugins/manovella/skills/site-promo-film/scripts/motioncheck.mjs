@@ -1,18 +1,19 @@
 // Does the film move when it should, and only rest when it means to? Stills cannot say: a film can pass
 // every still and hold the same picture for ten seconds.
 //
-//   node motioncheck.mjs [page#hash] [--no-draft] [--png <file> | --no-png]
+//   node motioncheck.mjs [page#hash] [--draft] [--png <file> | --no-png]
 //
-// Two measurements, one verdict:
-//   - the speed of every frame, from render.mjs (`render.mjs speeds`: each frame captured at a quarter of its
-//     size, grain and jitter off, the mean difference to the next one, 0-255): the pass that plans the fast
-//     frames' 48 subframes, shared, not made again. A stretch of 0.5 s or more under HOLD (default 0.05) is a hold;
-//   - freeze detection on a draft of the film, `PREVIEW=1 render.mjs video` and `ffmpeg -vf
-//     freezedetect=n=<HOLD>:d=0.5`: the same question asked of the file a viewer would get. ffmpeg's usual
-//     -60 dB is 0.255 levels, and a pointer crossing the frame or a counter ticking moves a frame by 0.1 to 0.25
-//     (measured on promo.html's cursor-only stretches): they would be called frozen, so the noise is HOLD,
-//     about -74 dB. (A look with grain never freezes in the draft, the grain being new every frame: the
-//     speeds, taken without it, still see the hold. --no-draft skips the draft.)
+// The verdict comes from the speed of every frame, from render.mjs (`render.mjs speeds`: each frame captured at
+// a quarter of its size, lossless, grain and jitter off, the mean difference to the next one, 0-255): the pass
+// that plans the fast frames' 48 subframes, shared and kept in .speeds.noindex/ beside the page (layoutcheck.mjs
+// and `render.mjs sheet` read the same file; FRESH=1 measures again). A stretch of 0.5 s or more under HOLD
+// (default 0.05) is a hold. No encode, and a look with grain is no special case.
+// --draft adds freeze detection on a draft of the film, `PREVIEW=1 render.mjs video` and `ffmpeg -vf
+// freezedetect=n=<HOLD>:d=0.5`: the same question asked of the file a viewer would get. It is advisory and
+// never fails the check (the draft is lossy, and a look with grain never freezes in it, the grain being new
+// every frame). ffmpeg's usual -60 dB is 0.255 levels, and a pointer crossing the frame or a counter ticking
+// moves a frame by 0.1 to 0.25 (measured on promo.html's cursor-only stretches): they would be called frozen,
+// so the noise is HOLD, about -74 dB.
 // FROM and TO (seconds) limit both to a range, as for render.mjs; PAGE is the page, as for render.mjs.
 //
 // A pause is a hold of up to PROMO_META.pause seconds (default 1.5): a beat to read, a click's wait. The
@@ -33,7 +34,7 @@
 // in green where they spike and red where they do not.
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright-core';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -62,18 +63,19 @@ const scratch = join(here, '.motioncheck.noindex');
 const fail = (m, code = 2) => { console.log(`motioncheck: ${m}`); process.exit(code); };
 
 if (!existsSync(render)) fail(`render.mjs is not beside this file (${render}): it measures the speeds`);
-mkdirSync(scratch, { recursive: true });
 
 // ---------------------------------------------------------------- measured
-const speedsFile = join(scratch, 'speeds.json');
-let r = spawnSync(process.execPath, [render, 'speeds', speedsFile], { env, stdio: ['ignore', 'inherit', 'inherit'] });
-if (r.status !== 0) fail('render.mjs speeds failed (above)');
+let r = spawnSync(process.execPath, [render, 'speeds'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+const speedsFile = /^speeds → (.+)$/m.exec(r.stdout || '')?.[1];
+if (r.status !== 0 || !speedsFile) fail('render.mjs speeds failed (above)');
+process.stdout.write(r.stdout);
 const S = JSON.parse(readFileSync(speedsFile, 'utf8')), { fps, speeds, F0 } = S;
 const t0 = F0 / fps, t1 = (F0 + speeds.length) / fps;
 const tOf = (k) => (F0 + k) / fps;
 
-let freezes = null; // [{ from, to }] from the draft, or null: not asked, or none could be made
-if (!flags.has('--no-draft')) {
+let freezes = null; // [{ from, to }] from the draft, or null: not asked
+if (flags.has('--draft')) {
+  mkdirSync(scratch, { recursive: true });
   const draft = join(scratch, 'draft.mp4');
   r = spawnSync(process.execPath, [render, 'video', draft], { env: { ...env, PREVIEW: '1' }, stdio: ['ignore', 'inherit', 'inherit'] });
   if (r.status !== 0) fail('the draft (PREVIEW=1 render.mjs video) failed (above)');
@@ -130,19 +132,18 @@ for (let a = t0; a < t1 - 1e-9; a += 0.25) {
 }
 if (line) console.log(`  ${line}`);
 let code = 0;
-const say = (name, list) => {
+const say = (name, list, advisory = false) => {
   if (!list) return;
   const long = list.filter((h) => h.to - h.from > pause + 1e-9), short = list.length - long.length;
-  console.log(`${long.some((h) => h.bad.length) ? '--  ' : 'ok  '} ${name}: ${list.length ? `${short} pause${short === 1 ? '' : 's'} of ${L.holdMin} to ${pause} s${long.length ? `, ${long.length} longer` : ''}` : `no hold of ${L.holdMin} s or more`}`);
+  console.log(`${long.some((h) => h.bad.length) ? (advisory ? 'warn' : '--  ') : 'ok  '} ${name}: ${list.length ? `${short} pause${short === 1 ? '' : 's'} of ${L.holdMin} to ${pause} s${long.length ? `, ${long.length} longer` : ''}` : `no hold of ${L.holdMin} s or more`}`);
   for (const h of long) {
     const bad = h.bad.length;
-    if (bad) code = 1;
-    console.log(`${bad ? 'FAIL' : 'ok  '} ${name}: hold ${secs(h.from)} to ${secs(h.to)} (${(h.to - h.from).toFixed(2)} s)${bad ? ` unplanned from ${h.bad.map(([x, y]) => `${secs(x)} to ${secs(y)}`).join(', ')}` : ' planned'}`);
+    if (bad && !advisory) code = 1;
+    console.log(`${bad ? (advisory ? 'warn' : 'FAIL') : 'ok  '} ${name}: hold ${secs(h.from)} to ${secs(h.to)} (${(h.to - h.from).toFixed(2)} s)${bad ? ` unplanned from ${h.bad.map(([x, y]) => `${secs(x)} to ${secs(y)}`).join(', ')}` : ' planned'}`);
   }
 };
 say('speeds', byS);
-say('freezedetect', byF);
-if (!freezes) console.log('--   freezedetect: not run (--no-draft)');
+say('freezedetect (advisory)', byF, true);
 for (const m of checked) {
   const spiked = m.peak >= L.spike;
   if (!spiked) code = 1;
