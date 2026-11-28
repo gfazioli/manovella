@@ -1039,15 +1039,23 @@ node deliver.mjs <delivery> ../<name>.mp4 ../<name>-square.mp4 \
   and `trash` knows which renders left.
 - **A platform's limits** (`--for x`, and `node deliver.mjs check <file> --for x` for a file not
   delivered yet): each limit is measured on the finished file and printed with its number, and one
-  not met stops the delivery with nothing copied, naming what would meet it. X video: H.264 High,
-  `yuv420p`, at most 60 fps, AAC, faststart, -14 LUFS (within 1), true peak at or under -2 dBTP.
-  The peak fails first: `render.mjs` aims at -1.5 dBTP before the AAC encode, which raised it to
-  -1.8 on a measured file. A file that fails on loudness and peak alone is not rendered again: its
-  delivered copy (or `check <file> --for x --fix <out>`) gets its audio re-encoded through a two-pass
-  loudnorm aimed at -14 LUFS and -3 dBTP, the video stream copied, and the copy is measured (-14.1
-  LUFS, -3.0 dBTP on that file); the render's own file is never touched. X GIF: at most 15 MB,
-  1280x1080, 350 frames and 300 million pixels in all (`GIF_W`, `GIF_FPS`, `FROM`/`TO` bring one
-  under). The targets are a table in `deliver.mjs` (`TARGETS`): another platform is one more entry.
+  not met stops the delivery with nothing copied, naming what would meet it. A video already
+  delivered earlier is checked as it is there, never skipped. `--for x` is X's ordinary upload (the
+  compose box and the apps) at the limits of an account without a paid plan, as help.x.com/en/using-x/x-videos
+  lists them (read 2026-11-28): 32x32 to 1920x1200 (1200x1900 upright), 1:2.39 to 2.39:1, **40 fps
+  at most**, 25 Mbps, 140 s, 512 MB; plus H.264 High, `yuv420p`, AAC, faststart, -14 LUFS (within
+  1) and a true peak at or under -2 dBTP, which the issue asks for. Media Studio is another method
+  (8 GB, 1920x1080, 60 fps) and is not covered. A render is 60 fps by default, so a 60 fps film
+  cannot be posted as it is. What fails on frame rate, loudness or true peak alone is fixed on the
+  delivered copy (or `check <file> --for x --fix <out>`): the frame rate written at 30 fps (every
+  other frame), the audio re-encoded through a two-pass loudnorm aimed at -14 LUFS and -3 dBTP
+  (AAC raises the peak: a render aimed at -1.5 measured -1.8), every other stream (subtitles,
+  chapters) carried over, the video otherwise copied. The copy is measured against every limit and
+  that decides. The render's own file is never touched. A resolution, shape, bitrate, length or
+  size over the limit takes a new render (`SCALE=`, a range). X GIF: at most 15 MB, 1280x1080,
+  350 frames and 300 million pixels in all (`GIF_W`, `GIF_FPS`, `FROM`/`TO` bring one under); a
+  GIF is what the file holds, not its extension. The targets are a table in `deliver.mjs`
+  (`TARGETS`): another platform is one more entry.
 - **A film that goes to YouTube also gets `<name>-youtube.txt`** beside it, written by hand after
   the delivery, so the title and description are ready to paste. Three sections, each with its
   count, in the film's language:

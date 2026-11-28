@@ -716,6 +716,10 @@ try {
     const out = resolve(outArg), ext = extname(out).toLowerCase();
     if (!['.mp4', '.mov', '.webm', '.gif'].includes(ext)) throw new Error(`no output format for '${ext}': .mp4 .mov .webm .gif`);
     if (ALPHA && !['.mov', '.webm'].includes(ext)) throw new Error(`ALPHA=1 needs a .mov (ProRes 4444) or a .webm (VP9): ${ext} has no alpha channel`);
+    // CHROMA=444 is H.264 High 4:4:4 Predictive in an .mp4: said here, before the capture, with the other format checks
+    const CHROMA444 = String(process.env.CHROMA || META.chroma || '') === '444';
+    if (CHROMA444 && ext !== '.mp4') throw new Error(`CHROMA=444 is for an .mp4 (H.264 High 4:4:4 Predictive), not ${ext}`);
+    if (CHROMA444 && process.env.HEVC === '1') throw new Error('CHROMA=444 is H.264 (High 4:4:4 Predictive): leave HEVC=1 out');
     // each cut's chunks in a folder of their own; .noindex: Spotlight skips the folder. Chunks written
     // and deleted by the thousand kept mds and a dozen mdworkers busy after a render — heat on top
     // of the render's own
@@ -917,8 +921,6 @@ try {
       writeFileSync(metaFile, ';FFMETADATA1\n' + chaps.map((c) => `[CHAPTER]\nTIMEBASE=1/1000\nSTART=${Math.round(c.s * 1000)}\nEND=${Math.round(c.e * 1000)}\ntitle=${c.title.replace(/[=;#\\\n]/g, ' ')}\n`).join(''));
     }
     // the output's size, worked out once: the scale filters are given it, and the file is checked against it
-    const CHROMA444 = String(process.env.CHROMA || META.chroma || '') === '444';
-    if (CHROMA444 && ext !== '.mp4') throw new Error(`CHROMA=444 is for an .mp4 (H.264 High 4:4:4 Predictive), not ${ext}`);
     const even = (x) => Math.trunc(x / 2) * 2, fit = (x) => (SCALE !== 1 ? even(x * SCALE) : x);
     const gf = Number(process.env.GIF_FPS || 30), gw = Number(process.env.GIF_W || 960);
     const [outW, outH] = ext === '.gif' ? [gw, Math.round(gw * META.height / (2 * META.width)) * 2] : [fit(META.width), fit(META.height)];
@@ -941,7 +943,6 @@ try {
       venc = ['-vf', `${resize}scale=out_color_matrix=bt709:out_range=tv,format=${webmFmt},${colr}`,
         '-c:v', 'libvpx-vp9', '-crf', PREVIEW ? '32' : '18', '-b:v', '0', '-row-mt', '1', '-deadline', 'good', '-cpu-used', PREVIEW ? '5' : '2', ...tags];
     } else if (process.env.HEVC === '1') {
-      if (CHROMA444) throw new Error('CHROMA=444 is H.264 (High 4:4:4 Predictive): leave HEVC=1 out');
       venc = ['-vf', `${scale}scale=out_color_matrix=bt709:out_range=tv,format=yuv420p10le,${colr}`,
         '-c:v', 'libx265', '-preset', PREVIEW ? 'fast' : 'slow', '-crf', PREVIEW ? '24' : '16', '-tag:v', 'hvc1',
         '-x265-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709:range=limited:log-level=error', ...tags];

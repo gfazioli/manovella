@@ -43,12 +43,16 @@
 //   (AAC raises a peak that render.mjs held at -1.5 dBTP before the encode). Each limit prints with its
 //   number, `ok` or `FAIL`, and the setting that would meet it; exit 1 when one is not met. A target is a
 //   row of TARGETS: another platform joins by adding one (its video rules, its GIF rules).
-//   A video that fails on loudness and true peak ALONE is not sent back to the render: its delivered copy gets its audio
-//   re-encoded through a two-pass loudnorm aimed at the target's own limits (-14 LUFS, the peak a dB under -2, since AAC
-//   raises it), the video stream copied bit for bit; the result is measured on the file and that measurement decides
-//   (aimed lower and done again, up to three times, when it still misses). The render's own file is never touched.
-//   x     X video: H.264 High, yuv420p, at most 60 fps, AAC, faststart (moov before mdat), -14 LUFS
-//         (within 1 LU), true peak at or under -2 dBTP. X GIF: at most 15 MB, 1280x1080, 350 frames,
+//   A video that fails on loudness, true peak or frame rate ALONE is not sent back to the render: its delivered copy is
+//   fixed. The audio goes through a two-pass loudnorm aimed at the target's own limits (-14 LUFS, the peak a dB under -2,
+//   since AAC raises it); a frame rate over the limit is written at 30 fps (a 60 fps film, which render.mjs makes by
+//   default, loses every other frame: X takes 40 at most); the video stream is otherwise copied bit for bit, and every
+//   other stream (subtitles, chapters, metadata) is carried over. The result is measured on the file against every
+//   rule and that measurement decides (the peak aimed lower and done again, up to three times). The render's own file
+//   is never touched. A resolution, shape, bitrate, length or size over the limit is only said: it takes a new render.
+//   x     X video, the ordinary upload to x.com (TARGETS says which pages and when read): H.264 High, yuv420p, at most 40 fps,
+//         32x32 to 1920x1200 (1200x1900 upright), 1:2.39 to 2.39:1, at most 25 Mbps, 140 s and 512 MB, AAC, faststart
+//         (moov before mdat), -14 LUFS (within 1 LU), true peak at or under -2 dBTP. X GIF: at most 15 MB, 1280x1080, 350 frames,
 //         300 million pixels (width x height x frames).
 // trash:
 //   - Only a folder inside the work root whose name ends in -work and which holds a film page (an
@@ -166,17 +170,36 @@ const hasAlpha = (v) => /^(yuva|gbrap|rgba|bgra|argb|abgr)/.test(v.pix_fmt || ''
 // ------------------------------------------------------------------ targets
 // What a platform accepts, as rules over what is measured on the file: { label, limit (said), value(f) the number
 // or text shown, ok(f), fix (the setting that meets it, said when it does not) }. f is measure()'s answer.
+// A rule marked `audio` or `fps` is one a copy can be fixed for (checkTarget, fixCopy): the rest can only be re-rendered.
+//
+// X: what `--for x` covers is the ordinary upload to x.com (the compose box, and the apps), at the limits of an account
+// without a paid plan. Read on 2026-11-28 from https://help.x.com/en/using-x/x-videos, "What are the limitations on video
+// resolutions and aspect ratios that can be uploaded on the web?": "Minimum resolution: 32 x 32. Maximum resolution:
+// 1920 x 1200 (and 1200 x 1900). Aspect ratios: 1:2.39 - 2.39:1 range (inclusive). Maximum frame rate: 40 fps. Maximum
+// bitrate: 25 Mbps"; and, on the same page, "videos up to 140 seconds long with a maximum file size of 512MB" without a
+// paid plan (Premium and the Plus, Premium, Super and Ultra plans: under 4 hours, up to 16GB). Media Studio is another
+// method, which differs and is NOT covered: https://help.x.com/en/using-x/media-studio-faqs (read the same day) says it
+// is "only valid for Media Studio" and lists 8 GB, .MP4 or .MOV, 1920x1080 at most (1280x720 recommended), H264, 60 FPS
+// at most, 5-8 mbps recommended, stereo/mono AAC (LC). The H.264 High, yuv420p, faststart and -14 LUFS / -2 dBTP rules
+// are not on either page: they come from the issue this was made for. The GIF limits (15 MB, 1280x1080, 350 frames,
+// 300 million pixels) likewise; Media Studio's page lists 15 MB and 2048x2048 for a GIF.
 const MB15 = 15 * 1000 * 1000; // X's "15 MB": counted in megabytes of 10^6 bytes, the way a platform's own limit is (its tightest reading)
 const TARGETS = {
   x: {
     name: 'X',
     // What a copy that fails on loudness and true peak ALONE is re-encoded to (audio only, the video stream copied): the
     // limits' own numbers, the peak aimed a dB under its limit because AAC raises it; `ok` judges what is measured on the result
-    fix: { lufs: -14, tp: -3, ok: (l) => Math.abs(l.I + 14) <= 1 && l.TP <= -2 },
+    fix: { lufs: -14, tp: -3, fps: 30, ok: (l) => Math.abs(l.I + 14) <= 1 && l.TP <= -2 },
     video: [
       { label: 'video codec', limit: 'H.264 High', value: (f) => `${f.codec}${f.profile ? ` ${f.profile}` : ''}`, ok: (f) => f.codec === 'h264' && f.profile === 'High', fix: 'render an .mp4 with the default H.264 (no HEVC=1, no CHROMA=444)' },
       { label: 'pixel format', limit: 'yuv420p', value: (f) => f.pix_fmt, ok: (f) => f.pix_fmt === 'yuv420p', fix: 'render without CHROMA=444: 4:4:4 is a master, not a deliverable' },
-      { label: 'frame rate', limit: 'at most 60 fps', value: (f) => `${+f.fps.toFixed(3)} fps`, ok: (f) => f.fps <= 60 + 1e-6, fix: 'a page at 60 fps or less (PROMO_META.fps)' },
+      { label: 'frame rate', limit: 'at most 40 fps', value: (f) => `${+f.fps.toFixed(3)} fps`, ok: (f) => f.fps <= 40 + 1e-6, fps: true, fix: 'the delivered copy is written at 30 fps (every other frame of a 60 fps film); for a file not delivered: check <file> --for x --fix <out>' },
+      { label: 'resolution', limit: 'at least 32x32; at most 1920x1200 (1200x1900 upright)', value: (f) => `${f.width}x${f.height}`,
+        ok: (f) => f.width >= 32 && f.height >= 32 && (f.width >= f.height ? f.width <= 1920 && f.height <= 1200 : f.width <= 1200 && f.height <= 1900), fix: 'render at SCALE= a size inside it (a 3840x2160 page at SCALE=0.5), or a smaller page' },
+      { label: 'aspect ratio', limit: '1:2.39 to 2.39:1', value: (f) => `${(f.width / f.height).toFixed(2)}:1`, ok: (f) => f.width / f.height <= 2.39 + 1e-6 && f.height / f.width <= 2.39 + 1e-6, fix: 'a page of another shape (X refuses anything wider than 2.39:1 or taller than 1:2.39)' },
+      { label: 'video bitrate', limit: 'at most 25 Mbps', value: (f) => (f.vbitrate == null ? 'unknown' : `${(f.vbitrate / 1e6).toFixed(1)} Mbps`), ok: (f) => f.vbitrate == null || f.vbitrate <= 25e6, fix: 'a higher CRF in a copy of the encode (render.mjs uses 14), or a lower resolution' },
+      { label: 'duration', limit: 'at most 140 s (an account without a paid plan)', value: (f) => `${f.duration.toFixed(1)} s`, ok: (f) => f.duration <= 140 + 1e-6, fix: 'a shorter film or a FROM/TO range; paid plans take longer (X: 4 hours at 1080p), which --for x does not assume' },
+      { label: 'file size', limit: 'at most 512 MB (an account without a paid plan)', value: (f) => `${(f.bytes / 1e6).toFixed(1)} MB`, ok: (f) => f.bytes <= 512e6, fix: 'a shorter film or a lower resolution' },
       { label: 'audio codec', limit: 'AAC, when there is sound', value: (f) => f.audio ? f.audio.codec : 'no audio track', ok: (f) => !f.audio || f.audio.codec === 'aac', fix: 'render with AUDIO= to .mp4 (AAC); .webm carries Opus' },
       { label: 'faststart', limit: 'moov before mdat', value: (f) => (f.faststart === null ? 'not an MP4 or MOV' : f.faststart ? 'moov first' : 'mdat first'), ok: (f) => f.faststart === true, fix: 'ffmpeg -i in.mp4 -c copy -movflags +faststart out.mp4 (render.mjs does it)' },
       { label: 'loudness', limit: '-14 LUFS, within 1 LU', value: (f) => (f.loud ? `${f.loud.I.toFixed(1)} LUFS` : 'no audio'), ok: (f) => !f.audio || (f.loud && Math.abs(f.loud.I + 14) <= 1), audio: true, fix: 'the delivered copy is fixed by itself (deliver --for x); for a file not delivered: check <file> --for x --fix <out>' },
@@ -215,9 +238,11 @@ function faststart(file) {
 function measure(file) {
   const p = probe(file), v = p.streams.find((s) => s.codec_type === 'video'), a = p.streams.find((s) => s.codec_type === 'audio');
   if (!v) fail(`${file}: no video in it`);
-  const gif = extname(file).toLowerCase() === '.gif';
+  // a GIF is what the file holds, not what it is called: an MP4 renamed .gif is refused, a GIF without the extension is held to a GIF's limits
+  const gif = v.codec_name === 'gif';
+  if (!gif && extname(file).toLowerCase() === '.gif') fail(`${file}: named .gif and holds ${v.codec_name}, not a GIF`);
   const rate = (r) => { const [n, d] = String(r || '0/1').split('/').map(Number); return d ? n / d : n; };
-  const f = { gif, bytes: statSync(file).size, width: v.width, height: v.height, codec: v.codec_name, profile: v.profile, pix_fmt: v.pix_fmt,
+  const f = { gif, duration: Number(p.format.duration) || 0, vbitrate: Number(v.bit_rate) || (Number(p.format.bit_rate) ? Number(p.format.bit_rate) : null), bytes: statSync(file).size, width: v.width, height: v.height, codec: v.codec_name, profile: v.profile, pix_fmt: v.pix_fmt,
     fps: Math.max(rate(v.avg_frame_rate), rate(v.r_frame_rate)), audio: a ? { codec: a.codec_name } : null, faststart: gif ? null : faststart(file), loud: a ? loudOf(file) : null, frames: null };
   // a GIF's frames, counted by reading its packets (its nb_frames is not in the header): only a GIF's rules ask
   if (gif) f.frames = Number(run('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file]).stdout.trim()) || Number(v.nb_frames) || 0;
@@ -225,42 +250,56 @@ function measure(file) {
 }
 /** EBU R128 on a file's audio as it carries it, the true peak with it (4x oversampled): { I, TP } or null. */
 function loudOf(file) {
-  const r = run('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', 'ebur128=peak=true', '-f', 'null', '-']).stderr || '';
+  const x = run('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', 'ebur128=peak=true:framelog=quiet', '-f', 'null', '-'], { maxBuffer: 1 << 26 });
+  if (x.status !== 0) fail(`${file}: ffmpeg could not measure its loudness: ${(x.stderr || x.error?.message || '').trim().split('\n').slice(-2).join(' ')}`);
+  const r = x.stderr || '';
   const I = (r.match(/I:\s+(-?[\d.]+) LUFS/g) || []).pop()?.match(/-?[\d.]+/)[0], TP = (r.match(/Peak:\s+(-?[\d.]+) dBFS/g) || []).pop()?.match(/-?[\d.]+/)[0];
   return I != null && TP != null ? { I: Number(I), TP: Number(TP) } : null;
 }
-/** `file`'s audio brought to the target's loudness and true peak, closed-loop: loudnorm in two passes, the video stream
- *  copied, written to `out`, then measured on `out`; if the result still misses, the peak is aimed lower and it is done
- *  again (up to three times). The source file is read and never written. Returns what was measured on `out`. */
-function fixAudio(file, out, fix) {
+/** A copy of `file` that meets what a copy can be fixed for, written to `out` and measured: every stream is carried over
+ *  (subtitles, chapters, metadata) and only what failed is touched. `need.audio`: the audio goes through a two-pass
+ *  loudnorm to the target's loudness and true peak (the peak aimed lower and the pass done again, up to three times, while
+ *  the result measured on `out` still misses). `need.fps`: the video is re-encoded at fix.fps (H.264 High, yuv420p, CRF 14,
+ *  BT.709 as render.mjs writes it); otherwise it is copied bit for bit. The source is read and never written.
+ *  Returns what was measured on `out`'s audio (null without audio). */
+function fixCopy(file, out, fix, need) {
   let tp = fix.tp, got = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const first = run('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', `loudnorm=I=${fix.lufs}:TP=${tp}:LRA=11:print_format=json`, '-f', 'null', '-']);
-    const m = JSON.parse((first.stderr.match(/\{[^{}]*"input_i"[^{}]*\}/) || ['null'])[0]);
-    if (!m) fail(`${file}: loudnorm measured nothing (silence?): ${first.stderr.split('\n').slice(-3).join(' ').trim()}`);
-    const af = `loudnorm=I=${fix.lufs}:TP=${tp}:LRA=${Math.min(50, Math.max(11, Math.ceil(Number(m.input_lra) || 0)))}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000`;
-    const r = run('ffmpeg', ['-y', '-v', 'error', '-i', file, '-map', '0:v', '-map', '0:a:0', '-map_metadata', '0', '-map_chapters', '0', '-c:v', 'copy', '-af', af, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-movflags', '+faststart', out]);
-    if (r.status !== 0) fail(`${file}: the audio could not be re-encoded: ${r.stderr.trim()}`);
-    got = loudOf(out);
-    if (got && fix.ok(got)) return got;
+  const video = need.fps
+    ? ['-c:v', 'libx264', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-preset', 'slow', '-crf', '14', '-vf', `fps=${fix.fps}`, '-r', String(fix.fps),
+      '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1']
+    : [];
+  for (let attempt = 0; attempt < (need.audio ? 3 : 1); attempt++) {
+    let audio = [];
+    if (need.audio) {
+      const first = run('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-map', '0:a:0', '-af', `loudnorm=I=${fix.lufs}:TP=${tp}:LRA=11:print_format=json`, '-f', 'null', '-'], { maxBuffer: 1 << 26 });
+      const m = JSON.parse((first.stderr.match(/\{[^{}]*"input_i"[^{}]*\}/) || ['null'])[0]);
+      if (!m) fail(`${file}: loudnorm measured nothing (silence?): ${first.stderr.split('\n').slice(-3).join(' ').trim()}`);
+      const af = `loudnorm=I=${fix.lufs}:TP=${tp}:LRA=${Math.min(50, Math.max(11, Math.ceil(Number(m.input_lra) || 0)))}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000`;
+      audio = ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-af', af];
+    }
+    const r = run('ffmpeg', ['-y', '-v', 'error', '-i', file, '-map', '0', '-map', '-0:d?', '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy', ...video, ...audio, '-movflags', '+faststart', out], { maxBuffer: 1 << 26 });
+    if (r.status !== 0) fail(`${file}: the copy could not be written: ${r.stderr.trim()}`);
+    got = need.audio ? loudOf(out) : null;
+    if (!need.audio || (got && fix.ok(got))) return got;
     if (got) tp -= Math.max(0.5, got.TP - (fix.tp + 1) + 0.5); // the peak AAC gave back, taken off the aim
   }
   return got;
 }
 /** One file against a target: prints each limit with its number. Returns { unmet: [what is not met], file }.
- *  When it fails on loudness and true peak ALONE and `fixTo` names a file, a copy with its audio re-encoded (fixAudio,
- *  video copied) is written there and measured again, and that measurement decides; `file` is then the copy. */
+ *  When what fails is only what a copy can be fixed for (loudness and true peak, the frame rate) and `fixTo` names a file,
+ *  a fixed copy is written there (fixCopy) and measured again against every rule, and that measurement decides; `file` is
+ *  then the copy. */
 function checkTarget(file, target, fixTo = null) {
   const f = measure(file), rules = target[f.gif ? 'gif' : 'video'];
   console.log(`${target.name} ${f.gif ? 'GIF' : 'video'}: ${basename(file)}`);
   const w = Math.max(...rules.map((r) => r.label.length)), res = rules.map((r) => ({ r, ok: r.ok(f) })), failed = res.filter((x) => !x.ok);
   for (const { r, ok } of res) console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${r.label.padEnd(w)}  ${String(r.value(f)).padEnd(16)} (limit: ${r.limit})${ok ? '' : `\n        to meet it: ${r.fix}`}`);
-  const audioOnly = failed.length && failed.every((x) => x.r.audio) && f.audio && target.fix;
-  if (audioOnly && fixTo) {
-    console.log(`  fixing the copy: audio through loudnorm to ${target.fix.lufs} LUFS (peak aimed at ${target.fix.tp} dBTP), the video stream copied, ${basename(file)} untouched`);
-    fixAudio(file, fixTo, target.fix);
+  const need = { audio: failed.some((x) => x.r.audio), fps: failed.some((x) => x.r.fps) };
+  if (fixTo && target.fix && failed.length && failed.every((x) => x.r.audio || x.r.fps) && (f.audio || !need.audio)) {
+    console.log(`  fixing the copy: ${[need.audio && `audio through loudnorm to ${target.fix.lufs} LUFS (peak aimed at ${target.fix.tp} dBTP)`, need.fps && `video re-encoded at ${target.fix.fps} fps`].filter(Boolean).join(', ')}; every other stream carried over, ${basename(file)} untouched`);
+    fixCopy(file, fixTo, target.fix, need);
     const g = measure(fixTo), again = rules.map((r) => ({ r, ok: r.ok(g) }));
-    for (const { r, ok } of again.filter((x) => x.r.audio)) console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${r.label.padEnd(w)}  ${String(r.value(g)).padEnd(16)} (limit: ${r.limit}) measured on the fixed copy`);
+    for (const { r, ok } of again.filter((x) => failed.some((y) => y.r === x.r) || !x.ok)) console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${r.label.padEnd(w)}  ${String(r.value(g)).padEnd(16)} (limit: ${r.limit}) measured on the fixed copy`);
     return { unmet: again.filter((x) => !x.ok).map(({ r }) => `${basename(file)} (fixed): ${r.label} ${r.value(g)}, ${r.limit}`), file: fixTo };
   }
   return { unmet: failed.map(({ r }) => `${basename(file)}: ${r.label} ${r.value(f)}, ${r.limit}`), file };
@@ -330,7 +369,14 @@ async function deliver(folderArg, specs, target = null) {
     if (target) {
       if (!items.some((it) => it.kind === 'video')) fail(`--for ${target.name}: nothing to check, no video among the files`);
       const unmet = [];
-      for (const it of items.filter((x) => x.kind === 'video' && !x.skip)) {
+      for (const it of items.filter((x) => x.kind === 'video')) {
+        // a video already delivered (maybe without --for) is not trusted: the copy that is there is what gets checked, and
+        // never changed: a copy that fails is refused, and the way out is a new name
+        if (it.skip) {
+          const r = checkTarget(it.to, target);
+          unmet.push(...r.unmet.map((u) => `${u} (already delivered, as it is: deliver the new cut under a new name, -v2)`));
+          continue;
+        }
         const r = checkTarget(it.from, target, join(stage, it.name));
         if (r.file !== it.from) it.staged = r.file;
         unmet.push(...r.unmet);
@@ -680,6 +726,13 @@ function selftest() {
         ff([...vid, ...snd(17), ...enc, '-movflags', '+faststart', join(X, 'loud.mp4')]);
         ff([...vid, ...snd(4), ...enc, join(X, 'slow-start.mp4')]);
         ff([...vid, ...snd(4), '-c:v', 'libx264', '-pix_fmt', 'yuv444p', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', join(X, 'y444.mp4')]);
+        ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', ...snd(4), ...enc, '-movflags', '+faststart', join(X, 'fps60.mp4')]);
+        writeFileSync(join(X, 'sub.srt'), '1\n00:00:00,000 --> 00:00:01,500\nHello\n');
+        ff(['-i', join(X, 'loud.mp4'), '-i', join(X, 'sub.srt'), '-map', '0', '-map', '1', '-c', 'copy', '-c:s', 'mov_text', '-movflags', '+faststart', join(X, 'loud-sub.mp4')]);
+        ff(['-f', 'lavfi', '-i', 'color=c=gray:s=3840x2160:r=5:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', join(X, 'uhd.mp4')]);
+        ff(['-f', 'lavfi', '-i', 'color=c=gray:s=400x100:r=5:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', join(X, 'wide.mp4')]);
+        ff(['-f', 'lavfi', '-i', 'color=c=gray:s=128x72:r=1:d=150', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', join(X, 'long.mp4')]);
+        copyFileSync(join(X, 'xtarget.mp4'), join(X, 'fake.gif'));
         ff(['-f', 'lavfi', '-i', 'testsrc2=s=128x72:r=120:d=1', ...enc.slice(0, 6), '-movflags', '+faststart', join(X, 'fast.mp4')]);
         ff(['-f', 'lavfi', '-i', 'testsrc2=s=64x64:r=10:d=1', join(X, 'ok.gif')]);
         ff(['-f', 'lavfi', '-i', 'testsrc2=s=32x32:r=40:d=10', join(X, 'long.gif')]);                     // 400 frames
@@ -691,6 +744,18 @@ function selftest() {
       ['a video too loud fails on loudness and true peak', 1, 'FAIL  true peak', ['check', join(T, 'xt', 'loud.mp4'), '--for', 'x']],
       ['a video with mdat before moov fails faststart', 1, 'FAIL  faststart', ['check', join(T, 'xt', 'slow-start.mp4'), '--for', 'x']],
       ['a 4:4:4 video fails the pixel format', 1, 'FAIL  pixel format', ['check', join(T, 'xt', 'y444.mp4'), '--for', 'x']],
+      ['a 60 fps video, as render.mjs makes it, fails X\'s 40', 1, 'FAIL  frame rate', ['check', join(T, 'xt', 'fps60.mp4'), '--for', 'x']],
+      ['  with --fix it is written at 30 fps, measured on the copy', 0, 'measured on the fixed copy', ['check', join(T, 'xt', 'fps60.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'fps60-fixed.mp4')]],
+      ['  and the copy has 30 fps, the same seconds, its sound', 'check', () => { const p = (f) => JSON.parse(run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', f]).stdout); const a = p(join(T, 'xt', 'fps60.mp4')), b = p(join(T, 'xt', 'fps60-fixed.mp4')); return b.streams.find((x) => x.codec_type === 'video').avg_frame_rate === '30/1' && Math.abs(a.format.duration - b.format.duration) < 0.1 && b.streams.some((x) => x.codec_type === 'audio'); }],
+      ['a video with a subtitle track keeps it through the fix (mov_text)', 0, 'measured on the fixed copy', ['check', join(T, 'xt', 'loud-sub.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'loud-sub-fixed.mp4')]],
+      ['  the fixed copy still has its subtitle stream', 'check', () => run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', join(T, 'xt', 'loud-sub-fixed.mp4')]).stdout.includes('mov_text')],
+      ['a 3840x2160 video fails the resolution, which only a new render can fix', 1, 'FAIL  resolution', ['check', join(T, 'xt', 'uhd.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'uhd-fixed.mp4')]],
+      ['  and no fixed copy was written', 'check', () => !existsSync(join(T, 'xt', 'uhd-fixed.mp4'))],
+      ['a 4:1 video fails the aspect ratio', 1, 'FAIL  aspect ratio', ['check', join(T, 'xt', 'wide.mp4'), '--for', 'x']],
+      ['a film of 150 s fails the duration', 1, 'FAIL  duration', ['check', join(T, 'xt', 'long.mp4'), '--for', 'x']],
+      ['an MP4 named .gif is refused as not a GIF', 1, 'holds h264, not a GIF', ['check', join(T, 'xt', 'fake.gif'), '--for', 'x']],
+      ['a video already delivered without --for is checked again as it is there', 'do', () => run(process.execPath, [SELF, join(D, 'xskip'), join(T, 'xt', 'y444.mp4') + '=xskip.mp4'], { env: { ...process.env, ...env } })],
+      ['  and delivering it again with --for x is refused, not skipped', 1, 'already delivered, as it is', [join(D, 'xskip'), join(T, 'xt', 'y444.mp4') + '=xskip.mp4', '--for', 'x']],
       ['a 120 fps video fails the frame rate', 1, 'FAIL  frame rate', ['check', join(T, 'xt', 'fast.mp4'), '--for', 'x']],
       ['a GIF within X\'s limits', 0, "all of X's limits are met", ['check', join(T, 'xt', 'ok.gif'), '--for', 'x']],
       ['a GIF of 400 frames fails on frames', 1, 'FAIL  frames', ['check', join(T, 'xt', 'long.gif'), '--for', 'x']],
