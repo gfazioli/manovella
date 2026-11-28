@@ -64,7 +64,7 @@ questions as one numbered list with the default in brackets, and wait.
    it has one · light (paper, mesh, caustics, dunes) · dark (night, studio, aurora, floor) · a picture
    of the user's own (a path they give).
 3. **Sound**: none (Recommended: release clips autoplay muted) · a track of the music library's
-   (when a library is set: SKILL.md, Studio) or a royalty-free one the user gives (its beat is measured, and the cuts
+   (when a library is set: SKILL.md, Studio, and `references/studio.md`) or a royalty-free one the user gives (its beat is measured, and the cuts
    land on it) · a new track Gemini makes from a prompt I write · a metronome, to hear whether the
    cuts land on the beat. And a voice-over, any film's: none (Recommended for a loop) · a voice model
    (English: Orpheus "leah" for a promo; Italian: Kokoro "if_sara") · a Mac voice (another language), with subtitles or not.

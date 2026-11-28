@@ -116,8 +116,9 @@ only the content is a choice), **three** when this is its first film. Wait for a
 - No progress bars, chapter counters or "NEW" badges: the headline change is the chapter break.
 - **Change in place is the format, not the only one.** When the kit's last film already did it,
   vary: the notes opening into the screens they describe, the changed surface in 3D depth, a
-  before/after `wipe` on the same frame, a tutorial of the new flow. site-promo-film §2 has the
-  catalogue; a release film takes one and says which in its storyboard.
+  before/after `wipe` on the same frame, a tutorial of the new flow. site-promo-film §2 names the
+  catalogue (`../site-promo-film/references/formats.md`); a release film takes one and says which
+  in its storyboard.
 - **A major release can carry a long film** (1–3 min, one chapter per featured change, not a
   loop) on the timeline of site-promo-film §2b, beside the short clip for social posts.
 
@@ -141,7 +142,7 @@ target. The 60 s cut timed by the rule below measured every click under 2 px/s a
 - **Check it**: `node clickcheck.mjs release.html` before the go (it measures the camera on the
   clicked point, the travel before the press and during it; both templates pass), and after the
   render pull a frame from the mp4 at every click time (site-promo-film §7).
-- **On an iPhone or an iPad** (the brief's `frame`, site-promo-film §0) a click is a tap: no arrow
+- **On an iPhone or an iPad** (the brief's `frame`: `../site-promo-film/references/brief.md`) a click is a tap: no arrow
   is drawn, and a finger shows only while it taps (a soft disc that presses, with the look's
   ripple). The page still declares `CLICKS`, and `curX(t)` / `curY(t)` are where the finger is:
   they jump to the next tapped point between taps and rest on it before and after each one, so
