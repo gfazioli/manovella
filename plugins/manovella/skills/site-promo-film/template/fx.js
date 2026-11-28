@@ -131,6 +131,15 @@
   const smooth = (e0, e1, x) => { x = clamp((x - e0) / (e1 - e0)); return x * x * (3 - 2 * x); };
   const ease5 = (x) => x * x * x * (x * (6 * x - 15) + 10); // at rest at both ends: no velocity, no acceleration
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  /** A colour as [r, g, b]: an array of three numbers, or '#rgb' / '#rrggbb'. Anything else throws, naming the field. */
+  const rgbOf = (v, what) => {
+    if (Array.isArray(v) && v.length >= 3 && v.slice(0, 3).every((n) => typeof n === 'number' && isFinite(n))) return v;
+    if (typeof v === 'string') {
+      const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(v.trim());
+      if (m) return hex('#' + (m[1].length === 3 ? [...m[1]].map((c) => c + c).join('') : m[1]));
+    }
+    throw new Error(`fx: ${what} is not a colour: ${JSON.stringify(v)} (give [r, g, b] or '#rrggbb')`);
+  };
   // rounded, not truncated: a colour back from OKLab is 90.99999999 as often as 91
   const rgba = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
   const mix = (a, b, p) => [lerp(a[0], b[0], p), lerp(a[1], b[1], p), lerp(a[2], b[2], p)];
@@ -760,28 +769,28 @@ void main() {
     if (!PRESETS[name]) throw new Error(`fx: no look preset '${name}' (${Object.keys(PRESETS).join(', ')})`);
     const L = PRESETS[name][1]();
     for (const [k, v] of Object.entries(cfg)) L[k] = isObj(v) && isObj(L[k]) ? { ...L[k], ...v } : v;
-    const pal = cfg.palette || {};
+    // every palette role is a colour: [r, g, b] or '#rrggbb', converted here once (a string left as it was reached the gradients as NaN)
+    const pal = Object.fromEntries(Object.entries(cfg.palette || {}).map(([k, v]) => [k, rgbOf(v, `palette.${k}`)]));
     // a colour: [r, g, b], '#rrggbb', a palette role, or { mix: [colour, colour, p] } (p of the second, in OKLab)
-    const resolve = (v, P) => {
-      if (Array.isArray(v)) return v;
-      if (typeof v === 'string' && v[0] === '#') return hex(v);
-      if (P[v]) return P[v];
-      if (isObj(v) && Array.isArray(v.mix)) return mixLab(resolve(v.mix[0], P), resolve(v.mix[1], P), v.mix[2] ?? 0.5);
-      throw new Error(`fx: '${isObj(v) ? JSON.stringify(v) : v}' is not a colour or a palette role`);
+    const resolve = (v, P, what = 'a colour') => {
+      if (Array.isArray(v) || (typeof v === 'string' && v[0] === '#')) return rgbOf(v, what);
+      if (typeof v === 'string' && P[v]) return P[v];
+      if (isObj(v) && Array.isArray(v.mix)) return mixLab(resolve(v.mix[0], P, what), resolve(v.mix[1], P, what), v.mix[2] ?? 0.5);
+      throw new Error(`fx: ${what} is '${isObj(v) ? JSON.stringify(v) : v}', not a colour or a palette role`);
     };
-    const col = (v) => resolve(v, pal);
+    const col = (v, what) => resolve(v, pal, what);
     // tone 'auto' (a picture): light until the picture is baked and its mean luminance says otherwise
     let dark = L.tone === 'dark', ink, dim;
     const toneInk = () => {
-      ink = col(L.ink ?? (dark ? [242, 243, 247] : pal.ink ?? [26, 28, 36]));
-      dim = col(L.dim ?? (dark ? [150, 155, 170] : pal.dim ?? [107, 111, 123]));
+      ink = col(L.ink ?? (dark ? [242, 243, 247] : pal.ink ?? [26, 28, 36]), 'look.ink');
+      dim = col(L.dim ?? (dark ? [150, 155, 170] : pal.dim ?? [107, 111, 123]), 'look.dim');
     };
     toneInk();
     const LONG = Math.max(W, H);
-    const base = L.base === 'none' ? { none: true } : isObj(L.base) ? { ...L.base } : { rgb: col(L.base ?? 'canvas') };
+    const base = L.base === 'none' ? { none: true } : isObj(L.base) ? { ...L.base } : { rgb: col(L.base ?? 'canvas', 'look.base') };
     if (base.none) Object.assign(L, { vignette: 0, dither: 0, grain: 0 }); // each would cover the clear frame: even when asked for
     if (name === 'photo' && !base.image) throw new Error("fx: the 'photo' look needs base.image, a picture you hold the rights to");
-    if (base.from) { base.from = col(base.from); base.to = col(base.to); }
+    if (base.from) { base.from = col(base.from, 'base.from'); base.to = col(base.to, 'base.to'); }
 
     // a mesh, flow, blobs or aurora (WebGL) or a multi-stop gradient: base.kind
     const kind = base.kind;
@@ -803,8 +812,8 @@ void main() {
       palAt = (t) => { const P = { ...pal }; roles.forEach((r, i) => { P[r] = fromLab(tr[i].map((fn) => fn(t))); }); return P; };
     }
     const baseCols = (P) => {
-      const a = (base.colors?.length ? base.colors : ['canvas']).map((s) => resolve(s, P));
-      a.under = resolve(base.under ?? (dark ? [10, 11, 18] : 'canvas'), P);
+      const a = (base.colors?.length ? base.colors : ['canvas']).map((s) => resolve(s, P, 'base.colors'));
+      a.under = resolve(base.under ?? (dark ? [10, 11, 18] : 'canvas'), P, 'base.under');
       return a;
     };
     const fixedCols = kind && !palAt ? baseCols(pal) : null;
@@ -814,10 +823,10 @@ void main() {
     let shade;
     const toneShade = () => { shade = dark ? [0, 0, 0] : mix(base.rgb ?? base.from ?? (kind ? colorsAt(0).under : null) ?? [128, 128, 128], [0, 0, 0], 0.62); };
     toneShade();
-    const lights = (L.lights || []).map((l) => ({ depth: 0.12, ...l, rgb: col(l.color) }));
-    const pattern = L.pattern ? { depth: 1, fade: 0, dof: 0, ...L.pattern, rgb: col(L.pattern.color ?? [120, 120, 140]) } : null;
-    const spot = L.spot ? { depth: 0.2, ...L.spot, rgb: col(L.spot.color ?? [255, 255, 255]) } : null;
-    const floor = L.floor ? { horizon: 0.64, step: 120, alpha: 0.26, depth: 0.5, ...L.floor, rgb: col(L.floor.color ?? (dark ? [255, 255, 255] : 'ink')), glowRGB: L.floor.glow ? col(L.floor.glow) : null } : null;
+    const lights = (L.lights || []).map((l) => ({ depth: 0.12, ...l, rgb: col(l.color, 'lights[].color') }));
+    const pattern = L.pattern ? { depth: 1, fade: 0, dof: 0, ...L.pattern, rgb: col(L.pattern.color ?? [120, 120, 140], 'pattern.color') } : null;
+    const spot = L.spot ? { depth: 0.2, ...L.spot, rgb: col(L.spot.color ?? [255, 255, 255], 'spot.color') } : null;
+    const floor = L.floor ? { horizon: 0.64, step: 120, alpha: 0.26, depth: 0.5, ...L.floor, rgb: col(L.floor.color ?? (dark ? [255, 255, 255] : 'ink'), 'floor.color'), glowRGB: L.floor.glow ? col(L.floor.glow, 'floor.glow') : null } : null;
 
     // per-scene colours: one OKLab track per light and channel, springs on the beat grid
     let lightRGB = (i) => lights[i].rgb;
@@ -855,7 +864,7 @@ void main() {
       }
       if (base.tint) { // { color, a, mode }: the brand laid over the picture, 'soft-light' by default
         x.globalCompositeOperation = base.tint.mode || 'soft-light';
-        x.fillStyle = rgba(col(base.tint.color ?? 'accent'), base.tint.a ?? 0.35); x.fillRect(0, 0, c.width, c.height);
+        x.fillStyle = rgba(col(base.tint.color ?? 'accent', 'base.tint.color'), base.tint.a ?? 0.35); x.fillRect(0, 0, c.width, c.height);
       }
       x.globalCompositeOperation = 'source-over';
       if (base.dim) { x.fillStyle = `rgba(0,0,0,${base.dim})`; x.fillRect(0, 0, c.width, c.height); }
