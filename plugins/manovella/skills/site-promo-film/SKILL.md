@@ -848,7 +848,9 @@ picture (`blender.mjs render`). The first is the default; the second is for what
     `window.ready`, `const model = await SHOT.load('models/<product>.glb')`: the page is ready only
     once the model is.
   - **Set from `t`, on every frame, everything that moves**, then draw once: `model.turn(deg)`,
-    `model.pose('<animation>', seconds)` (the glTF's own animation at a time: no clock runs it),
+    `model.pose('<animation>', seconds)` (the glTF's own animation at a time: no clock runs it; it
+    sets the model's whole animated state, so what another animation moved is back where the model
+    was loaded: two at once are `model.pose({ Dial: 1.2, Lid: 0.4 })`),
     `SHOT.draw(ctx, pose, { shift })`. three.js keeps a scene between frames, so a thing set on one
     frame and not on the next is carried over: that is the one way a 3D shot stops being a function of `t`.
   - The camera is `SPACE.orbit([[t, yaw, pitch, dist, f, zeta], …], home)`, springs like
@@ -883,8 +885,11 @@ picture (`blender.mjs render`). The first is the default; the second is for what
   bounces, a simulation, a depth of field. `node blender.mjs render <model|scene.blend> src/<name>
   --fps <the film's> --shutter <the film's> --size <WxH> --seconds <s>` writes `src/<name>/0001.png…`
   with alpha and `sequence.js`; the page loads that script, then
-  `const HERO = await SPACE.sequence('<name>')` in `window.ready` and `HERO.draw(ctx, t - t0, { x, y, w, h })`
-  in `seek`, in the context's own transform, like a picture. Every frame is loaded before the page
+  `const HERO = await SPACE.sequence('<name>')` in `window.ready` and
+  `HERO.draw(ctx, (opts.frame ?? t) - t0, { x, y, w, h })` in `seek(t, opts)`, in the context's own
+  transform, like a picture: `opts.frame` is the moment of the frame a subframe belongs to, which
+  picks the picture (a shutter that opens before the frame would otherwise blend two, each already
+  blurred), while `t` still places and fades it. Every frame is loaded before the page
   is ready: about 1.4 MB of the page a 1920×1080 frame (464 MB at 240 frames), flat however often
   it plays.
   - A model gets a stage of its own (a camera at `--pose yaw,pitch,dist,fov`, the numbers
@@ -911,6 +916,11 @@ picture (`blender.mjs render`). The first is the default; the second is for what
     --samples 24`: 9 s a frame on the CPU), and keep the shot to a few seconds.
   - It renders cool like `render.mjs`: a third of the cores, the utility QoS class, the thermal
     governor between frames. No date, host or render time is written into the frames.
+  - It writes only into its folder: a `.blend`'s compositor File Output nodes are switched off
+    first, and said. One render a folder; `--resume` keeps the frames there only when the model and
+    every setting are what they were rendered with (refused otherwise). A model's own animation is
+    imported at the film's fps; a `.blend` at another rate keeps its length, each film frame taken
+    at its own moment of the scene (frames 1 to 24 at 24 fps are 60 frames at 60 fps).
 - **Blender MCP is optional.** Where the user's agent has a Blender MCP server (`claude mcp add
   blender uvx mcp-for-blender`, with Blender open and its add-on on), a model can be built or
   adjusted in that Blender while the user watches; the result is saved as a `.blend`, and `prepare`

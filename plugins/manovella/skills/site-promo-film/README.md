@@ -270,7 +270,7 @@ const pod = await SHOT.load('models/acme.glb');          // before frame 0
 const CAM = SPACE.orbit([[0.8, -16, 9, 2.45, 0.6, 0.95]], { yaw: 28, pitch: 14, dist: 2.9 });
 // in seek(t): everything that moves, from t; then one draw
 pod.turn(360 * FILM.spr(t, 0.8, 0.5, 1));
-pod.pose('Dial', t - 4.6);
+pod.pose('Dial', t - 4.6);                               // its whole animated state: what is not named is at rest
 SHOT.draw(ctx, CAM(t), { shift: [330, 20] });
 ```
 
