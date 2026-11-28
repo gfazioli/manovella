@@ -47,6 +47,7 @@ function build(out) {
   faqLd(join(out, 'index.html'));
   stampVersion(out);
   checkCounts(read(join(out, 'index.html')));
+  for (const p of pages) checkKeys(p, read(join(ROOT, 'site', p)));
   if (process.env.VERCEL) analytics(out);
   console.log(`built ${out}`);
 }
@@ -70,6 +71,21 @@ function stampVersion(out) {
   const { version } = JSON.parse(read(join(ROOT, 'plugins/manovella/.claude-plugin/plugin.json')));
   const files = readdirSync(out, { recursive: true }).filter((f) => /\.(html|js)$/.test(f) && !f.startsWith('demo'));
   for (const f of files) { const s = read(join(out, f)); if (s.includes('%%VERSION%%')) writeFileSync(join(out, f), s.replaceAll('%%VERSION%%', version)); }
+}
+
+// A table's key column (td.k) does not wrap, so a sentence there pushes the other columns out of
+// the page: a key is a command, a file or a few words, at most 48 characters a line. A table of
+// asks, whose first column is a sentence, is `keys asks`, and wraps.
+function checkKeys(page, html) {
+  for (const t of html.match(/<table\b[^>]*>[\s\S]*?<\/table>/g) || []) {
+    if (/class="[^"]*\basks\b/.test(t.slice(0, t.indexOf('>')))) continue;
+    for (const [, cell] of t.matchAll(/<td class="k"[^>]*>([\s\S]*?)<\/td>/g)) {
+      for (const line of cell.split(/<br\s*\/?>/)) {
+        const text = line.replace(/<[^>]+>/g, '').replace(/&[a-z]+;|&#\d+;/g, '_').trim();
+        if (text.length > 48) throw new Error(`${page}: a key cell of ${text.length} characters, over 48 (a sentence goes in a "keys asks" table, or in the next column): ${text.slice(0, 60)}…`);
+      }
+    }
+  }
 }
 
 // The home's catalogue counts are the engine's: a look, format, cut, type set, headline style or device added there fails the build here.
