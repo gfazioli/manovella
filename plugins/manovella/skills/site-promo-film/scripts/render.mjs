@@ -105,7 +105,7 @@ import { spawn, spawnSync, execFile } from 'node:child_process';
 import { constants as osc, cpus, homedir, setPriority } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import { constants as fsc, existsSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { constants as fsc, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 
 const [PAGE_FILE, PAGE_HASH = ''] = (process.env.PAGE || 'promo.html').split('#');
@@ -559,7 +559,8 @@ try {
   // The speeds of a range, kept in .speeds.noindex/ beside the page and reused while the page, the range and every
   // file it loads are as they were (sheet, layoutcheck and motioncheck each need them; one pass serves all three).
   // (one file a page and range: two checks of different ranges never read each other's)
-  const speedsFile = (name, F0, F1) => resolve(name || join(HERE, '.speeds.noindex', `${(basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH)).replace(/[^\w.-]+/g, '-').slice(0, 60)}.${F0}-${F1}.json`));
+  // (named by the cut, cut short, and a digest of the whole of it: two cuts that differ only past the sixtieth character are two files)
+  const speedsFile = (name, F0, F1) => resolve(name || join(HERE, '.speeds.noindex', `${(basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH)).replace(/[^\w.-]+/g, '-').slice(0, 60)}.${createHash('sha1').update(PAGE_FILE + '#' + PAGE_HASH).digest('hex').slice(0, 8)}.${F0}-${F1}.json`));
   const writeAtomic = (file, text) => { mkdirSync(dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; writeFileSync(tmp, text); renameSync(tmp, file); }; // a reader never sees half a file
   async function speedsOf(F0, F1, file) {
     const h = createHash('sha1');
@@ -660,8 +661,10 @@ try {
     let frames = named.length > n ? Array.from({ length: n }, (_, i) => named[Math.floor(i * named.length / n)]) : named;
     for (let i = 0; frames.length < n && i < n; i++) frames.push(at((i + 0.5) * DUR / n));
     frames = [...new Set(frames)].sort((a, b) => a - b);
-    const dir = join(HERE, '.seekcheck.noindex');
-    mkdirSync(dir, { recursive: true });
+    // this run's own folder (another seekcheck's pictures are never touched)
+    const root = join(HERE, '.seekcheck.noindex');
+    mkdirSync(root, { recursive: true });
+    const dir = mkdtempSync(join(root, 'run-'));
     const warm = await openPage(browser, META);
     let bad = 0;
     for (const k of frames) {
@@ -681,7 +684,7 @@ try {
       if (fail) bad++;
       console.log(`${fail ? 'FAIL' : 'ok  '} frame ${String(k).padStart(5)} (${(k / FPS).toFixed(2)} s)  cold against after frame ${k - 1}: PSNR ${db === Infinity ? 'inf' : db.toFixed(1) + ' dB'}${fail ? ` (under ${limit}: pictures in ${dir})` : ''}`);
     }
-    if (!bad) rmSync(dir, { recursive: true, force: true });
+    if (!bad) { rmSync(dir, { recursive: true, force: true }); try { rmdirSync(root); } catch { /* another run's folder is in it */ } }
     console.log(bad ? `${bad} of ${frames.length} frames differ when drawn cold: the page carries state from one frame to the next (SKILL §4's scratch canvas)`
       : `${frames.length} frames, each the same cold and after the one before it`);
     if (bad) process.exitCode = 1;

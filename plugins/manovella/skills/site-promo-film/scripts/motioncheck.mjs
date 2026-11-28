@@ -77,7 +77,9 @@ const t0 = F0 / fps, t1 = (F0 + speeds.length) / fps;
 const tOf = (k) => (F0 + k) / fps;
 
 let freezes = null; // [{ from, to }] from the draft, or null: not asked
-if (flags.has('--draft')) {
+if (flags.has('--draft') && process.env.ALPHA === '1') {
+  console.log('--   --draft skipped: ALPHA=1 makes a .mov or .webm with alpha, which the draft (an .mp4) cannot be; the speeds above are lossless and have the alpha in them');
+} else if (flags.has('--draft')) {
   mkdirSync(scratchRoot, { recursive: true });
   scratch = mkdtempSync(join(scratchRoot, 'run-'));
   const draft = join(scratch, 'draft.mp4');
