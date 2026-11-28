@@ -138,10 +138,11 @@ try {
         if (!String(text).trim()) return;
         const m = this.measureText(text);
         let box = bbox(this, x - m.actualBoundingBoxLeft, y - m.actualBoundingBoxAscent, m.actualBoundingBoxLeft + m.actualBoundingBoxRight, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
-        const c = st(this).clip;
+        const c = st(this).clip, area = (q) => Math.max(0, q[2] - q[0]) * Math.max(0, q[3] - q[1]), whole = area(box);
         if (c) box = meet(box, c);
         window.__order++;
-        if (box[2] > box[0] && box[3] > box[1]) window.__texts.push({ text: String(text), canvas: this.canvas, box, alpha: this.globalAlpha, scope: scope(), order: window.__order, head: window.__head });
+        // vis: the share of the glyphs' box inside the clips it was drawn in (a word still sliding up out of its clip is part visible)
+        if (box[2] > box[0] && box[3] > box[1]) window.__texts.push({ text: String(text), canvas: this.canvas, box, alpha: this.globalAlpha, scope: scope(), order: window.__order, head: window.__head, vis: whole ? area(box) / whole : 0 });
       });
     }
     if (window.TYPE?.extent) {
@@ -298,6 +299,8 @@ try {
   if (hasMarks || lookAtReading) {
     const live = new Map(), crossed = new Map(); // a headline's runs on screen; the times a text is in a mark's box
     const gap = STEP * 2.5;
+    const begun = new Set(); // headlines seen at all, complete or not
+    const flicker = 1; // a headline complete again within this many seconds is the same appearance (a counter rolling up its digits is complete and not, for most of a second)
     const samples = Math.floor(meta.duration / STEP + 1e-6);
     for (let i = 0; i < samples; i++) {
       const t = i * STEP;
@@ -313,23 +316,24 @@ try {
         // resting block is clear: TYPE.extent is for the checkpoints' layout, not for this)
         const items = window.__texts.filter((x) => x.alpha >= 0.02).map((x) => ({ what: x.head ? `headline "${x.head.key}"` : `text "${x.text.length > 30 ? x.text.slice(0, 29) + '…' : x.text}"`, canvas: x.canvas, box: x.box, scope: x.scope, order: x.order }));
         let buffers = 0;
-        const seenItems = new Set();
+        const seenHits = new Set(); // each draw is judged on its own (its canvas, its scope, its order); only the reports are merged
         for (const it of items) {
-          const key = it.what + it.box.map(Math.round);
-          if (seenItems.has(key)) continue; seenItems.add(key);
           if (it.canvas !== frame) { buffers++; continue; }
           for (const m of marks) {
             if (it.scope === m.name) continue; // the mark's own
             if (first[m.name] != null && it.order < first[m.name]) continue; // drawn before it: it passes under
             const [w, h] = meetOf(it.box, m.box);
-            if (w > overlap && h > overlap) hit.push({ mark: m.name, what: it.what, by: it.scope, w: Math.round(w), h: Math.round(h) });
+            const key = `${m.name}|${it.what}|${it.box.map(Math.round)}`;
+            if (w > overlap && h > overlap && !seenHits.has(key)) { seenHits.add(key); hit.push({ mark: m.name, what: it.what, by: it.scope, w: Math.round(w), h: Math.round(h) }); }
           }
         }
-        // readable: a glyph of a headline drawn on the frame at an effective opacity (globalAlpha, which the page's
-        // own fades multiply into) of 0.5 or more and inside its clip: a focus headline still faint, a typed one before its words and a
-        // buffer's draws do not count
-        const heads = window.__texts.filter((x) => x.head && !x.head.ui && x.alpha >= 0.5 && x.canvas === frame).map((x) => x.head.key);
-        return { hit, marks: marks.map((m) => m.name), buffers, heads: [...new Set(heads)] };
+        // readable: the COMPLETE headline: as many of its characters drawn on the frame as it has, each at an effective
+        // opacity (globalAlpha, which the page's own fades multiply into) of 0.5 or more and 90 % inside its clips. A focus
+        // headline still faint, a typed one with a letter left or only begun, a word still sliding up and a buffer's draws do not count
+        const shown = new Map();
+        for (const x of window.__texts) if (x.head && !x.head.ui && x.alpha >= 0.5 && x.vis >= 0.9 && x.canvas === frame) shown.set(x.head.key, (shown.get(x.head.key) || 0) + x.text.replace(/\s/g, '').length);
+        const heads = [...shown].filter(([key, n]) => n >= key.replace(/\{\}|\s/g, '').length).map(([key]) => key);
+        return { hit, marks: marks.map((m) => m.name), buffers, heads, begun: [...shown.keys()] };
       }, [t, declares ? meta.marks : [], LIMITS.overlap]);
       for (const n of s.marks) markNames.add(n);
       unjudged += s.buffers;
@@ -339,9 +343,10 @@ try {
         if (last && t - last.to <= gap) { last.to = t; last.max = Math.max(last.max, h.w * h.h); if (h.w * h.h >= last.max) { last.w = h.w; last.h = h.h; } } else e.runs.push({ from: t, to: t, max: h.w * h.h, w: h.w, h: h.h });
         crossed.set(k, e);
       }
+      for (const k of s.begun) begun.add(k);
       for (const text of s.heads) {
         const e = live.get(text) || { runs: [] }, last = e.runs.at(-1);
-        if (last && t - last.to <= gap) last.to = t; else e.runs.push({ from: t, to: t });
+        if (last && t - last.to <= flicker) last.to = t; else e.runs.push({ from: t, to: t }); // a counter's digit mid-roll is not a new headline
         live.set(text, e);
       }
     }
@@ -365,6 +370,10 @@ try {
           if (bad) code = 1;
           console.log(`  ${bad ? 'FAIL' : 'ok  '} reading: "${text.length > 40 ? text.slice(0, 39) + '…' : text}" ${on.toFixed(2)} s on screen from ${r.from.toFixed(2)} s, ${words} words need ${need.toFixed(1)} s${bad ? ' (keep it up longer, or cut words)' : ''}`);
         }
+      }
+      for (const text of begun) if (!live.has(text)) { // some of it was drawn, never all of it at once
+        code = 1; readingJudged++;
+        console.log(`  FAIL reading: "${text.length > 40 ? text.slice(0, 39) + '…' : text}" is never complete on screen: it starts and goes before its last word or letter is there`);
       }
       if (!readingJudged) console.log('  --   reading time: no headline on screen at 50 % or more');
     }

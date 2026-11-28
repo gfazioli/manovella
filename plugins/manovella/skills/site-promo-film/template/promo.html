@@ -305,6 +305,14 @@ function glLayer(i, canvas, r, z, R) {
   gl.bindBuffer(gl.ARRAY_BUFFER, GLS.pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
+/** The world rect the shape covers at t: its own, or in the 3D section the bounds of what drawIn3D projects (the base
+ *  at z 0 and the lifted card layer), so the mark and PROMO_META.box follow the picture and not the flat rect. */
+function bounds(t, r) {
+  if (!(t >= GL_FROM && t < GL_TO)) return [r.x, r.y, r.w, r.h];
+  const R = rig(t), pts = [[r, 0], [LAYER, R.lift]].flatMap(([q, z]) => [[q.x, q.y], [q.x + q.w, q.y], [q.x, q.y + q.h], [q.x + q.w, q.y + q.h]].map(([x, y]) => proj(x, y, z, R)));
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+  return [x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0];
+}
 function drawIn3D(t) {
   const R = rig(t);
   const layer = (c, cv2, r, fn) => {
@@ -419,7 +427,7 @@ function seek(t, opts = {}) {
   // rect it covers, so layoutcheck.mjs lets its text lie in that box and fails any other text drawn across it.
   // The same rect is where the product is (PROMO_META.box) once the shape is the card
   const { s: rect, wts } = shapeAt(t);
-  const box = [rect.x, rect.y, rect.w, rect.h];
+  const box = bounds(t, rect);
   META.box = wts[1] > 0.5 ? FILM.bboxOf(ctx, box) : null;
   FILM.mark('product', () => {
     if (t >= GL_FROM && t < GL_TO) drawIn3D(t);
