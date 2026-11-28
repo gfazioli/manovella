@@ -196,11 +196,11 @@ const TARGETS = {
     video: [
       { label: 'video codec', limit: 'H.264 High', value: (f) => `${f.codec}${f.profile ? ` ${f.profile}` : ''}`, ok: (f) => f.codec === 'h264' && f.profile === 'High', fix: 'render an .mp4 with the default H.264 (no HEVC=1, no CHROMA=444)' },
       { label: 'pixel format', limit: 'yuv420p', value: (f) => f.pix_fmt, ok: (f) => f.pix_fmt === 'yuv420p', fix: 'render without CHROMA=444: 4:4:4 is a master, not a deliverable' },
-      { label: 'frame rate', limit: 'at most 40 fps', value: (f) => `${+f.fps.toFixed(3)} fps`, ok: (f) => f.fps <= 40.2, fps: true, // 0.5 % over: a file's timestamps are rounded to its timebase, so 40 frames a second measure 40.0x
+      { label: 'frame rate', limit: 'at most 40 fps', value: (f) => `${+f.fps.toFixed(3)} fps`, ok: (f) => f.fps <= 40 + f.fpsSlack + 1e-6, fps: true, // the slack is the rounding of the timestamps to the time base, measured (presentationRate)
         fix: 'the delivered copy is written at 30 fps (every other frame of a 60 fps film); for a file not delivered: check <file> --for x --fix <out>' },
       { label: 'resolution', limit: 'at least 32x32; at most 1920x1200 (1200x1900 upright)', value: (f) => `${f.width}x${f.height}`,
         ok: (f) => f.width >= 32 && f.height >= 32 && (f.width >= f.height ? f.width <= 1920 && f.height <= 1200 : f.width <= 1200 && f.height <= 1900), fix: 'render at SCALE= a size inside it (a 3840x2160 page at SCALE=0.5), or a smaller page' },
-      { label: 'aspect ratio', limit: '1:2.39 to 2.39:1 as displayed (width x pixel aspect / height)', value: (f) => `${(f.width * f.sar / f.height).toFixed(2)}:1`, ok: (f) => f.width * f.sar / f.height <= 2.39 + 1e-6 && f.height / (f.width * f.sar) <= 2.39 + 1e-6, fix: 'a page of another shape (X refuses anything wider than 2.39:1 or taller than 1:2.39)' },
+      { label: 'aspect ratio', limit: '1:2.39 to 2.39:1 as displayed (width x pixel aspect / height)', value: (f) => `${(f.dw / f.dh).toFixed(2)}:1`, ok: (f) => f.dw / f.dh <= 2.39 + 1e-6 && f.dh / f.dw <= 2.39 + 1e-6, fix: 'a page of another shape (X refuses anything wider than 2.39:1 or taller than 1:2.39)' },
       { label: 'video bitrate', limit: 'at most 25 Mbps', value: (f) => (f.vbitrate == null ? 'unknown' : `${(f.vbitrate / 1e6).toFixed(1)} Mbps`), ok: (f) => f.vbitrate == null || f.vbitrate <= 25e6, fix: 'a higher CRF in a copy of the encode (render.mjs uses 14), or a lower resolution' },
       { label: 'duration', limit: 'at most 140 s (an account without a paid plan)', value: (f) => `${f.duration.toFixed(1)} s`, ok: (f) => f.duration <= 140 + 1e-6, fix: 'a shorter film or a FROM/TO range; paid plans take longer (X: 4 hours at 1080p), which --for x does not assume' },
       { label: 'file size', limit: 'at most 512 MB (an account without a paid plan)', value: (f) => `${(f.bytes / 1e6).toFixed(1)} MB`, ok: (f) => f.bytes <= 512e6, fix: 'a shorter film or a lower resolution' },
@@ -287,23 +287,31 @@ function measure(file) {
   const audios = p.streams.filter((x) => x.codec_type === 'audio');
   if (audios.length > 1) fail(`${file}: ${audios.length} audio streams, and only the first is measured or repaired. Re-export with a single audio track, or deliver without --for`);
   const sar = (() => { const [n, d] = String(v.sample_aspect_ratio || '1:1').split(':').map(Number); return n > 0 && d > 0 ? n / d : 1; })();
-  const f = { sar, color: { space: v.color_space, primaries: v.color_primaries, trc: v.color_transfer, range: v.color_range }, ambiguous, streams: p.streams.map((x) => (chapterTrack(x) ? 'chapters' : x.codec_type)), keep: p.streams.filter((x) => !chapterTrack(x) && ['video', 'audio', 'subtitle'].includes(x.codec_type)).map((x) => x.index), gif, duration: Number(p.format.duration) || 0, vbitrate: Number(v.bit_rate) || (Number(p.format.bit_rate) ? Number(p.format.bit_rate) : null), bytes: statSync(file).size, width: v.width, height: v.height, codec: v.codec_name, profile: v.profile, pix_fmt: v.pix_fmt,
+  // as displayed: a display matrix (or the old rotate tag) of 90 or 270 degrees turns the picture, so its width is the coded height
+  const rot = Number((v.side_data_list || []).find((d) => d.rotation !== undefined)?.rotation ?? v.tags?.rotate ?? 0), turned = Math.abs(rot % 180) === 90;
+  const [cw, ch] = turned ? [v.height, v.width] : [v.width, v.height];
+  const f = { sar, dw: turned ? v.height : v.width * sar, dh: turned ? v.width * sar : v.height, rotation: rot, color: { space: v.color_space, primaries: v.color_primaries, trc: v.color_transfer, range: v.color_range }, ambiguous, streams: p.streams.map((x) => (chapterTrack(x) ? 'chapters' : x.codec_type)), keep: p.streams.filter((x) => !chapterTrack(x) && ['video', 'audio', 'subtitle'].includes(x.codec_type)).map((x) => x.index), gif, duration: Number(p.format.duration) || 0, vbitrate: Number(v.bit_rate) || (Number(p.format.bit_rate) ? Number(p.format.bit_rate) : null), bytes: statSync(file).size, width: cw, height: ch, codec: v.codec_name, profile: v.profile, pix_fmt: v.pix_fmt,
     // the rate it is PRESENTED at, from its packets' timestamps, when they can be read; the stream's own fields (an average, a
     // nominal rate: r_frame_rate is 60/1 for a clip that alternates 33 and 50 ms) only as the fallback
-    fps: (gif ? 0 : presentationRate(file)) || Math.max(rate(v.avg_frame_rate), rate(v.r_frame_rate)), audio: a ? { codec: a.codec_name } : null, faststart: gif ? null : faststart(file), loud: a ? loudOf(file) : null, frames: null };
+    ...(() => { const pr = gif ? null : presentationRate(file); return pr ? { fps: pr.rate, fpsSlack: pr.slack } : { fps: Math.max(rate(v.avg_frame_rate), rate(v.r_frame_rate)), fpsSlack: 0 }; })(), audio: a ? { codec: a.codec_name } : null, faststart: gif ? null : faststart(file), loud: a ? loudOf(file) : null, frames: null };
   // a GIF's frames, counted by reading its packets (its nb_frames is not in the header): only a GIF's rules ask
   if (gif) f.frames = Number(run('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file]).stdout.trim()) || Number(v.nb_frames) || 0;
   return f;
 }
-/** The highest rate a file is PRESENTED at, from its packets' timestamps: the shortest interval between two frames, as a rate. The
- *  frame-rate fields give an average or a nominal rate, which a variable-rate file (screen recordings, edited phone videos) can
- *  stay under while its frames come at 60 a second. 0 when there are not two timestamps to compare. */
+/** The highest rate a file is PRESENTED at, from its packets' timestamps: { rate, slack } or null. rate is the larger of the average
+ *  (frames over the time they span) and the shortest interval between two frames (what a variable-rate file, a screen recording or an
+ *  edited phone video, can reach while its average stays low), the interval taken a tick longer than measured: timestamps are rounded
+ *  to the stream's time base, so an interval is good to one tick. slack is the average's own rounding, two ticks over the span, as
+ *  a rate: a 40 fps file whose timestamps read 40.0x is within it, a 40.1 fps one is not. null when there are not two timestamps. */
 function presentationRate(file) {
-  const r = run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pts_time,dts_time', '-of', 'csv=p=0', file], { maxBuffer: 1 << 28 });
-  const t = r.stdout.split('\n').map((l) => { const [p, d] = l.split(','); return Number(p !== 'N/A' && p !== '' ? p : d); }).filter(Number.isFinite).sort((a, b) => a - b);
-  let min = Infinity;
-  for (let i = 1; i < t.length; i++) if (t[i] - t[i - 1] > 1e-6) min = Math.min(min, t[i] - t[i - 1]);
-  return Number.isFinite(min) ? 1 / min : 0;
+  const r = run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=time_base:packet=pts_time,dts_time', '-of', 'json', file], { maxBuffer: 1 << 28 });
+  let j; try { j = JSON.parse(r.stdout); } catch { return null; }
+  const [tn, td] = String(j.streams?.[0]?.time_base || '1/1000').split('/').map(Number), tick = tn / td;
+  const t = (j.packets || []).map((p) => Number(p.pts_time ?? p.dts_time)).filter(Number.isFinite).sort((a, b) => a - b);
+  const gaps = []; for (let i = 1; i < t.length; i++) if (t[i] - t[i - 1] > 1e-6) gaps.push(t[i] - t[i - 1]);
+  if (!gaps.length) return null;
+  const span = t[t.length - 1] - t[0], avg = (t.length - 1) / span, min = Math.min(...gaps);
+  return { rate: Math.max(avg, 1 / (min + tick)), slack: (2 * tick * avg) / span };
 }
 /** EBU R128 on a file's audio as it carries it, the true peak with it (4x oversampled): { I, TP } or null. */
 function loudOf(file) {
@@ -831,6 +839,12 @@ function selftest() {
         ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', '-vf', "select='eq(mod(n,5),0)+eq(mod(n,5),2)'", '-fps_mode', 'vfr', ...enc.slice(0, 6), '-movflags', '+faststart', join(X, 'vfr3350.mp4')]);
         ff([...vid, ...snd(4), '-i', join(X, 'sub.srt'), '-map', '0:v', '-map', '1:a', '-map', '2:s', ...enc.slice(0, 6), '-c:a', 'aac', '-c:s', 'subrip', join(X, 'bad.mkv')]);
         mkdirSync(join(X, 'mkvout'));
+        // 40.1 fps (over by 0.25 %); a 1920x1080 picture turned 90 degrees by its display matrix (shown 1080x1920: over 1900), and a 1080x1920 one turned back (shown 1920x1080)
+        ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=40.1:d=2', ...enc.slice(0, 6), '-movflags', '+faststart', join(X, 'fps401.mp4')]);
+        const plain = (name, size) => ff(['-f', 'lavfi', '-i', `color=c=gray:s=${size}:r=5:d=1`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', join(X, name)]);
+        plain('plain-land.mp4', '1920x1080'); plain('plain-port.mp4', '1080x1920');
+        ff(['-display_rotation', '90', '-i', join(X, 'plain-land.mp4'), '-c', 'copy', '-movflags', '+faststart', join(X, 'turned-land.mp4')]);
+        ff(['-display_rotation', '90', '-i', join(X, 'plain-port.mp4'), '-c', 'copy', '-movflags', '+faststart', join(X, 'turned-port.mp4')]);
         ff(['-i', join(X, 'loud.mp4'), '-c', 'copy', '-timecode', '01:00:00:00', '-movflags', '+faststart', join(X, 'tc.mp4')]);
         writeFileSync(join(X, 'sub.srt'), '1\n00:00:00,000 --> 00:00:01,500\nHello\n');
         ff(['-i', join(X, 'loud.mp4'), '-i', join(X, 'sub.srt'), '-map', '0', '-map', '1', '-c', 'copy', '-c:s', 'mov_text', '-movflags', '+faststart', join(X, 'loud-sub.mp4')]);
@@ -850,6 +864,9 @@ function selftest() {
       ['a video with mdat before moov fails faststart', 1, 'FAIL  faststart', ['check', join(T, 'xt', 'slow-start.mp4'), '--for', 'x']],
       ['a 4:4:4 video fails the pixel format', 1, 'FAIL  pixel format', ['check', join(T, 'xt', 'y444.mp4'), '--for', 'x']],
       ['a 40 fps video is within the 40 (timestamps rounded to the timebase do not fail it)', 0, "all of X's limits are met", ['check', join(T, 'xt', 'fps40.mp4'), '--for', 'x']],
+      ['a 40.1 fps video fails the 40: the tolerance is the timestamps\' rounding, not a blanket', 1, 'FAIL  frame rate', ['check', join(T, 'xt', 'fps401.mp4'), '--for', 'x']],
+      ['a landscape picture turned by its display matrix is judged as displayed: 1080x1920 is over 1900', 1, 'FAIL  resolution', ['check', join(T, 'xt', 'turned-land.mp4'), '--for', 'x']],
+      ['  a portrait one turned back is 1920x1080, which passes', 0, "all of X's limits are met", ['check', join(T, 'xt', 'turned-port.mp4'), '--for', 'x']],
       ['a 60 fps video, as render.mjs makes it, fails X\'s 40', 1, 'FAIL  frame rate', ['check', join(T, 'xt', 'fps60.mp4'), '--for', 'x']],
       ['  with --fix it is written at 30 fps, measured on the copy', 0, 'measured on the fixed copy', ['check', join(T, 'xt', 'fps60.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'fps60-fixed.mp4')]],
       ['  and the copy has 30 fps, the same seconds, its sound', 'check', () => { const p = (f) => JSON.parse(run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', f]).stdout); const a = p(join(T, 'xt', 'fps60.mp4')), b = p(join(T, 'xt', 'fps60-fixed.mp4')); return b.streams.find((x) => x.codec_type === 'video').avg_frame_rate === '30/1' && Math.abs(a.format.duration - b.format.duration) < 0.1 && b.streams.some((x) => x.codec_type === 'audio'); }],

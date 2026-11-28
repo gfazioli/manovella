@@ -76,14 +76,14 @@ function click(seed) {
 /** A key: shorter and lighter than a click, a pitch and a level that wander with the key's place in its line. */
 function key(seed, space) {
   const n = Math.round(0.035 * RATE), out = new Float32Array(n), r = noise(`key:${seed}`);
-  const f = (space ? 1500 : 3000) + 500 * unit(`kf:${seed}`), amp = 10 ** ((-3 * unit(`kg:${seed}`)) / 20);
+  const f = (space ? 1500 : 3000) + 500 * unit(`kf:${seed}`), amp = 10 ** ((-3 * unit(`kg:${seed}`)) / 20); // amp: 0 to -3 dB
   let lp = 0;
   for (let i = 0; i < n; i++) {
     const t = i / RATE, x = r();
     lp += 0.5 * (x - lp);
-    out[i] = amp * (0.6 * (x - lp) * Math.exp(-t / 0.0008) + 0.5 * Math.sin(2 * Math.PI * f * t + 0.5) * Math.exp(-t / 0.0025) + (space ? 0.5 : 0.25) * Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t / 0.008));
+    out[i] = (0.6 * (x - lp) * Math.exp(-t / 0.0008) + 0.5 * Math.sin(2 * Math.PI * f * t + 0.5) * Math.exp(-t / 0.0025) + (space ? 0.5 : 0.25) * Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t / 0.008));
   }
-  return out; // not normalised: the variation is its level; the caller scales by the sound's peak
+  return normalise(out).map((v) => v * amp); // peak 1 first, then the key's own 0 to 3 dB under: the caller scales by the sound's peak
 }
 /** A breath of noise through a band that rises from 500 Hz to 3 kHz while the sound swells and falls over `dur` seconds. */
 function breath(seed, dur) {
@@ -124,7 +124,7 @@ export async function readPage(file, hash = '') {
         for (const e of S.events || []) events.push({ kind: e.kind, t: e.t, dur: e.dur, label: e.label || e.kind });
         for (const [j, ty] of (S.typing || []).entries()) {
           // each letter's time: the first t at which FILM.typed shows n letters (found by bisection: it only grows with t)
-          const o = { cps: ty.cps ?? 14, seed: ty.seed ?? 1 }, last = ty.t0 + ty.text.length / o.cps * 3 + 10;
+          const o = { cps: ty.cps ?? 14, seed: ty.seed ?? 1 }, last = window.FILM.typed(ty.text, 1e9, ty.t0, o).doneAt; // FILM.typed's own end, punctuation delays and all
           for (let n = 1; n <= ty.text.length; n++) {
             let lo = ty.t0, hi = last;
             for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (window.FILM.typed(ty.text, m, ty.t0, o).n >= n) hi = m; else lo = m; }
@@ -147,7 +147,7 @@ export function build({ fps, duration, events }, { only = ['click', 'cut', 'key'
     const x = e.kind === 'click' ? click(i) : e.kind === 'key' ? key(i, e.space) : e.dur > 0.05 ? breath(i, Math.min(0.5, Math.max(0.2, e.dur))) : thud(i);
     const g = lin(e.kind);
     for (let j = 0; j < x.length && at + j < total; j++) mix[at + j] += x[j] * g;
-    laid.push({ kind: e.kind, label: e.label, event: +e.t.toFixed(4), frame: Math.round(e.t * fps), sample: at, sound: +(at / RATE).toFixed(5), peak: PEAK[e.kind] });
+    laid.push({ kind: e.kind, label: e.label, event: +e.t.toFixed(4), frame: Math.round(e.t * fps), sample: at, sound: +(at / RATE).toFixed(5), peak: +(20 * Math.log10(Math.max(...x.map(Math.abs)) * g)).toFixed(1) }); // the sound's own peak as laid (a key is up to 3 dB under its kind's)
   });
   return { skipped, samples: Int16Array.from(mix, (v) => Math.max(-32768, Math.min(32767, Math.round(v * 32767)))), laid };
 }
@@ -164,6 +164,10 @@ function selftest() {
     ['a cut peaks at -24 dBFS, within 0.1 dB', () => Math.abs(peakOf(one.samples, one.laid[1].sample, one.laid[1].sample + 19200) + 24) < 0.1],
     ['--only leaves the others out', () => build(page, { only: ['click'] }).laid.length === 1],
     ['an event whose sound starts at or past the end is skipped and reported, not counted', () => { const r = build({ fps: 60, duration: 1, events: [{ kind: 'click', t: 0.5, label: 'in' }, { kind: 'click', t: 1 - 1 / 60, label: 'at the end' }, { kind: 'cut', t: 5, dur: 0.3, label: 'far' }] }); return r.laid.length === 1 && r.skipped.length === 2 && r.skipped[0].label === 'at the end'; }],
+    ['a key\'s reported peak is the one it has: between -28 and -31 dBFS, and the same on the track', () => {
+      const ev = Array.from({ length: 50 }, (_, i) => ({ kind: 'key', t: 0.1 + i * 0.1, label: `k${i}` })), r = build({ fps: 60, duration: 6, events: ev });
+      return r.laid.every((e) => e.peak <= -27.95 && e.peak >= -31.05) && r.laid.every((e) => Math.abs(peakOf(r.samples, e.sample, e.sample + 1680) - e.peak) < 0.1);
+    }],
     ['the track is as long as the page', () => one.samples.length === 3 * RATE],
   ];
   let bad = 0;

@@ -35,7 +35,7 @@ import { MLX, python, runWords, WORD_MODELS } from './voice.mjs';
 import { pcm, shown, stepName } from './narrate.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const METHOD = 'letters+onsets-5'; // part of a step's key: the matching or the edges changed, so the words are made again
+const METHOD = 'letters+onsets-6'; // part of a step's key: the matching or the edges changed, so the words are made again
 const LETTER = /[\p{L}\p{N}]/u;
 /** A text's letters and digits, one array element per CODE POINT (a character outside the basic plane is one, not two): every index below is one. */
 const cps = (s) => [...String(s).normalize('NFC').toLowerCase()].filter((c) => LETTER.test(c));
@@ -82,7 +82,10 @@ export function alignWords(known, heard, lang = null, limit = Infinity) {
     if (!own.length) { out.push({ w, t0: null, t1: null, m: false }); return; }
     const [o0, j0] = own[0], [o1, j1] = own[own.length - 1], per = (ht[j0][1] - ht[j0][0]) || 0;
     // the word starts where its first MATCHED letter does, less the unmatched letters before it at the pace heard there
-    out.push({ w, m: true, h1: ht[j1][1], t0: Math.max(0, ht[j0][0] - o0 * per), t1: ht[j1][1] + (k[wi].length - 1 - o1) * per }); // m: a letter of it was heard
+    // ... but never earlier than where the heard word before it ended: a start Whisper missed ("ngs" heard for "Settings") is
+    // extrapolated backward, and must not land inside a word that was heard whole, which is never trimmed
+    const before = [...out].reverse().find((o) => o.m), floor = before ? Math.min(before.h1, ht[j0][0]) : 0;
+    out.push({ w, m: true, h1: ht[j1][1], t0: Math.max(floor, ht[j0][0] - o0 * per), t1: ht[j1][1] + (k[wi].length - 1 - o1) * per }); // m: a letter of it was heard
   });
   // a heard word's end is an estimate where letters of it were missed: it never runs past the next heard word's onset, which
   // is heard (a matched word is never moved)
@@ -195,6 +198,7 @@ function selftest() {
     }],
     ['a word placed by estimate never lands after the recording ends, and is reported ("Preferences now", "Pref" heard last)', () => { const a = alignWords('Open Preferences now', heard('Open@0.1 Pref@3.6'), 'en', 4); return a.words.every((w) => w.t0 <= 4 && w.t1 <= 4) && a.estimated.join() === 'now' && a.coverage < 0.9; }],
     ['a word missed after a cut-short one is placed before the next heard word, which never moves ("Open Preferences please now" heard "Open Pref now")', () => { const w = alignWords('Open Preferences please now', heard('Open@0 Pref@0.4 now@0.8')).words; return near(w[3].t0, 0.8) && w[2].t0 >= w[1].t0 && w[2].t0 <= w[3].t0 && w[1].t1 <= w[3].t0; }],
+    ['a start extrapolated backward stays after the word heard before it ("Open Settings" heard "Open ngs")', () => { const w = alignWords('Open Settings', heard('Open@0 ngs@0.4')).words; return near(w[0].t0, 0) && near(w[0].t1, 0.3) && w[1].t0 >= w[0].h1 - 1e-6 && w[1].t0 < 0.4 && w[1].t0 >= 0.3 - 1e-6; }],
     ['code points: a character outside the basic plane (𠮷野) is one letter, so it matches whole', () => { const a = alignWords('𠮷野家', heard('𠮷野家@0.5'), 'ja'); return a.coverage === 1 && near(a.words[0].t0, 0.5); }],
     ['  and heard exactly, 𠮷野 against 𠮷野 is 100 %, not 33 %', () => alignWords('𠮷野', heard('𠮷野@0')).coverage === 1],
     ['no words heard gives times for all, in order', () => { const a = alignWords('a b c', []); return a.words.length === 3 && a.words.every((w) => Number.isFinite(w.t0)); }],
