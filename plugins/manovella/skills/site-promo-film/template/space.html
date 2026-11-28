@@ -73,14 +73,16 @@ const dial = (t) => Math.min(Math.max(t - B(9.2), 0), 1.5) * (1 - spr(t, B(12.4)
 const HEAD = { x: 150, size: 104, family: DISPLAY, weight: 700, ls: -0.02, style: 'rise' };
 const HEADS = () => [
   // the title card: it arrives before the loop point and leaves after it, so frame 0 is its settled state
-  { ...HEAD, lines: ['Acme Pod'], y: 470, color: LOOK.ink, at: B(13.4) - DUR, out: B(1.4) },
-  { ...HEAD, lines: ['Acme Pod'], y: 470, color: LOOK.ink, at: B(13.4) },
-  // one headline at a time: each leaves (0.75 s) before the next arrives, which scripts/layoutcheck.mjs checks
-  { ...HEAD, lines: ['Every side', 'of it.'], y: 440, color: LOOK.ink, at: B(3), out: B(7) },
-  { ...HEAD, lines: ['One dial.'], y: 470, color: LOOK.ink, at: B(8.8), out: B(11.8) },
+  { ...HEAD, lines: ['Acme Pod'], y: 470, color: LOOK.ink, at: B(13) - DUR, out: B(2.2) },
+  { ...HEAD, lines: ['Acme Pod'], y: 470, color: LOOK.ink, at: B(13) },
+  // One headline at a time: each leaves (0.75 s) before the next arrives. And each long enough to be read,
+  // 0.3 s a word and half a second, the title on either side of the loop point too, for whoever sees the
+  // film once: scripts/layoutcheck.mjs checks both, and failed a four-word line and a title that left at 0.7 s.
+  { ...HEAD, lines: ['Every side.'], y: 470, color: LOOK.ink, at: B(3.7), out: B(6.6) },
+  { ...HEAD, lines: ['One dial.'], y: 470, color: LOOK.ink, at: B(8.8), out: B(11.5) },
 ];
 const sub = (t) => { // the address under the title, with it
-  const a = t < DUR / 2 ? 1 - spr(t, B(1.2), 2.4, 1) : spr(t, B(13.6), 2.2, 1); // settled by 7.8 s: at rest at the loop point
+  const a = t < DUR / 2 ? 1 - spr(t, B(2), 2.4, 1) : spr(t, B(13.4), 2.2, 1); // settled by 7.7 s: at rest at the loop point
   if (a <= 0.002) return;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.min(1, a);
   ctx.font = `500 34px ${BODY}`; ctx.fillStyle = rgba(LOOK.dim); ctx.textBaseline = 'alphabetic';
@@ -91,7 +93,7 @@ const sub = (t) => { // the address under the title, with it
 // ---------------------------------------------------------------- a callout pinned to the model
 // Where the dial's mark is on the frame, this frame: a point of the model, through the same camera.
 function callout(t, pose, shift) {
-  const a = spr(t, B(9.4), 2, 1) - spr(t, B(11.6), 2.6, 1);
+  const a = spr(t, B(9.4), 2, 1) - spr(t, B(11.3), 2.6, 1);
   if (a <= 0.002) return;
   const p = POD.part('Dial').localToWorld(MARK_AT.clone());
   const [x, y] = SHOT.project([p.x, p.y, p.z], pose, { shift });
@@ -114,7 +116,11 @@ function seek(t, opts = {}) {
   const pose = { ...CAM(t), target: [0, aimY(t), 0] }, shift = [shiftX(t), 20];
   POD.turn(turn(t));
   POD.pose('Dial', dial(t));
-  SHOT.draw(ctx, pose, { shift });
+  // Where the product is on the frame: PROMO_META.box, which layoutcheck.mjs sizes at each checkpoint, and the
+  // box of the mark the shot is drawn as, which no headline may cross.
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const box = META.box = SHOT.box(POD, pose, { shift });
+  FILM.mark('product', () => SHOT.draw(ctx, pose, { shift }), { g: ctx, box });
   // on top of it, in 2D
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   for (const h of HEADS()) TYPE.draw(ctx, t, h);
@@ -124,7 +130,11 @@ function seek(t, opts = {}) {
   LOOK.finish(ctx, t, opts);
 }
 window.seek = seek;
-META.checkpoints = [[0, 'title card'], [B(4.4), 'turning'], [B(6.5), 'its far side'], [B(11), 'the dial, turned'], [B(15), 'home']].map(([t, label]) => ({ t, label }));
+META.checkpoints = [[0, 'title card'], [B(5.2), 'turning'], [B(6.5), 'its far side'], [B(11), 'the dial, turned'], [B(15), 'home']].map(([t, label]) => ({ t, label }));
+// what must visibly move, for scripts/motioncheck.mjs: the model's turn, the camera's way to the dial and back
+META.moves = [{ t0: B(1.6), t1: B(4), label: 'the model turns' }, { t0: B(8), t1: B(9.6), label: 'the camera goes to the dial' }, { t0: B(12.8), t1: B(14.2), label: 'and home' }];
+// and what rests on purpose: the title card, read across the loop point (1.7 s in all, past the 1.5 s a pause may last)
+META.holds = [{ t0: B(14), t1: DUR + B(1.8), label: 'the title card, across the loop point' }];
 window.ready = (async () => {
   await Promise.all(FONT_FACES.map((f) => document.fonts.load(f)));
   await LOOK.ready;

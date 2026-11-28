@@ -862,6 +862,12 @@ picture (`blender.mjs render`). The first is the default; the second is for what
     lands on the frame: a callout's line, a cursor's target.
   - `model.tint('<material>', C.accent)` puts a material in the brand's colour, by the name
     `prepare` printed; `model.part('<name>')` is a node of the model, to move by hand.
+  - **The checks see a 3D shot as they see a window**: `SHOT.box(model, pose, { shift })` is where the
+    model is on the frame, which the page gives as `PROMO_META.box` (its size at each checkpoint) and
+    as the box of `FILM.mark('product', () => SHOT.draw(…), { g: ctx, box })` (no headline across the
+    product); `PROMO_META.moves` names its turn and its camera moves, and `holds` a title card left
+    to be read. `space.html` does all four, and passes `layoutcheck.mjs`, `motioncheck.mjs`,
+    `seekcheck` and `loopcheck`.
 - **The light follows the look**: `rig: 'auto'` is `daylight` on a light tone (a soft room, a key
   from the upper left, a light shadow on the ground) and `studio` on a dark one (a dim room, a hard
   key, a rim in the accent from behind); `soft` is nearly shadowless. The ground is invisible and

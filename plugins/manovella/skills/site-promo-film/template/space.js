@@ -28,6 +28,9 @@
  *   SHOT.draw(ctx, pose, o) the scene through `pose`, onto ctx. o.alpha (1), o.shift [x, y] px: the whole
  *                           picture moved on the frame as a lens shift (the model beside a headline), with
  *                           no change of perspective
+ *   SHOT.box(model, pose, o) → [x, y, w, h]   where the model is on the frame, in px, turned as it is now (its
+ *                           bounds as loaded, through the camera; o.shift as for draw): PROMO_META.box, which
+ *                           layoutcheck.mjs sizes, and the box of FILM.mark, which keeps the headlines off it
  *   SHOT.project(p, pose) → [x, y, depth]   where a point of the scene [x, y, z] lands on the frame, in px:
  *                           for a label, a line or a cursor that points at a part (depth > 1: behind the camera's far side)
  *   SHOT.scene, SHOT.camera, SHOT.lights { key, fill, rim }, SHOT.renderer      three.js's own, to go further
@@ -187,8 +190,9 @@
     const put = (node, prop, v) => { const to = node[prop]; if (Array.isArray(to)) for (let i = 0; i < to.length; i++) to[i] = v[i]; else to.fromArray(v); };
     const rest = () => { for (const b of base.values()) { if (Array.isArray(b.value)) put(b.node, b.prop, b.value); else b.node[b.prop].copy(b.value); } };
     const materials = () => { const out = new Map(); inner.traverse((n) => { for (const m of [].concat(n.material || [])) out.set(m.name, m); }); return out; };
+    const bounds = new THREE.Box3().setFromObject(pivot); // as loaded, in the pivot's own space: what SHOT.box turns with it
     return {
-      object: pivot, scene: inner, size: [size.x * k, size.y * k, size.z * k], clips,
+      object: pivot, scene: inner, size: [size.x * k, size.y * k, size.z * k], clips, bounds,
       turn(deg) { pivot.rotation.y = deg * RAD; return this; },
       pose(what, s, opt) {
         const named = typeof what === 'string', set = named ? { [what]: s } : what || {}, { loop = false } = (named ? opt : s) || {};
@@ -293,6 +297,15 @@
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(R.cv, 0, 0, W, H);
         ctx.restore();
+      },
+      box(model, pose = {}, d = {}) {
+        const { min, max } = model.bounds, xs = [], ys = [];
+        model.object.updateWorldMatrix(true, false);
+        for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) {
+          const w = model.object.localToWorld(new THREE.Vector3(x, y, z)), [px, py] = this.project([w.x, w.y, w.z], pose, d);
+          xs.push(px); ys.push(py);
+        }
+        return [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
       },
       project(p, pose = {}, d = {}) {
         const s = d.shift || [0, 0];
