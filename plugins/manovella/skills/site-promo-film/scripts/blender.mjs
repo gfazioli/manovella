@@ -13,9 +13,10 @@
 //                                                   kit keeps only its script (template/models/acme.glb.js: what a page
 //                                                   opened from disk loads); this writes the .glb again beside one
 //   node blender.mjs render <model|scene.blend> <outdir>    a hero shot: <outdir>/0001.png… with alpha, and sequence.js
-//         --seconds 2 | --frames 1-120    how much. A model: the film's frames, 1 the first. A .blend: its own
-//                             frames (its own range unless given), which at another --fps become as many film
-//                             frames as last the same time: 1-24 of a 24 fps scene is 60 frames at 60 fps
+//         --seconds 2 | --frames 1-120    how much. A model: the film's frames, 1 the first. A .blend: --frames are
+//                             its own frames (its own range unless given), which at another --fps become as
+//                             many film frames as last the same time (1-24 of a 24 fps scene is 60 frames at
+//                             60 fps); --seconds is that long from the scene's first frame
 //         --fps 60            the film's. A model's animation is imported at it; a .blend made at another rate
 //                             keeps its length, each film frame rendered at its own moment of the scene
 //         --size 1920x1080    --engine cycles|eevee    --samples 64    --seed 1
@@ -71,7 +72,8 @@
 // Blender itself: MANOVELLA_BLENDER for one run, else "blender" in Manovella's settings.json (the
 // program, or the .app on macOS), else where each system installs it. It is not a dependency of a
 // film: a page with a GLB that is ready needs none. Without it, prepare, sample and render stop with
-// exit 3 and say where to get it. Made and tested with Blender 5.3.
+// exit 3 and say where to get it. Blender 4.2 LTS or later: an older one is refused, by name. Run with
+// 4.2.23 and 5.3.0, on macOS.
 //
 // Blender MCP, optional. An agent with a Blender MCP server (`claude mcp add blender uvx mcp-for-blender`,
 // a Blender left open with its add-on) can build or adjust a model in that Blender while the user
@@ -131,11 +133,20 @@ function findBlender(env = process.env, settings = readSettings()) {
   }
   return { bin, from: 'found', version: versionOf(bin) };
 }
+// The oldest Blender the scripts run on, 4.2 LTS: the Khronos PBR Neutral view and Mesh.set_sharp_from_angle
+// came with 4.1, EEVEE's present engine with 4.2 (BLENDER_EEVEE_NEXT until 4.5, BLENDER_EEVEE again from 5.0:
+// blender-render.py picks). Run with 4.2.23 and 5.3.0; an older one is refused by name, not left to fail
+// inside a script.
+const OLDEST = [4, 2];
 function versionOf(bin) {
   const r = spawnSync(bin, ['--version'], { encoding: 'utf8' });
   const m = /Blender (\d+)\.(\d+)(?:\.(\d+))?/.exec(r.stdout || '');
   if (!m) throw new Stop(`${bin} did not answer --version as Blender does${r.error ? `: ${r.error.message}` : ''}`, 3);
-  return m.slice(1, 4).map((x) => Number(x || 0));
+  const v = m.slice(1, 4).map((x) => Number(x || 0));
+  if (v[0] < OLDEST[0] || (v[0] === OLDEST[0] && v[1] < OLDEST[1])) {
+    throw new Stop(`Blender ${v.join('.')} at ${bin} is older than ${OLDEST.join('.')}, the oldest these scripts run on: install a newer one (${INSTALL}), or name one with MANOVELLA_BLENDER=<path> or "blender" in Manovella's settings.json`, 3);
+  }
+  return v;
 }
 
 // ---------------------------------------------------------------- heat
@@ -270,13 +281,9 @@ function readGLB(file) {
   if (b.readUInt32LE(16) !== 0x4E4F534A) throw new Stop(`${file}: its first chunk is not JSON`);
   const j = JSON.parse(b.subarray(20, 20 + len).toString('utf8'));
   const acc = j.accessors || [];
-  let tris = 0;
-  for (const m of j.meshes || []) {
-    for (const p of m.primitives || []) {
-      const n = p.indices != null ? acc[p.indices].count : acc[p.attributes.POSITION].count;
-      tris += (p.mode ?? 4) === 4 ? n / 3 : 0;
-    }
-  }
+  const of = (m) => (m.primitives || []).reduce((sum, p) => sum + ((p.mode ?? 4) === 4 ? (p.indices != null ? acc[p.indices].count : acc[p.attributes.POSITION].count) / 3 : 0), 0);
+  // counted a node, as they are drawn and as blender-prepare.py counts them: a mesh two nodes share is drawn twice
+  const tris = (j.nodes || []).reduce((sum, nd) => sum + (nd.mesh != null ? of(j.meshes[nd.mesh]) : 0), 0);
   return {
     bytes: b.length, triangles: Math.round(tris), meshes: (j.meshes || []).length,
     materials: (j.materials || []).map((m) => m.name),
@@ -416,10 +423,12 @@ async function render(argv) {
   if (src.blend && o.pose) throw new Stop('--pose places the camera made for a model; a .blend is rendered through its own', 2);
   const turntable = num(o.turntable, src.blend ? 0 : 4, '--turntable');
   let frames = parseFrames(o.frames);
-  if (!frames && o.seconds) {
-    if (!fps) throw new Stop('--seconds needs --fps for a .blend (its own rate is only known once it is open): give --frames or --fps', 2);
-    frames = [1, Math.max(1, Math.round(num(o.seconds, 0, '--seconds') * fps))];
-  }
+  // --seconds: for a model, the film's frames 1 to seconds x fps; for a .blend, that many seconds of the scene
+  // from its first frame, counted in Blender, which knows the scene's rate (read here as the scene's own
+  // frames, a 24 fps scene at --fps 60 --seconds 0.1 came out as 15 frames from frame 1, not 6 from its start)
+  const seconds = !frames && o.seconds ? num(o.seconds, 0, '--seconds') : null;
+  if (seconds != null && !(seconds > 0)) throw new Stop(`--seconds is a length, above 0: ${o.seconds}`, 2);
+  if (seconds != null && !src.blend) frames = [1, Math.max(1, Math.round(seconds * fps))];
   if (!frames && !src.blend) frames = [1, Math.max(1, Math.round((turntable || 2) * fps))]; // a .blend with neither: its own range
   const { shutter, phase, position } = parseShutter(o.shutter, o.phase);
   const size = parseSize(o.size) || (src.blend ? undefined : [1920, 1080]), pose = parsePose(o.pose), tint = parseTint(o.tint);
@@ -434,7 +443,7 @@ async function render(argv) {
     // without it starts the folder over. Without this a range rendered again with other frames, another
     // model or other samples kept the old pictures under the new names.
     const job = { input: { name: basename(src.file), sha1: createHash('sha1').update(readFileSync(src.file)).digest('hex') },
-      frames: frames || null, fps: fps ?? null, size: size || null, engine: engine || null, samples: num(o.samples, 64, '--samples'), seed: num(o.seed, 1, '--seed'),
+      frames: frames || null, seconds: frames ? null : seconds, fps: fps ?? null, size: size || null, engine: engine || null, samples: num(o.samples, 64, '--samples'), seed: num(o.seed, 1, '--seed'),
       shutter, position, pose: pose || null, turntable, tint, opaque: !!o.opaque, gpu: !!o.gpu,
       script: createHash('sha1').update(readFileSync(join(HERE, 'blender-render.py'))).digest('hex'), blender: bl.version.join('.') };
     const manifest = join(out, 'render.json'), isFrame = (n) => /^\d{4}\.png$/.test(n), isPart = (n) => /^\.\d{4}\.part\.png$/.test(n);
@@ -450,6 +459,8 @@ async function render(argv) {
     }
     for (const n of listed.filter(isPart)) rmSync(join(out, n), { force: true }); // what a stopped render was writing
     for (const n of listed.filter(isFrame)) if (o.resume && !wholePNG(join(out, n), size)) rmSync(join(out, n), { force: true }); // a frame cut short some other way: rendered again
+    // the folder is this render's now (the lock): a hold file in it is of one that died, and no Blender waits on it
+    for (const n of listed.filter((x) => x.startsWith('.hold-'))) rmSync(join(out, n), { force: true });
     const hold = join(out, `.hold-${process.pid}`); // this job's own: no other render's governor clears it
 
     // the thermal governor: while the die is above TEMP_MAX the hold file is there, and Blender waits between frames
@@ -475,7 +486,7 @@ async function render(argv) {
     try {
       r = await runBlender(bl, {
         file: src.blend ? src.file : null, scripts: ['blender-render.py'], beside: out,
-        args: { input: src.blend ? null : src.file, out, frames, fps, size, engine, samples: job.samples, seed: job.seed,
+        args: { input: src.blend ? null : src.file, out, frames, seconds: frames ? null : seconds, fps, size, engine, samples: job.samples, seed: job.seed,
           shutter, position, pose, turntable, tint, opaque: !!o.opaque, gpu: !!o.gpu, resume: !!o.resume, hold },
         onSay: (m) => {
           if (m.note) console.log(`note: ${m.note}`);
@@ -504,7 +515,7 @@ async function render(argv) {
     console.log(`${r.frames} frames at ${r.fps} fps (${(r.frames / r.fps).toFixed(2)} s), ${w}x${h}${alpha ? ' with alpha' : ''}, ${r.engine === 'CYCLES' ? `Cycles on the ${r.device === 'CPU' ? 'CPU' : `GPU (${r.device})`}, ${r.samples} samples, seed ${r.seed}` : `EEVEE, ${r.samples} samples`}, shutter ${r.shutter}° (${r.position.toLowerCase()}) → ${out}`);
     if (r.clips.length) console.log(`  its own animation: ${r.clips.map((c) => `${c.name} ${c.seconds.toFixed(2)} s`).join(', ')}${r.scene_fps !== r.fps ? ` (a scene at ${+r.scene_fps.toFixed(3)} fps, each film frame taken at its own moment of it)` : ''}`);
     console.log(`  ${took.toFixed(1)} s a frame, ${((Date.now() - started) / 1000).toFixed(0)} s in all${heat.peak != null ? `; heat: peak ${heat.peak} ${thermo.unit}, held ${(heat.held / 1000).toFixed(0)} s` : ''}`);
-    console.log(`  in the page: <script src="${name}/sequence.js"></script>, const HERO = await SPACE.sequence('${name}'), HERO.draw(ctx, t, { x, y, w, h })`);
+    console.log(`  in the page: <script src="${name}/sequence.js"></script>, const HERO = await SPACE.sequence('${name}') in window.ready, HERO.draw(ctx, (opts.frame ?? t) - t0, { x, y, w, h }) in seek(t, opts)`);
     if (r.shutter && r.fps) console.log(`  its motion blur is Blender's, ${r.shutter}° of a frame: give the film the same (PROMO_META.shutter ${r.shutter}${phase ? `, shutterPhase ${phase}` : ''}) and the same fps`);
     return { out, seq, report: r };
   } finally { release(); }
@@ -517,14 +528,14 @@ async function selftest() {
   const dir = mkdtempSync(join(tmpdir(), 'manovella-blender-test-'));
   try {
     // 1. without Blender: the parts that need none
-    const tiny = { asset: { version: '2.0' }, meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+    const tiny = { asset: { version: '2.0' }, nodes: [{ mesh: 0 }, { mesh: 0 }, {}], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
       accessors: [{ count: 4 }, { count: 6 }, { count: 2, max: [1.5] }], materials: [{ name: 'Accent' }],
       animations: [{ name: 'Dial', samplers: [{ input: 2 }], channels: [] }] };
     let json = Buffer.from(JSON.stringify(tiny)); json = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 0x20)]);
     const head = Buffer.alloc(20); head.writeUInt32LE(0x46546C67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(20 + json.length, 8); head.writeUInt32LE(json.length, 12); head.writeUInt32LE(0x4E4F534A, 16);
     const glb = join(dir, 'tiny.glb'); writeFileSync(glb, Buffer.concat([head, json]));
     const g = readGLB(glb);
-    ok(g.triangles === 2 && g.materials[0] === 'Accent' && g.animations[0].name === 'Dial' && g.animations[0].seconds === 1.5, 'a GLB is read: triangles, materials, animations');
+    ok(g.triangles === 4 && g.meshes === 1 && g.materials[0] === 'Accent' && g.animations[0].name === 'Dial' && g.animations[0].seconds === 1.5, `a GLB is read: its triangles as drawn (a mesh two nodes share, twice), materials, animations: ${g.triangles}`);
     const js = embed(glb), box = {};
     new Function('window', readFileSync(js, 'utf8'))(box);
     ok(Buffer.from(box.SPACE_ASSETS['tiny.glb'], 'base64').equals(readFileSync(glb)), 'the .js beside a GLB holds the GLB, byte for byte');
@@ -532,6 +543,11 @@ async function selftest() {
     ok(said?.code === 3 && /MANOVELLA_BLENDER/.test(said.message), 'a Blender named and missing stops with exit 3 and says which');
     said = null; try { findBlender({}, { blender: join(dir, 'no-blender') }); } catch (e) { said = e; }
     ok(said?.code === 3 && /settings\.json/.test(said.message), 'the "blender" setting is read');
+    if (!WIN) { // a program that answers --version as a Blender of 2023 would
+      const old = join(dir, 'old-blender'); writeFileSync(old, '#!/bin/sh\necho "Blender 3.6.5"\n', { mode: 0o755 });
+      said = null; try { findBlender({ MANOVELLA_BLENDER: old }, {}); } catch (e) { said = e; }
+      ok(said?.code === 3 && /Blender 3\.6\.5 .* is older than 4\.2/.test(said.message), `a Blender older than the scripts run on is refused, by its version: ${said?.message}`);
+    }
     said = null; try { await render([glb, join(dir, 'x'), '--phase', '-45']); } catch (e) { said = e; }
     ok(said?.code === 2 && /--phase/.test(said.message), 'a shutter phase Blender cannot match is refused before Blender starts');
 
@@ -611,6 +627,14 @@ import bpy, json, os, sys
 from mathutils import Vector
 A = json.load(open(sys.argv[sys.argv.index('--') + 1], encoding='utf-8'))
 sc = bpy.context.scene                      # the Acme Pod, as blender-acme.py left it
+twin = bpy.data.objects.new('Twin', bpy.data.objects['Light'].data); sc.collection.objects.link(twin)   # two objects, one mesh
+twin.parent = bpy.data.objects['Acme Pod']; twin.rotation_euler = (1.5708, 0, 0); twin.location = (0.1, -0.4695, 0.085)
+top = bpy.data.objects['Top']               # a lid that lifts, and the file saved with it up
+top.keyframe_insert('location', index=2, frame=1); top.location = (0, 0, 0.3); top.keyframe_insert('location', index=2, frame=31)
+top.animation_data.action.name = 'Lid'
+sc.frame_set(31)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(A['dir'], 'lid.blend'))
+top.animation_data_clear(); top.location = (0, 0, 0); sc.frame_set(1)
 dial = bpy.data.objects['Dial']; ad = dial.animation_data; act = ad.action
 tr = ad.nla_tracks.new(); tr.name = 'Turn'  # pushed down, at half speed, and no active action left
 tr.strips.new('Dial', 1, act).scale = 2.0
@@ -619,12 +643,20 @@ bpy.ops.wm.save_as_mainfile(filepath=os.path.join(A['dir'], 'nla.blend'))
 cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); sc.collection.objects.link(cam)
 cam.location = (0.6, -1.9, 1.5); cam.rotation_euler = (Vector((0, 0, 0.35)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); sc.camera = cam
 sc.render.fps = 24; sc.frame_start, sc.frame_end = 1, 4
-tree = bpy.data.node_groups.new('Comp', 'CompositorNodeTree'); sc.compositing_node_group = tree
-tree.interface.new_socket(name='Image', in_out='OUTPUT', socket_type='NodeSocketColor')
-rl = tree.nodes.new('CompositorNodeRLayers'); go = tree.nodes.new('NodeGroupOutput'); tree.links.new(rl.outputs['Image'], go.inputs[0])
+new = bpy.app.version >= (5, 0, 0)          # the compositor is a node group from 5.0, the scene's own tree before
+if new:
+    tree = bpy.data.node_groups.new('Comp', 'CompositorNodeTree'); sc.compositing_node_group = tree
+    tree.interface.new_socket(name='Image', in_out='OUTPUT', socket_type='NodeSocketColor')
+    rl = tree.nodes.new('CompositorNodeRLayers'); go = tree.nodes.new('NodeGroupOutput'); tree.links.new(rl.outputs['Image'], go.inputs[0])
+else:
+    sc.use_nodes = True; tree = sc.node_tree; rl = tree.nodes['Render Layers']
 def file_output(t, name, src):
-    fo = t.nodes.new('CompositorNodeOutputFile'); fo.directory = A['escaped']; fo.file_name = name
-    fo.file_output_items.new('RGBA', 'Image'); t.links.new(src, fo.inputs[0])
+    fo = t.nodes.new('CompositorNodeOutputFile')
+    if new:
+        fo.directory = A['escaped']; fo.file_name = name; fo.file_output_items.new('RGBA', 'Image')
+    else:
+        fo.base_path = A['escaped']; fo.file_slots[0].path = name
+    t.links.new(src, fo.inputs[0])
 file_output(tree, 'leak', rl.outputs['Image'])
 grp = bpy.data.node_groups.new('Inner', 'CompositorNodeTree'); grp.interface.new_socket(name='Image', in_out='INPUT', socket_type='NodeSocketColor')
 file_output(grp, 'leak-in-group', grp.nodes.new('NodeGroupInput').outputs[0])
@@ -636,6 +668,22 @@ json.dump({}, open(A['report'], 'w'))
     const notes = []; let comp; { const log = console.log; console.log = (l) => notes.push(String(l)); try { comp = await render([join(dir, 'comp.blend'), join(dir, 'comp'), '--fps', '60', '--size', '160x90', '--samples', '4']); } finally { console.log = log; } }
     ok(readdirSync(escaped).length === 0 && notes.some((l) => /2 File Output nodes .* switched off/.test(l)), `a .blend's File Output nodes, in its compositor and in a group, write nothing: ${readdirSync(escaped)}; ${notes.find((l) => l.startsWith('note')) || 'no note'}`);
     ok(comp.seq.frames === 10 && comp.seq.fps === 60, `frames 1 to 4 of a 24 fps scene are 10 frames at 60 fps, the same sixth of a second: ${comp.seq.frames}`);
+    const six = await quiet(() => render([join(dir, 'comp.blend'), join(dir, 'six'), '--fps', '60', '--seconds', '0.1', '--size', '160x90', '--samples', '4']));
+    ok(six.seq.frames === 6 && readFileSync(join(six.out, '0001.png')).equals(readFileSync(join(comp.out, '0001.png'))), `--seconds 0.1 of a 24 fps scene at 60 fps is 6 frames, from the scene's first: ${six.seq.frames}`);
+    const lid = await quiet(() => prepare([join(dir, 'lid.blend'), join(dir, 'lid.glb')]));
+    ok(Math.abs(lid.report.size[1] - acme.report.size[1]) < 1e-3, `a .blend left on a frame with its lid up is measured at its first frame, lid down: ${lid.report.size[1]} high, the sample ${acme.report.size[1]}`);
+    ok(lid.glb.triangles === lid.report.tris_in && lid.glb.triangles > acme.glb.triangles, `a mesh two objects share is counted twice on both sides: ${lid.glb.triangles} in the file, ${lid.report.tris_in} before`);
+    // a hold file of a render that died, and a render whose blender.mjs dies: neither leaves Blender waiting
+    mkdirSync(join(dir, 'held')); writeFileSync(join(dir, 'held', '.hold-99999'), '');
+    const held = await quiet(() => render([join(dir, 'acme.glb'), join(dir, 'held'), '--frames', '1-2', '--fps', '30', '--size', '160x90', '--samples', '4']));
+    ok(held.seq.frames === 2 && !existsSync(join(dir, 'held', '.hold-99999')), 'a hold file left by a render that died is cleared, and the render goes on');
+    if (!WIN) {
+      const orphan = child([join(dir, 'acme.glb'), join(dir, 'orphan'), '--frames', '1-400', '--fps', '30', '--size', '320x180', '--samples', '16']);
+      ok(await until(orphan, /^frame 1 /m), 'a render starts, to be left alone');
+      orphan.kill('SIGKILL'); await orphan.ended;
+      let alone = 'x'; for (const t0 = Date.now(); alone && Date.now() - t0 < 20000; await new Promise((r) => setTimeout(r, 250))) alone = spawnSync('pgrep', ['-f', join(dir, 'orphan')], { encoding: 'utf8' }).stdout.trim();
+      ok(!alone, `Blender stops by itself when its blender.mjs is killed (still running: ${alone || 'none'})`);
+    }
     const nla = await quiet(() => prepare([join(dir, 'nla.blend'), join(dir, 'nla.glb')]));
     ok(nla.glb.animations.length === 1 && nla.glb.animations[0].name === 'Turn' && Math.abs(nla.glb.animations[0].seconds - 3) < 0.05, `an animation that is only in an NLA strip is exported as the scene plays it, here at half speed: ${JSON.stringify(nla.glb.animations)}`);
     console.log(`blender.mjs --selftest: ${n} checks passed`);

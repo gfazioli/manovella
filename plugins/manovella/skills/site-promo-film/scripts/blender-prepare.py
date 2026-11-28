@@ -146,6 +146,10 @@ def main():
     if A.get('input'):
         import_model(A['input'])
     scene = bpy.context.scene
+    # at the scene's first frame, before its animation has moved anything: a .blend is saved at whatever frame its
+    # author left the timeline on, and the model was measured, placed and exported as it stood there (a lid caught
+    # open made the model taller, and its rest pose in the page the open one)
+    scene.frame_set(int(min([scene.frame_start] + [a.frame_range[0] for a in bpy.data.actions])))   # an imported clip starts at 0
     dg = bpy.context.evaluated_depsgraph_get()
     # what the render would show, as meshes
     for ob in list(scene.objects):

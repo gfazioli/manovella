@@ -174,7 +174,9 @@ def main():
     scene = bpy.context.scene
     engine = (A.get('engine') or ('cycles' if made else '')).lower()
     if engine:
-        scene.render.engine = {'cycles': 'CYCLES', 'eevee': 'BLENDER_EEVEE'}[engine]
+        # EEVEE's name: BLENDER_EEVEE_NEXT from 4.2 to 4.5, BLENDER_EEVEE again from 5.0
+        eevee = 'BLENDER_EEVEE_NEXT' if bpy.app.version < (5, 0, 0) else 'BLENDER_EEVEE'
+        scene.render.engine = {'cycles': 'CYCLES', 'eevee': eevee}[engine]
     r = scene.render
     was = r.fps / r.fps_base                  # the scene's own rate: the film's for a model just imported
     fps = float(A.get('fps') or was)
@@ -186,6 +188,9 @@ def main():
         # puts an animation's time 0 there, so frame n shows the model's clips at (n - 1) / fps, as the page's t does
         first, count = (a - 1) * step, int(b) - int(a) + 1
         stage(scene, 0, was)
+    elif A.get('seconds'):
+        # so many seconds of the scene from its first frame: the film's frames in them, whatever the scene's rate
+        first, count = float(scene.frame_start), max(1, round(float(A['seconds']) * fps))
     else:
         first, count = float(a), max(1, round((int(b) - int(a) + 1) / step))   # the scene's frames, inclusive, as seconds of film
     say(count=count)
@@ -223,7 +228,9 @@ def main():
             else:
                 say(note='--gpu: Cycles finds no GPU it can use here: rendered on the CPU')
         c.samples, c.use_adaptive_sampling = samples, False
-        c.use_denoising, c.denoiser, c.denoising_use_gpu = True, 'OPENIMAGEDENOISE', False
+        c.use_denoising, c.denoiser = True, 'OPENIMAGEDENOISE'
+        if hasattr(c, 'denoising_use_gpu'):   # the denoiser on the CPU, where it repeats
+            c.denoising_use_gpu = False
         c.use_animated_seed = False
     else:
         device = 'GPU'
@@ -250,14 +257,16 @@ def main():
             setattr(r, name, False)
 
     os.makedirs(A['out'], exist_ok=True)
-    took = []
+    took, parent = [], os.getppid()
     for k in range(count):
         name = f'{k + 1:04d}.png'
         if A.get('resume') and os.path.exists(os.path.join(A['out'], name)):
             say(frame=k + 1, reused=True)
             continue
-        while A.get('hold') and os.path.exists(A['hold']):
+        while A.get('hold') and os.path.exists(A['hold']) and os.getppid() == parent:
             time.sleep(0.5)
+        if os.getppid() != parent:   # blender.mjs is gone: nobody takes the hold away, nobody names the frames
+            raise SystemExit('render: the blender.mjs that started this render is gone: stopping')
         t0 = time.time()
         at = first + k * step                 # this film frame's moment, in scene frames
         whole = int(at // 1)
@@ -272,7 +281,7 @@ def main():
         say(frame=k + 1, seconds=round(took[-1], 2), file=part, name=name)
     with open(A['report'], 'w', encoding='utf-8') as fh:
         json.dump({'frames': count, 'first': first, 'fps': fps, 'scene_fps': was, 'size': [r.resolution_x, r.resolution_y],
-                   'engine': scene.render.engine, 'device': device, 'samples': samples, 'seed': seed, 'shutter': shutter,
+                   'engine': 'CYCLES' if scene.render.engine == 'CYCLES' else 'EEVEE', 'device': device, 'samples': samples, 'seed': seed, 'shutter': shutter,
                    'position': r.motion_blur_position, 'transparent': r.film_transparent, 'clips': own,
                    'view': scene.view_settings.view_transform, 'seconds': [round(x, 2) for x in took],
                    'blender': bpy.app.version_string}, fh)
