@@ -27,7 +27,7 @@
 // said: the recording is not the sentence.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,17 +35,27 @@ import { MLX, python, runWords, WORD_MODELS } from './voice.mjs';
 import { pcm, shown, stepName } from './narrate.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const METHOD = 'letters+onsets-2'; // part of a step's key: the matching or the edges changed, so the words are made again
+const METHOD = 'letters+onsets-3'; // part of a step's key: the matching or the edges changed, so the words are made again
 const LETTER = /[\p{L}\p{N}]/u;
 const letters = (s) => [...String(s).normalize('NFC').toLowerCase()].filter((c) => LETTER.test(c)).join('');
+
+/** The words of a sentence: split on whitespace, except where the script has none between words (Japanese, Chinese, Thai):
+ *  there Intl.Segmenter finds them (a dictionary's, so "設定を開く。" is 設定 / を / 開く), in `lang`'s locale. */
+const UNSPACED = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/u;
+export function splitWords(text, lang = null) {
+  const t = String(text);
+  if (!UNSPACED.test(t) || typeof Intl.Segmenter !== 'function') return t.split(/\s+/).filter((w) => letters(w));
+  return [...new Intl.Segmenter(lang || (/[\u3040-\u30ff]/.test(t) ? 'ja' : /[\u0e00-\u0e7f]/.test(t) ? 'th' : 'zh'), { granularity: 'word' }).segment(t)]
+    .filter((x) => x.isWordLike && letters(x.segment)).map((x) => x.segment);
+}
 
 /** The sentence's words, each with the second it starts and ends, from the words a model heard.
  *  known: the sentence as a string; heard: [{ w, t0, t1 }]. The two are matched letter by letter (the longest common
  *  run of letters, in order), so a word heard as two, two as one, or misspelt, still lands where it is said; a known
  *  word with no letter heard gets a time between its neighbours', in proportion to its letters.
  *  Returns { words: [{ w, t0, t1 }], coverage } (coverage: the share of the sentence's letters that were heard). */
-export function alignWords(known, heard) {
-  const words = String(known).split(/\s+/).filter((w) => letters(w));
+export function alignWords(known, heard, lang = null) {
+  const words = splitWords(known, lang);
   const k = words.map(letters), K = k.join('');
   // every heard letter gets a time: spread evenly over its word's own span
   const H = [], ht = [], hs = []; // hs: a letter that starts a heard word
@@ -61,7 +71,7 @@ export function alignWords(known, heard) {
   const gain = (i, j) => 1 + (ks[i] && hs[j] ? 0.4 : 0);
   for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = Math.max(L[i + 1][j], L[i][j + 1], K[i] === H[j] ? L[i + 1][j + 1] + gain(i, j) : 0);
   const at = new Array(n).fill(-1); // the heard letter each known letter is matched to; a match only where skipping the letter would lose (a tie goes to the later word)
-  for (let i = 0, j = 0; i < n && j < m;) { if (K[i] === H[j] && L[i + 1][j] < L[i][j] - 1e-4 && L[i][j] - (L[i + 1][j + 1] + gain(i, j)) > -1e-4) { at[i++] = j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  for (let i = 0, j = 0; i < n && j < m;) { if (K[i] === H[j] && L[i + 1][j] < L[i][j] - 1e-4 && Math.abs(L[i][j] - (L[i + 1][j + 1] + gain(i, j))) < 1e-4) { at[i++] = j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
   const out = [];
   let pos = 0, matched = 0;
   words.forEach((w, wi) => {
@@ -127,6 +137,17 @@ export function refine(words, samples, rate = 48000) {
   });
 }
 
+/** A 16-bit mono WAV's seconds, from its data chunk (ffmpeg may put chunks before it: a comment is more than 44 bytes of header). */
+export function wavSeconds(file, rate) {
+  const b = readFileSync(file);
+  for (let at = 12; at + 8 <= b.length;) {
+    const size = b.readUInt32LE(at + 4);
+    if (b.toString('latin1', at, at + 4) === 'data') return +(Math.min(size, b.length - at - 8) / 2 / rate).toFixed(3);
+    at += 8 + size + (size & 1);
+  }
+  throw new Error(`${file}: no data chunk in the WAV`);
+}
+
 /** The language Whisper is told: the story's `lang` ("it-IT" → "it"), else Kokoro's `mlx.lang` ("i" or "it"; its one-letter codes
  *  are a American English, b British, e Spanish, f French, h Hindi, i Italian, p Brazilian Portuguese, j Japanese, z Mandarin),
  *  else, for a Kokoro voice, its name's first letter (if_sara); else it listens and decides. */
@@ -149,6 +170,18 @@ function selftest() {
     ['accents: "è più" is matched', () => alignWords('è più veloce', heard('e@0 piu@0.2 veloce@0.5')).coverage > 0.7],
     ['a recording that says another sentence has a low coverage', () => alignWords('open the menu bar', heard('zzz@0 qqq@1')).coverage < 0.3],
     ['the language: lang, then mlx.lang (Kokoro\'s letters too), then a Kokoro voice\'s first letter', () => langOf({ lang: 'it-IT' }) === 'it' && langOf({ mlx: { model: 'kokoro', lang: 'i' } }) === 'it' && langOf({ mlx: { model: 'kokoro', lang: 'fr' } }) === 'fr' && langOf({ mlx: { model: 'kokoro', voice: 'if_sara' } }) === 'it' && langOf({ mlx: { model: 'chatterbox' } }) === null && langOf({ lang: 'en-US', mlx: { lang: 'i' } }) === 'en'],
+    ['an "um" the model heard that the story does not say does not take the word\'s first letter ("menu" on the m of "um")', () => { const a = alignWords('Open the menu', heard('Open@0 the@0.4 um@0.7 menu@1')); return near(a.words[2].t0, 1) && a.coverage === 1; }],
+    ['Japanese is split into words by a segmenter, not by spaces: 設定を開く。', () => { const w = splitWords('設定を開く。', 'ja'); return w.length >= 2 && w[0] === '設定' && !w.some((x) => /。/.test(x)); }],
+    ['  and a word of it is found by its letters', () => { const a = alignWords('設定を開く。', heard('設定@0 を@0.4 開く@0.6'), 'ja'); return a.words[0].w === '設定' && near(a.words[0].t0, 0) && near(a.words[2].t0, 0.6); }],
+    ['text with spaces is still split on them', () => splitWords('Open the menu', 'en').join('|') === 'Open|the|menu'],
+    ['a WAV\'s length is read from its data chunk, not from a 44-byte header', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'words-selftest-')), f = join(dir, 'a.wav'), data = Buffer.alloc(32000), h = Buffer.alloc(12);
+      h.write('RIFF', 0); h.writeUInt32LE(0, 4); h.write('WAVE', 8);
+      const fmt = Buffer.alloc(24); fmt.write('fmt ', 0); fmt.writeUInt32LE(16, 4); fmt.writeUInt16LE(1, 8); fmt.writeUInt16LE(1, 10); fmt.writeUInt32LE(16000, 12); fmt.writeUInt32LE(32000, 16); fmt.writeUInt16LE(2, 20); fmt.writeUInt16LE(16, 22);
+      const list = Buffer.alloc(8 + 1024); list.write('LIST', 0); list.writeUInt32LE(1024, 4);
+      const d = Buffer.alloc(8); d.write('data', 0); d.writeUInt32LE(32000, 4);
+      writeFileSync(f, Buffer.concat([h, fmt, list, d, data])); const t = wavSeconds(f, 16000); rmSync(dir, { recursive: true, force: true }); return t === 1;
+    }],
     ['no words heard gives times for all, in order', () => { const a = alignWords('a b c', []); return a.words.length === 3 && a.words.every((w) => Number.isFinite(w.t0)); }],
     ['refine: a start in the silence before a word moves onto its sound', () => { const x = Int16Array.from({ length: 2 * RATE }, (_, i) => burst(0.5, 0.8)(i)), r = refine([{ w: 'a', t0: 0.2, t1: 0.9 }], x); return near(r[0].t0, 0.5) && near(r[0].t1, 0.8); }],
     ['refine: a start already in sound does not move', () => { const x = Int16Array.from({ length: 2 * RATE }, (_, i) => burst(0, 1)(i)), r = refine([{ w: 'a', t0: 0.3, t1: 0.9 }], x); return near(r[0].t0, 0.3); }],
@@ -199,14 +232,14 @@ function main() {
       const lines = todo.map((t, i) => {
         const wav = join(scratch, `${i}.wav`), r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', t.wav, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav], { encoding: 'utf8' });
         if (r.status !== 0) stop(3, `ffmpeg cannot read ${t.wav}: ${r.stderr}`);
-        t.dur = +((statSync(wav).size - 44) / 2 / 16000).toFixed(3); // the recording's seconds, which narrate.mjs checks the words against
+        t.dur = wavSeconds(wav, 16000); // the recording's seconds, which narrate.mjs checks the words against
         return { wav, lang, text: t.text };
       });
       const res = join(scratch, 'out.json'), err = runWords(py, { engine, model: repo, out: res, lines });
       if (err) stop(3, err);
       const heard = JSON.parse(readFileSync(res, 'utf8'));
       todo.forEach((t, i) => {
-        const a = alignWords(t.text, heard[i].words);
+        const a = alignWords(t.text, heard[i].words, lang);
         steps[t.name] = { key: t.key, rec: createHash('sha1').update(readFileSync(t.wav)).digest('hex'), say: t.text, dur: t.dur, heard: heard[i].text, coverage: +a.coverage.toFixed(3), words: refine(a.words, pcm(t.wav)) };
       });
     } finally { rmSync(scratch, { recursive: true, force: true }); }
