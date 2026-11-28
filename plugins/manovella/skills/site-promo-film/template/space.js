@@ -43,13 +43,12 @@
  *                           front, positive round to its right; pitch up from the horizon; fov vertical.
  *                           scripts/blender.mjs render --pose takes the same four numbers.
  * SPACE.sequence(name) → Promise<seq>   a hero shot rendered by blender.mjs (<script src="<name>/sequence.js">
- *                           first). In an async seek(t): `await seq.prepare(t)`, then seq.draw(ctx, t, { x, y, w,
- *                           h, loop, alpha }) draws frame floor(t × fps) in ctx's transform; seq.duration is its
- *                           seconds. Only that frame and the three after it are held: the rest is on disk
- *                           until its time comes, and a frame drawn without being awaited is refused, never
- *                           replaced by another (render.mjs awaits seek; name the folder in
- *                           PROMO_META.inputs, so a resumed render knows its frames). Its motion blur is
- *                           Blender's, inside each picture: render it at the film's fps and shutter.
+ *                           first): seq.draw(ctx, t, { x, y, w, h, loop, alpha }) draws frame floor(t × fps) in
+ *                           ctx's transform, seq.duration its seconds. Its motion blur is Blender's, inside
+ *                           each picture: render it at the film's fps and shutter. Every frame is loaded up
+ *                           front: Chrome keeps them as PNGs and decodes on the draw, about 1.4 MB a 1080p frame
+ *                           held, flat however often it plays (464 MB at 240 frames); a window of frames or
+ *                           decoding ahead measured worse (up to 400 MB and an async seek; 670 to 800 MB).
  * SPACE.gpu()               what draws WebGL here, as the browser names it (a GPU, or SwiftShader in software)
  *
  * How it stays a film:
@@ -307,48 +306,19 @@
   async function sequence(name, o = {}) {
     const s = typeof name === 'string' ? (window.SPACE_SEQUENCES || {})[name] : name;
     if (!s) throw new Error(`space: no sequence '${name}': load its script first, <script src="${name}/sequence.js"></script> (scripts/blender.mjs render writes it)`);
-    const dir = o.dir ?? `${s.name}/`, AHEAD = 3;
-    // The frame of the moment and the AHEAD after it are held, in as many <img> as that, each given its
-    // next frame when the window moves on: a frame behind the window is let go at once, with no garbage
-    // collection to wait for. Chrome decodes a frame when it is drawn and keeps what it decoded in a cache
-    // of its own, bounded. Measured (the renderer process, resident; 1920x1080 frames drawn in order):
-    // 126 MB at ready whatever the length, where every frame loaded up front was 192 MB for 60 frames and
-    // 464 MB for 240. Once drawn, Chrome's cache keeps some of what it loaded, up to about 400 MB (60
-    // frames: 193 after a pass, 373 after four; 240 frames: 382, then 407), where up front stayed at 196
-    // and 468: more for two seconds played over and over, less from about seven seconds on. Asked to
-    // decode ahead (img.decode(), or an ImageBitmap closed on leaving), the page kept every frame's 8 MB
-    // until a collection that did not come: 670 MB after one pass of 60 frames, 800 after two.
-    const slots = Array.from({ length: AHEAD + 1 }, () => ({ img: new Image(), i: -1, done: false, ready: null, settle: null }));
+    const dir = o.dir ?? `${s.name}/`;
+    // every frame loaded before the page is ready, so seq.draw is as synchronous as the rest of seek(t).
+    // Chrome keeps them as PNGs and decodes one when it is drawn: what that costs is in the header.
+    const load = (src) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error(`space: ${src} of the sequence '${s.name}' is missing`)); i.src = src; });
+    const frames = await Promise.all(Array.from({ length: s.frames }, (_, i) => load(`${dir}${String(i + 1).padStart(4, '0')}.png`)));
     const at = (t, loop) => { const i = Math.floor(t * s.fps + 1e-6); return loop ? ((i % s.frames) + s.frames) % s.frames : clamp(i, 0, s.frames - 1); };
-    const holding = (i) => slots.find((h) => h.i === i);
-    const prepare = (t, { loop = false } = {}) => {
-      const i = at(t, loop), keep = [];
-      for (let k = 0; k <= AHEAD; k++) { const j = loop ? (i + k) % s.frames : i + k; if (j < s.frames && !keep.includes(j)) keep.push(j); }
-      for (const j of keep) {
-        if (holding(j)) continue;
-        const h = slots.find((x) => !keep.includes(x.i)), src = `${dir}${String(j + 1).padStart(4, '0')}.png`;
-        h.settle?.(); // whoever still waited for the frame it held: answered, and its draw will say the frame is gone
-        h.i = j; h.done = false;
-        h.ready = new Promise((ok, ko) => {
-          h.settle = ok;
-          h.img.onload = () => { h.done = true; ok(); };
-          h.img.onerror = () => ko(new Error(`space: ${src} of the sequence '${s.name}' is missing, or not a picture`));
-          h.img.src = src; // the frame it held before is let go here
-        });
-        h.ready.catch(() => {}); // said to whoever awaits this frame, not to the console as a promise nobody held
-      }
-      return holding(i).ready;
-    };
-    await prepare(0); // the first frame, before the page is ready
     return {
-      ...s, duration: s.frames / s.fps, at, prepare,
+      ...s, duration: s.frames / s.fps, at,
       draw(ctx, t, d = {}) {
-        const i = at(t, d.loop), h = holding(i), w = d.w ?? s.width, hh = d.h ?? s.height;
-        // never another frame in its place: that would be a film that differs from one render to the next
-        if (!h || !h.done) throw new Error(`space: frame ${i + 1} of the sequence '${s.name}' is not loaded: in seek(t), \`await seq.prepare(t)\` before seq.draw (an async seek: render.mjs awaits it)`);
+        const img = frames[at(t, d.loop)], w = d.w ?? s.width, h = d.h ?? s.height;
         ctx.save();
         ctx.globalAlpha *= d.alpha ?? 1;
-        if (window.FILM) window.FILM.draw(ctx, h.img, d.x ?? 0, d.y ?? 0, w, hh); else ctx.drawImage(h.img, d.x ?? 0, d.y ?? 0, w, hh);
+        if (window.FILM) window.FILM.draw(ctx, img, d.x ?? 0, d.y ?? 0, w, h); else ctx.drawImage(img, d.x ?? 0, d.y ?? 0, w, h);
         ctx.restore();
       },
     };

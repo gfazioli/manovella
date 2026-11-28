@@ -883,12 +883,10 @@ picture (`blender.mjs render`). The first is the default; the second is for what
   bounces, a simulation, a depth of field. `node blender.mjs render <model|scene.blend> src/<name>
   --fps <the film's> --shutter <the film's> --size <WxH> --seconds <s>` writes `src/<name>/0001.png…`
   with alpha and `sequence.js`; the page loads that script, then
-  `const HERO = await SPACE.sequence('<name>')` in `window.ready`, and in an `async` `seek`:
-  `await HERO.prepare(t - t0)`, then `HERO.draw(ctx, t - t0, { x, y, w, h })`, in the context's own
-  transform, like a picture. Only the frame of the moment and the three after it are held (126 MB of
-  the page at ready, whatever the shot's length), so the frame must be awaited before it is drawn;
-  `render.mjs` awaits `seek`. Name the folder in `PROMO_META.inputs` (`['<name>']`), so `RESUME=1`
-  knows its frames.
+  `const HERO = await SPACE.sequence('<name>')` in `window.ready` and `HERO.draw(ctx, t - t0, { x, y, w, h })`
+  in `seek`, in the context's own transform, like a picture. Every frame is loaded before the page
+  is ready: about 1.4 MB of the page a 1920×1080 frame (464 MB at 240 frames), flat however often
+  it plays.
   - A model gets a stage of its own (a camera at `--pose yaw,pitch,dist,fov`, the numbers
     `SPACE.orbit` takes; a studio light; a ground that only catches the shadow; a turntable); a
     `.blend` is rendered through its own camera, lights and animation. `--tint Accent=#RRGGBB` as
