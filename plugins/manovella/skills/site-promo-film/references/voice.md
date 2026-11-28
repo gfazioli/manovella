@@ -87,7 +87,7 @@ in words: for an English film, never propose one and never name one to download.
    Whisper (base) hear each recording, matches what it heard to the step's sentence letter by
    letter and writes `words: [{ w, t, end }]` beside each step's `t` in `narration.js` (it runs
    `narrate.mjs` again). `FILM.word(NARRATION, 'open', 'menu')` is the film second that word starts
-   (a third argument picks the n-th when it is said twice; a number is the word's index), and in
+   (a word said twice takes a fourth argument, counted from 0: `FILM.word(NARRATION, 'open', 'menu', 1)` is the second "menu"; a number in place of the word is its index in the sentence), and in
    `FILM.narrated`'s `make(step)` `step.word('menu')` is the same second in the scene's own time,
    as `step.at` is the sentence's. Measured on Kokoro's own word times (English, 41 words): the
    start is within a median 30 ms, 60 ms at the 90th percentile, 127 ms at the worst; read the

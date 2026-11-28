@@ -59,7 +59,7 @@ Read this (§7) when a render fails or is resumed, for another format (HEVC, Pro
 ## The checks
 
 - **`seekcheck` catches state carried between frames.** It draws frame k on a fresh page and again on a page
-  that has just drawn frame k-1, at 12 frames (the checkpoints first, then evenly spread; `seekcheck 30`
+  that has just drawn frame k-1, at up to 12 distinct frames (the checkpoints first, then evenly spread; `seekcheck 30`
   for more), and fails below 100 dB PSNR (`SEEK_DB`): a scratch canvas carried between frames measured
   77.7 dB. The grain is in, being a function of the frame. `motioncheck.mjs` is the check on stills' blind
   side: a film can pass every still and hold one picture for ten seconds (§3's dead time).
@@ -140,7 +140,7 @@ Read this (§7) when a render fails or is resumed, for another format (HEVC, Pro
 ## The finished file
 
 - **The file is probed when it is written**: its size, its frames,
-  its length within a frame, its BT.709 tags, its sound when `AUDIO` was given. A file that does not
+  its length within one frame plus 0.02 s, its BT.709 tags and, when `AUDIO` was given, its sound (a GIF has neither). A file that does not
   match fails the render with what is wrong, the chunks kept: before this a chunk cut short
   (measured: 73 frames of 120 after a truncated chunk and `RESUME=1`) gave a short film and exit 0.
   `RESUME=1` now counts the frames of every chunk it would reuse and renders a short or unreadable

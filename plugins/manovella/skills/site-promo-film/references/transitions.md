@@ -20,7 +20,7 @@ no backdrop. README.md has the twenty-four in pictures.
     into the next, its front lit in the accent).
 - **The shader kinds** (`FILM.GL_TRANSITIONS`: `whip`, `zoomblur`, `liquid`, `ripple`,
   `halftone`, `flip`, `cube`, `page`) share one WebGL2 context a page, made at the first frame
-  that needs it: one of Chrome's sixteen (§5), whatever their number. Their frames cost about
+  that needs it: one of Chrome's sixteen (§7), whatever their number. Their frames cost about
   twice a 2D cut's (the same half second of `reel.html`, 48 subframes: 93 s with `cube`, 50 s
   with `push`) and nothing outside the cut. What `flip` and `cube` uncover is transparent: give
   the timeline an `under` (the backdrop) or the transition a `bg`, or it is black.

@@ -78,7 +78,8 @@ Then **one storyboard** on the beat grid when the product has a kit (the style i
 only the content is a choice), **three** when this is its first film. Each is written in numbers,
 with the film's BANNED list and its DONE list (site-promo-film §0, *The brief and the storyboards,
 in numbers*); a release film's DONE adds two: every string on screen hits `git grep -nF` at the ref
-(§2), and `clickcheck.mjs` exits 0 (§3b). Wait for a go.
+(§2), and `clickcheck.mjs` exits 0 (§3b). Its BANNED list never holds the kit's look, type or
+version card: a series keeps them (§5) and varies the format (§3). Wait for a go.
 
 ## 2 — Source: the app, at the ref
 

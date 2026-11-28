@@ -177,7 +177,9 @@ the brief back, and write every storyboard, with:
 - **The type**: each headline's words, its size in px (the phone minimum is `9 × width / 390`, §3)
   and its time on screen against `0.3 s × words + 0.5 s`.
 - **BANNED**, a list for this film: §3's bans, what the user ruled out, and what the product's
-  previous film used (its format, its transition family, its look: §2).
+  previous film used (§2): its format and its transition family, and for a promo its look. A
+  release film keeps its kit's look, type and version card (release-film §5): they are never on
+  its list.
 - **DONE**, the checks this film must pass, each with its number. One that does not apply is left
   out, with the reason:
 
@@ -186,11 +188,11 @@ the brief back, and write every storyboard, with:
   | `layoutcheck.mjs` | exit 0: every headline inside the safe area (5 % of the short side), at least 9 pt on a phone 390 pt wide (45 px in a 1920-wide film, 25 px in a 1080-wide one), contrast 3:1 (4.5:1 under 24 px), up `0.3 s × words + 0.5 s`, across no mark; the product at least 170 px wide at 1080p. A 9:16 cut also keeps them out of the bands Reels and Shorts both cover: at 1080×1920 the top 269 px (14 %), the bottom 672 px (35 %), 48 px on the left, 65 px (6 %) on the right; a band only one of them covers is a warning (both platforms' numbers: its header) |
   | `motioncheck.mjs` | exit 0: no unplanned hold over 1.5 s, every planned move a spike |
   | `clickcheck.mjs`, a film with a cursor | exit 0: at each click the clicked point under 5 px/s on screen, the cursor under 2 pt of travel in the 0.4 s before the press and the 0.2 s after it |
-  | `render.mjs seekcheck` | 12 frames, each 100 dB PSNR or more, cold against after the frame before |
+  | `render.mjs seekcheck` | up to 12 distinct frames (the checkpoints first), each 100 dB PSNR or more, cold against after the frame before |
   | `render.mjs loopcheck`, a loop | PSNR inf |
   | the beat check, a track with a beat | `AUDIO=<track> AUDIO_AT=<s> PAGE=<page> node render.mjs beats` exits 0 and prints `the page's N beats land on the track's (…), within M ms`, N above 0 and M 35 or under. Exit 1 is a miss; exit 2 is nothing measured (no `AUDIO`, no `beats.mjs` beside it, a page with no `B(n)`, a track with no beat), never a pass |
   | the reviewer (§6b) | every finding fixed, or answered in one line |
-  | the finished file (§7) | `render.mjs video` ends with its `checked:` line, the file read back: the size asked for; a video's frames exactly `round(TO × fps) − round(FROM × fps)` (the whole film: `round(duration × fps)`), a GIF's `round(seconds × GIF_FPS)` within one (`GIF_FPS` is 30 unless set); the length within a frame; BT.709 tags, except a GIF; `yuv420p` in an H.264 .mp4 (`yuv444p` with `CHROMA=444`); alpha with `ALPHA=1`; sound when `AUDIO` was given. Then three to five frames pulled from the file and one at every click time, looked at; `deliver.mjs --for x` exit 0 for a film that goes to X (§8) |
+  | the finished file (§7) | `render.mjs video` ends with its `checked:` line, the file read back: the size asked for; a video's frames exactly `round(TO × fps) − round(FROM × fps)` (the whole film: `round(duration × fps)`), a GIF's `round(seconds × GIF_FPS)` within one (`GIF_FPS` is 30 unless set); the length within one frame plus 0.02 s; BT.709 tags, except a GIF; `yuv420p` in an H.264 .mp4 (`yuv444p` with `CHROMA=444`); alpha with `ALPHA=1`; sound when `AUDIO` was given, except a GIF. Then three to five frames pulled from the file and one at every click time, looked at; `deliver.mjs --for x` exit 0 for a film that goes to X (§8) |
 
 A storyboard's rows, here at 60 fps and 120 BPM (30 frames a beat), with an invented headline:
 
@@ -240,7 +242,7 @@ and the template and helpers it is built from.
 - **Three storyboards, three formats.** Not three pacings of one idea.
 - **Look at the product's previous films first** (its kit): the next one uses a format, a
   transition family and a look that film did not. A series should look like one show, not
-  one episode.
+  one episode. A release film keeps its kit's look (release-film §5) and varies the format.
 - **A signature move per film**, taken from the product's own UI: its quota bar filling,
   its topology drawing, its diff opening. It is what makes the film this product's, and
   no preset gives it.
@@ -518,22 +520,35 @@ Scratch files too (a probe's output, a list, a test still): in the work folder, 
 Whoever built a film has stopped seeing it. After your own checks pass and before the user is asked
 for the go, someone who did not build it reviews it against the brief.
 
-- **Make the draft**, from `src/`: `PREVIEW=1 node render.mjs video ../<name>-draft.mp4` (§2b). A
-  transparent film has no .mp4 (`ALPHA=1` takes a `.mov` or a `.webm`, §7):
-  `ALPHA=1 PREVIEW=1 node render.mjs video ../<name>-draft.webm`. Below, `<draft>` is that file.
-  The motion graph is `motion.png`, which `motioncheck.mjs` wrote beside the page (§6).
+- **Make the draft**, from `src/`, of the film's own page and cut, with its sound, as the final
+  render will have them:
+  `PAGE='<page>#<cut>' AUDIO=<track> AUDIO_AT=<s> PREVIEW=1 node render.mjs video ../<name>-draft.mp4`
+  (§2b). Without `PAGE`, `render.mjs` draws `promo.html`: name the film's page (`reel.html`,
+  `space.html`, `release.html`) and the hash of its cut and look (`release.html#square`), one
+  draft a cut. Leave `AUDIO` and `AUDIO_AT` out of a silent film, and add `AUDIO_LUFS` or
+  `AUDIO_NORM` when the final has them. A transparent film has no .mp4 (`ALPHA=1` takes a `.mov`
+  or a `.webm`, §7): the same line with `ALPHA=1` and `../<name>-draft.webm`. Below, `<draft>` is
+  that file. The motion graph is `motion.png`, which `motioncheck.mjs` wrote beside the page (§6).
 - **Pull the draft's frames**, for a reviewer that cannot play a video. From the work folder
   (`<name>-work/`, where the draft is), into a folder made first, since ffmpeg does not make it:
   `mkdir -p review/draft-frames && ffmpeg -i <draft> -vf fps=2 review/draft-frames/%03d.png`.
   For a transparent film's `.webm`, `ffmpeg -c:v libvpx-vp9 -i <draft> …`: ffmpeg's own VP9
   decoder drops the alpha, and the frames come out opaque.
-- **The reviewer receives** only these. `review/review.txt` (in a folder, and a `.txt`: a loose
-  file at the top of the work folder stops `trash`, `references/delivery.md`): the brief as it was said back, with its
-  BANNED and DONE lists (§0), the storyboard that was picked, the paths of the files below from
-  the work folder, and the question "review this film against this brief and say what you would
-  change". The contact sheet, and for a vertical cut the phone sheet (`contact.mjs … --phone`);
-  `motion.png`; `<draft>` and `review/draft-frames/`; the checks' output. Not the page's source,
-  and not your notes or conclusions.
+- **Write `review/review.txt`** (in a folder, and a `.txt`: a loose file at the top of the work
+  folder stops `trash`, `references/delivery.md`). It is all the reviewer receives, so it says
+  what to return. Not the page's source, and not your notes or conclusions:
+
+  ```
+  You did not build this film. Review it against its brief, and change nothing.
+  BRIEF: <the brief as it was said back, with its BANNED and DONE lists>
+  STORYBOARD: <the rows of the one that was picked>
+  FILES, from this folder: <the contact sheet; a vertical cut's phone sheet; motion.png; the draft;
+    review/draft-frames/; the checks' output>
+  RETURN, and nothing else:
+  1. Findings, one a line: the time in seconds, or the still's name | the line of the brief or
+     the BANNED entry it goes against, quoted | the change you would make.
+  2. Every row of the storyboard: met or not met, and the time you looked at.
+  ```
 - **Who**: in Claude Code, a fresh subagent whose prompt is `review/review.txt`. In Codex, a fresh
   session that can change nothing; the work folder is not a git repository, which `codex exec`
   refuses without its flag:
@@ -541,9 +556,6 @@ for the go, someone who did not build it reviews it against the brief.
   In another agent without subagents, a new session started in the work folder with that file and
   nothing of this conversation. Where none can run, the user, given the same files and the same
   question.
-- **The reviewer returns** a list: each finding with its time or its still, the line of the brief
-  or the BANNED entry it goes against, and the change it would make; then each row of the
-  storyboard, met or not.
 - **The builder fixes or argues**: each finding is fixed (then the stills and the checks again) or
   answered in one line with why it stays. Show the user the findings and the answers with the
   contact sheet (§6), and wait for the go.
@@ -569,7 +581,7 @@ GIF, a 4:4:4 master, alpha), to set the shutter, and before changing the workers
   Never raise the workers or switch the governor off unless the user asks; `QOS=background` for the
   coolest long master. Cool, a render takes about three times longer than at full speed.
 - **`loopcheck` must print PSNR inf** (a film with `loop = false` passes by saying so), and
-  **`seekcheck` fails below 100 dB PSNR** at 12 frames (`seekcheck 30` for more): the page carries
+  **`seekcheck` fails below 100 dB PSNR** at up to 12 distinct frames (`seekcheck 30` for more): the page carries
   state between frames. `motioncheck.mjs` is the check on stills' blind side: a film can pass every
   still and hold one picture for ten seconds (§3's dead time).
 - **A capture fails, and draws nothing wrong**, when the page lost a WebGL context (Chrome keeps 16
@@ -589,8 +601,8 @@ GIF, a 4:4:4 master, alpha), to set the shutter, and before changing the workers
   track that drifts: `--out src/beats.js` and `FILM.beats`). Every `render.mjs video` with
   `AUDIO=<track>` first measures the page's `B(n)` against the track's beats; `render.mjs beats`
   does only that: exit 1 when they miss (35 ms), 2 when nothing was measured.
-- **The file is probed when it is written**: its size, its frames, its length within a frame, its
-  BT.709 tags (not a GIF's), its sound when `AUDIO` was given. A file that does not match fails the render with
+- **The file is probed when it is written**: its size, its frames, its length within one frame
+  plus 0.02 s, its BT.709 tags and, when `AUDIO` was given, its sound (a GIF has neither). A file that does not match fails the render with
   what is wrong, the chunks kept.
 - Then **extract three to five frames from the mp4 and look at them** — a clean render log proves
   nothing about the picture. **Pull one at every click time too**: a still at the exact time
