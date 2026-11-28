@@ -38,6 +38,7 @@ const CORE = `WebGLRenderer Scene Group Object3D Mesh PerspectiveCamera Orthogra
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'manovella', 'skills', 'site-promo-film', 'template', 'three');
 const check = process.argv.includes('--check');
 const run = (cmd, args, cwd) => {
+  // npm and npx are .cmd files on Windows, which only a shell runs: so no argument here may need quoting
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32' });
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')}: ${r.error?.message || r.stderr || 'exited ' + r.status}`);
   return r.stdout;
@@ -59,8 +60,10 @@ try {
   ].join('\n'));
   const banner = `/* three.js ${VERSION} (r${VERSION.split('.')[1]}), https://threejs.org — MIT, Copyright 2010-2026 three.js authors: see LICENSE beside this file. Built by scripts/vendor-three.mjs of the Manovella repository: a classic script that sets THREE, with GLTFLoader and RoomEnvironment. */`;
   run('npx', ['--yes', `esbuild@${ESBUILD}`, 'entry.mjs', '--bundle', '--format=iife', '--global-name=THREE', '--minify', '--target=es2022',
-    '--legal-comments=none', '--log-level=warning', `--banner:js=${banner}`, '--outfile=three.min.js'], work);
-  const built = readFileSync(join(work, 'three.min.js'));
+    '--legal-comments=none', '--log-level=warning', '--outfile=three.min.js'], work);
+  // the banner is put on here, not by esbuild's --banner:js: its spaces and its /* */ did not survive the
+  // shell Windows needs for npx. The file is the one esbuild made with it, byte for byte (--check).
+  const built = Buffer.concat([Buffer.from(banner + '\n'), readFileSync(join(work, 'three.min.js'))]);
   if (check) {
     const have = readFileSync(join(OUT, 'three.min.js'));
     const same = built.equals(have) && readFileSync(join(work, 'package', 'LICENSE')).equals(readFileSync(join(OUT, 'LICENSE')));
