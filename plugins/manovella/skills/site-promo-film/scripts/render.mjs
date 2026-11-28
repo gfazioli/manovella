@@ -75,8 +75,9 @@
 //   HEVC=1       an .mp4 as H.265 10-bit (tagged hvc1, so QuickTime and Safari play it) instead of H.264
 //   CHROMA=444   an .mp4 as H.264 High 4:4:4 Predictive (yuv444p), or PROMO_META.chroma = 444: thin coloured text
 //                and UI strokes keep the colour 4:2:0 averages away. Our capture is lossless, so only the last
-//                conversion changes. A MASTER, not a deliverable: QuickTime, Safari, most hardware decoders and
-//                the platforms' own players refuse or re-encode 4:4:4 H.264 (README.md, "A 4:4:4 master").
+//                conversion changes. A MASTER, not a deliverable: hardware decoders and the platforms' own players
+//                refuse or re-encode 4:4:4 H.264 (AVFoundation and Chrome on an Apple Silicon Mac do play it:
+//                README.md, "A 4:4:4 master").
 //                .mp4 and H.264 only (HEVC=1 and the other formats are refused). The finished file's pixel
 //                format is checked against it: yuv444p when asked, yuv420p otherwise.
 //   ALPHA=1      a transparent background, for a film laid over other footage in an editor: the page
@@ -998,7 +999,7 @@ try {
       if (Number(/YMIN=(\d+)/.exec(a.stdout)?.[1]) === 255) console.log('warning: ALPHA=1, but its first frame is opaque all over: does the page draw its backdrop? (#look=transparent draws none)');
     }
     if (bad.length) throw new Error(`${out} is not what was asked: ${bad.join('; ')}. The chunks are kept in ${segDir}; if one of them is at fault, RESUME=1 would reuse it: render again without it`);
-    console.log(`checked: ${v.width}x${v.height}, ${n} frames, ${got.duration.toFixed(2)} s${gif ? '' : ', BT.709'}${ALPHA ? ', with alpha' : ''}${withAudio ? ', with sound' : ''}${CHROMA444 ? ', 4:4:4 (a master: QuickTime and Safari will not play it)' : ''}`);
+    console.log(`checked: ${v.width}x${v.height}, ${n} frames, ${got.duration.toFixed(2)} s${gif ? '' : ', BT.709'}${ALPHA ? ', with alpha' : ''}${withAudio ? ', with sound' : ''}${CHROMA444 ? ', 4:4:4 (a master: deliver the default 4:2:0 file)' : ''}`);
     if (process.env.KEEP !== '1') rmSync(segDir, { recursive: true, force: true });
     console.log(`done in ${((Date.now() - started) / 1000).toFixed(0)}s → ${out}${reused ? ` (${reused} of ${chunks.length} chunks reused)` : ''}`);
     if (heat.peak != null) console.log(`heat: peak ${heat.peak} ${heat.unit}, workers held ${(heat.held / 1000).toFixed(0)}s`);
