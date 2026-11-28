@@ -27,6 +27,9 @@
 // Each subframe also gets a subpixel offset, opts.jitter = [dx, dy], on a stratified grid, which a
 // page with film.js's STAGE applies to everything it draws: the blend that averages the subframes
 // is then an antialias as well (text and rasters stop stepping in slow moves). JITTER=0 turns it off.
+// A video's subframes also get opts.frame, the moment of the output frame they belong to (f / fps): what
+// is a picture a frame (a rendered sequence: space.js) is picked by it, not by the subframe's own time,
+// which a shutter that opens before the frame puts in the frame before for half of them.
 // SHUTTER (or PROMO_META.shutter), in degrees, is how much of each frame's interval its subframes
 // cover: 360 (the default) all of it, the smoothest blur; 180 a film camera's half, crisper moves
 // with a cinema cadence; 0 one moment per frame, antialiased but without motion blur.
@@ -798,7 +801,7 @@ try {
     // the pixels. A resumed render with any of them different would splice two films together.
     const manifest = join(segDir, 'manifest.json');
     const prior = process.env.RESUME === '1' && existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : null;
-    const refuse = () => new Error('RESUME=1, but the page, its scripts, a file it loads or the settings changed since those chunks: run without RESUME');
+    const refuse = () => new Error('RESUME=1, but the page, its scripts, a file it loads, the settings or what draws its WebGL (a GPU, GL=software) changed since those chunks: run without RESUME');
     // the fast frames, a '1' or '0' each: a resumed render's own, so its chunks match, or measured now.
     // A resume that cannot match is refused before the measuring, not after it
     if (prior && (prior.F0 !== F0 || prior.F1 !== F1 || (ADAPT && prior.fast == null))) throw refuse();
@@ -837,7 +840,10 @@ try {
       for (const f of filesUnder(at).filter((x) => !hashed.has(x))) { h.update(beside(f)); h.update(readFileSync(f)); hashed.add(f); }
     }
     // the shutter and its phase only when they are not the default: chunks rendered before they existed are still good
-    h.update(JSON.stringify({ PAGE_HASH, SUB, JITTER: !!JITTER, ...(SHUTTER !== 360 && { SHUTTER }), ...(PHASE && { PHASE }), ...(ADAPT && { SUB_FAST, fast }), ...(ALPHA && { ALPHA }), F0, F1, CHUNKF, META }));
+    // what drew the chunks: GL=software, and what draws the page's WebGL. A stopped render resumed in the other
+    // mode would splice a GPU's frames with software's, 51 to 62 dB apart. (Chunks of a page with WebGL kept
+    // before this was in the key are refused once.)
+    h.update(JSON.stringify({ PAGE_HASH, SUB, JITTER: !!JITTER, ...(SHUTTER !== 360 && { SHUTTER }), ...(PHASE && { PHASE }), ...(ADAPT && { SUB_FAST, fast }), ...(ALPHA && { ALPHA }), ...(process.env.GL === 'software' && { GL: 'software' }), ...(DRAWS && { DRAWS }), F0, F1, CHUNKF, META }));
     const key = h.digest('hex').slice(0, 16);
     if (prior) {
       if (prior.key !== key) throw refuse();
@@ -923,7 +929,7 @@ try {
           for (let f = c.f0; f < c.f1; f++) {
             while (heat.hot) await sleep(500); // between frames only: a frame's subframes stay together
             for (let s = 0; s < n; s++) {
-              const buf = await shot(page, subT(f, s, n), J ? { jitter: J[s] } : {});
+              const buf = await shot(page, subT(f, s, n), { ...(J && { jitter: J[s] }), frame: f / FPS });
               // a subframe at another size never reaches the blend
               const [pw, ph] = pngSize(buf);
               if (pw !== META.width || ph !== META.height) throw new Error(`a subframe came out ${pw}x${ph}, not ${META.width}x${META.height}: RESUME=1 keeps the finished chunks`);
