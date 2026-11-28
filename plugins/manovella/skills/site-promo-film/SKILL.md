@@ -1051,7 +1051,7 @@ node deliver.mjs <delivery> ../<name>.mp4 ../<name>-square.mp4 \
   other frame), the audio re-encoded through a two-pass loudnorm aimed at -14 LUFS and -3 dBTP
   (AAC raises the peak: a render aimed at -1.5 measured -1.8), every other stream (subtitles,
   chapters) carried over, the video otherwise copied. The copy is measured against every limit and
-  that decides. The render's own file is never touched. A resolution, shape, bitrate, length or
+  that decides, and it is moved into place only once it passes. What Manovella never makes is refused by name, not repaired: more than one audio stream, non-square pixels, colour not tagged BT.709 on a frame-rate repair, data or extra video streams. The render's own file is never touched. A resolution, shape, bitrate, length or
   size over the limit takes a new render (`SCALE=`, a range). X GIF: at most 15 MB, 1280x1080,
   350 frames and 300 million pixels in all (`GIF_W`, `GIF_FPS`, `FROM`/`TO` bring one under); a
   GIF is what the file holds, not its extension. The targets are a table in `deliver.mjs`

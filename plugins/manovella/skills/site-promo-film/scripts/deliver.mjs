@@ -170,7 +170,7 @@ const hasAlpha = (v) => /^(yuva|gbrap|rgba|bgra|argb|abgr)/.test(v.pix_fmt || ''
 // ------------------------------------------------------------------ targets
 // What a platform accepts, as rules over what is measured on the file: { label, limit (said), value(f) the number
 // or text shown, ok(f), fix (the setting that meets it, said when it does not) }. f is measure()'s answer.
-// A rule marked `audio` or `fps` is one a copy can be fixed for (checkTarget, fixCopy): the rest can only be re-rendered.
+// A rule marked `audio`, `fps` or `copy` (faststart: any remux writes it) is one a copy can be fixed for (checkTarget, fixCopy): the rest can only be re-rendered.
 //
 // X: what `--for x` covers is the ordinary upload to x.com (the compose box, and the apps), at the limits of an account
 // without a paid plan. Read on 2026-11-28 from https://help.x.com/en/using-x/x-videos, "What are the limitations on video
@@ -196,12 +196,12 @@ const TARGETS = {
       { label: 'frame rate', limit: 'at most 40 fps', value: (f) => `${+f.fps.toFixed(3)} fps`, ok: (f) => f.fps <= 40 + 1e-6, fps: true, fix: 'the delivered copy is written at 30 fps (every other frame of a 60 fps film); for a file not delivered: check <file> --for x --fix <out>' },
       { label: 'resolution', limit: 'at least 32x32; at most 1920x1200 (1200x1900 upright)', value: (f) => `${f.width}x${f.height}`,
         ok: (f) => f.width >= 32 && f.height >= 32 && (f.width >= f.height ? f.width <= 1920 && f.height <= 1200 : f.width <= 1200 && f.height <= 1900), fix: 'render at SCALE= a size inside it (a 3840x2160 page at SCALE=0.5), or a smaller page' },
-      { label: 'aspect ratio', limit: '1:2.39 to 2.39:1', value: (f) => `${(f.width / f.height).toFixed(2)}:1`, ok: (f) => f.width / f.height <= 2.39 + 1e-6 && f.height / f.width <= 2.39 + 1e-6, fix: 'a page of another shape (X refuses anything wider than 2.39:1 or taller than 1:2.39)' },
+      { label: 'aspect ratio', limit: '1:2.39 to 2.39:1 as displayed (width x pixel aspect / height)', value: (f) => `${(f.width * f.sar / f.height).toFixed(2)}:1`, ok: (f) => f.width * f.sar / f.height <= 2.39 + 1e-6 && f.height / (f.width * f.sar) <= 2.39 + 1e-6, fix: 'a page of another shape (X refuses anything wider than 2.39:1 or taller than 1:2.39)' },
       { label: 'video bitrate', limit: 'at most 25 Mbps', value: (f) => (f.vbitrate == null ? 'unknown' : `${(f.vbitrate / 1e6).toFixed(1)} Mbps`), ok: (f) => f.vbitrate == null || f.vbitrate <= 25e6, fix: 'a higher CRF in a copy of the encode (render.mjs uses 14), or a lower resolution' },
       { label: 'duration', limit: 'at most 140 s (an account without a paid plan)', value: (f) => `${f.duration.toFixed(1)} s`, ok: (f) => f.duration <= 140 + 1e-6, fix: 'a shorter film or a FROM/TO range; paid plans take longer (X: 4 hours at 1080p), which --for x does not assume' },
       { label: 'file size', limit: 'at most 512 MB (an account without a paid plan)', value: (f) => `${(f.bytes / 1e6).toFixed(1)} MB`, ok: (f) => f.bytes <= 512e6, fix: 'a shorter film or a lower resolution' },
       { label: 'audio codec', limit: 'AAC, when there is sound', value: (f) => f.audio ? f.audio.codec : 'no audio track', ok: (f) => !f.audio || f.audio.codec === 'aac', fix: 'render with AUDIO= to .mp4 (AAC); .webm carries Opus' },
-      { label: 'faststart', limit: 'moov before mdat', value: (f) => (f.faststart === null ? 'not an MP4 or MOV' : f.faststart ? 'moov first' : 'mdat first'), ok: (f) => f.faststart === true, fix: 'ffmpeg -i in.mp4 -c copy -movflags +faststart out.mp4 (render.mjs does it)' },
+      { label: 'faststart', limit: 'moov before mdat', value: (f) => (f.faststart === null ? 'not an MP4 or MOV' : f.faststart ? 'moov first' : 'mdat first'), ok: (f) => f.faststart === true, copy: true, fix: 'ffmpeg -i in.mp4 -c copy -movflags +faststart out.mp4 (render.mjs does it)' },
       { label: 'loudness', limit: '-14 LUFS, within 1 LU', value: (f) => (f.loud ? `${f.loud.I.toFixed(1)} LUFS` : 'no audio'), ok: (f) => !f.audio || (f.loud && Math.abs(f.loud.I + 14) <= 1), audio: true, fix: 'the delivered copy is fixed by itself (deliver --for x); for a file not delivered: check <file> --for x --fix <out>' },
       { label: 'true peak', limit: 'at most -2 dBTP, on the encoded file', value: (f) => (f.loud ? `${f.loud.TP.toFixed(1)} dBTP` : 'no audio'), ok: (f) => !f.audio || (f.loud && f.loud.TP <= -2), audio: true, fix: 'fixed with the loudness: AAC raises the peak a render aims at, so the copy is re-encoded through loudnorm aimed lower' },
     ],
@@ -242,7 +242,10 @@ function measure(file) {
   const gif = v.codec_name === 'gif';
   if (!gif && extname(file).toLowerCase() === '.gif') fail(`${file}: named .gif and holds ${v.codec_name}, not a GIF`);
   const rate = (r) => { const [n, d] = String(r || '0/1').split('/').map(Number); return d ? n / d : n; };
-  const f = { gif, duration: Number(p.format.duration) || 0, vbitrate: Number(v.bit_rate) || (Number(p.format.bit_rate) ? Number(p.format.bit_rate) : null), bytes: statSync(file).size, width: v.width, height: v.height, codec: v.codec_name, profile: v.profile, pix_fmt: v.pix_fmt,
+  const audios = p.streams.filter((x) => x.codec_type === 'audio');
+  if (audios.length > 1) fail(`${file}: ${audios.length} audio streams, and only the first is measured or repaired. Re-export with a single audio track, or deliver without --for`);
+  const sar = (() => { const [n, d] = String(v.sample_aspect_ratio || '1:1').split(':').map(Number); return n > 0 && d > 0 ? n / d : 1; })();
+  const f = { sar, color: { space: v.color_space, primaries: v.color_primaries, trc: v.color_transfer, range: v.color_range }, streams: p.streams.map((x) => x.codec_type), gif, duration: Number(p.format.duration) || 0, vbitrate: Number(v.bit_rate) || (Number(p.format.bit_rate) ? Number(p.format.bit_rate) : null), bytes: statSync(file).size, width: v.width, height: v.height, codec: v.codec_name, profile: v.profile, pix_fmt: v.pix_fmt,
     fps: Math.max(rate(v.avg_frame_rate), rate(v.r_frame_rate)), audio: a ? { codec: a.codec_name } : null, faststart: gif ? null : faststart(file), loud: a ? loudOf(file) : null, frames: null };
   // a GIF's frames, counted by reading its packets (its nb_frames is not in the header): only a GIF's rules ask
   if (gif) f.frames = Number(run('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', file]).stdout.trim()) || Number(v.nb_frames) || 0;
@@ -277,13 +280,24 @@ function fixCopy(file, out, fix, need) {
       const af = `loudnorm=I=${fix.lufs}:TP=${tp}:LRA=${Math.min(50, Math.max(11, Math.ceil(Number(m.input_lra) || 0)))}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000`;
       audio = ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-af', af];
     }
-    const r = run('ffmpeg', ['-y', '-v', 'error', '-i', file, '-map', '0', '-map', '-0:d?', '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy', ...video, ...audio, '-movflags', '+faststart', out], { maxBuffer: 1 << 26 });
+    const r = run('ffmpeg', ['-y', '-v', 'error', '-i', file, '-map', '0', '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy', ...video, ...audio, '-movflags', '+faststart', out], { maxBuffer: 1 << 26 });
     if (r.status !== 0) fail(`${file}: the copy could not be written: ${r.stderr.trim()}`);
     got = need.audio ? loudOf(out) : null;
     if (!need.audio || (got && fix.ok(got))) return got;
     if (got) tp -= Math.max(0.5, got.TP - (fix.tp + 1) + 0.5); // the peak AAC gave back, taken off the aim
   }
   return got;
+}
+/** Why a copy of this file cannot be repaired, in what Manovella never makes: [] when it can. The repair re-encodes the frame
+ *  rate and re-tags the colour as render.mjs writes it, and carries streams over, so it refuses what it would change wrongly. */
+function repairBlockers(f, need) {
+  const why = [];
+  if (Math.abs(f.sar - 1) > 1e-3) why.push(`non-square pixels (sample aspect ${f.sar.toFixed(3)}): re-export with square pixels, or deliver without --for`);
+  if (need.fps && (['space', 'primaries', 'trc'].some((k) => f.color[k] !== 'bt709') || f.color.range === 'pc')) why.push(`colour tagged ${[f.color.space, f.color.primaries, f.color.trc].map((x) => x || 'none').join('/')}${f.color.range === 'pc' ? ', full range' : ''}, not BT.709 limited: re-encoding the frame rate would re-tag it. Re-export as BT.709 (render.mjs does), or deliver without --for`);
+  const n = (t) => f.streams.filter((x) => x === t).length;
+  if (n('data') || n('attachment')) why.push('data or attachment streams the copy would drop: re-export without them, or deliver without --for');
+  if (n('video') > 1) why.push('more than one video stream (a cover picture?): re-export with one, or deliver without --for');
+  return why;
 }
 /** One file against a target: prints each limit with its number. Returns { unmet: [what is not met], file }.
  *  When what fails is only what a copy can be fixed for (loudness and true peak, the frame rate) and `fixTo` names a file,
@@ -295,14 +309,22 @@ function checkTarget(file, target, fixTo = null) {
   const w = Math.max(...rules.map((r) => r.label.length)), res = rules.map((r) => ({ r, ok: r.ok(f) })), failed = res.filter((x) => !x.ok);
   for (const { r, ok } of res) console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${r.label.padEnd(w)}  ${String(r.value(f)).padEnd(16)} (limit: ${r.limit})${ok ? '' : `\n        to meet it: ${r.fix}`}`);
   const need = { audio: failed.some((x) => x.r.audio), fps: failed.some((x) => x.r.fps) };
-  if (fixTo && target.fix && failed.length && failed.every((x) => x.r.audio || x.r.fps) && (f.audio || !need.audio)) {
+  const mine = () => failed.map(({ r }) => `${basename(file)}: ${r.label} ${r.value(f)}, ${r.limit}`);
+  if (fixTo && target.fix && failed.length && failed.every((x) => x.r.audio || x.r.fps || x.r.copy) && (f.audio || !need.audio)) {
+    const blockers = repairBlockers(f, need);
+    if (blockers.length) return { unmet: [...mine(), ...blockers.map((b) => `${basename(file)}: cannot be repaired: ${b}`)], file };
     console.log(`  fixing the copy: ${[need.audio && `audio through loudnorm to ${target.fix.lufs} LUFS (peak aimed at ${target.fix.tp} dBTP)`, need.fps && `video re-encoded at ${target.fix.fps} fps`].filter(Boolean).join(', ')}; every other stream carried over, ${basename(file)} untouched`);
-    fixCopy(file, fixTo, target.fix, need);
-    const g = measure(fixTo), again = rules.map((r) => ({ r, ok: r.ok(g) }));
+    // written under a name of its own and moved into place only once it passes: a copy that fails is never left where the
+    // wanted one goes (it would also block the next try)
+    const tmp = join(dirname(fixTo), `.${basename(fixTo, extname(fixTo))}.fixing${extname(fixTo)}`);
+    fixCopy(file, tmp, target.fix, need);
+    const g = measure(tmp), again = rules.map((r) => ({ r, ok: r.ok(g) }));
     for (const { r, ok } of again.filter((x) => failed.some((y) => y.r === x.r) || !x.ok)) console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${r.label.padEnd(w)}  ${String(r.value(g)).padEnd(16)} (limit: ${r.limit}) measured on the fixed copy`);
-    return { unmet: again.filter((x) => !x.ok).map(({ r }) => `${basename(file)} (fixed): ${r.label} ${r.value(g)}, ${r.limit}`), file: fixTo };
+    const left = again.filter((x) => !x.ok).map(({ r }) => `${basename(file)} (fixed): ${r.label} ${r.value(g)}, ${r.limit}`);
+    if (left.length) rmSync(tmp, { force: true }); else renameSync(tmp, fixTo);
+    return { unmet: left, file: fixTo };
   }
-  return { unmet: failed.map(({ r }) => `${basename(file)}: ${r.label} ${r.value(f)}, ${r.limit}`), file };
+  return { unmet: mine(), file };
 }
 
 // ------------------------------------------------------------------ deliver
@@ -404,11 +426,12 @@ async function deliver(folderArg, specs, target = null) {
     const size = statSync(it.to).size;
     const tag = it.skip ? '  (already there)' : '';
     if (it.kind === 'video') {
-      const v = it.probe.streams.find((s) => s.codec_type === 'video');
-      const audio = it.probe.streams.some((s) => s.codec_type === 'audio');
+      const P = probe(it.to); // what was delivered, not what it was made from: a repaired copy is another file
+      const v = P.streams.find((s) => s.codec_type === 'video');
+      const audio = P.streams.some((s) => s.codec_type === 'audio');
       const [n, d] = String(v.avg_frame_rate || v.r_frame_rate).split('/').map(Number);
       const fps = d ? n / d : n;
-      const dur = Number(it.probe.format.duration);
+      const dur = Number(P.format.duration);
       const frames = v.nb_frames ? Number(v.nb_frames) : null;
       const tags = [v.color_primaries, v.color_transfer, v.color_space].filter(Boolean);
       const bits = (v.pix_fmt || '').match(/(10|12)le$/)?.[1], alpha = hasAlpha(v); // ProRes 4444 decodes 12-bit
@@ -726,7 +749,12 @@ function selftest() {
         ff([...vid, ...snd(17), ...enc, '-movflags', '+faststart', join(X, 'loud.mp4')]);
         ff([...vid, ...snd(4), ...enc, join(X, 'slow-start.mp4')]);
         ff([...vid, ...snd(4), '-c:v', 'libx264', '-pix_fmt', 'yuv444p', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', join(X, 'y444.mp4')]);
-        ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', ...snd(4), ...enc, '-movflags', '+faststart', join(X, 'fps60.mp4')]);
+        const bt709 = ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-bsf:v', 'h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1']; // as render.mjs tags it
+        ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', ...snd(4), ...enc, ...bt709, '-movflags', '+faststart', join(X, 'fps60.mp4')]);
+        ff([...vid.slice(0, 3), 'testsrc2=s=128x72:r=60:d=2', ...snd(4), ...enc, '-colorspace', 'smpte170m', '-color_primaries', 'smpte170m', '-color_trc', 'smpte170m', '-movflags', '+faststart', join(X, 'fps60-601.mp4')]);
+        ff(['-i', join(X, 'loud.mp4'), '-i', join(X, 'loud.mp4'), '-map', '0', '-map', '1:a', '-c', 'copy', join(X, 'two-audio.mp4')]);
+        ff([...vid, ...snd(17), '-vf', 'setsar=6/5', ...enc.slice(2), '-c:v', 'libx264', '-movflags', '+faststart', join(X, 'sar.mp4')]);
+        ff(['-i', join(X, 'loud.mp4'), '-c', 'copy', '-timecode', '01:00:00:00', '-movflags', '+faststart', join(X, 'tc.mp4')]);
         writeFileSync(join(X, 'sub.srt'), '1\n00:00:00,000 --> 00:00:01,500\nHello\n');
         ff(['-i', join(X, 'loud.mp4'), '-i', join(X, 'sub.srt'), '-map', '0', '-map', '1', '-c', 'copy', '-c:s', 'mov_text', '-movflags', '+faststart', join(X, 'loud-sub.mp4')]);
         ff(['-f', 'lavfi', '-i', 'color=c=gray:s=3840x2160:r=5:d=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', join(X, 'uhd.mp4')]);
@@ -749,6 +777,13 @@ function selftest() {
       ['  and the copy has 30 fps, the same seconds, its sound', 'check', () => { const p = (f) => JSON.parse(run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', f]).stdout); const a = p(join(T, 'xt', 'fps60.mp4')), b = p(join(T, 'xt', 'fps60-fixed.mp4')); return b.streams.find((x) => x.codec_type === 'video').avg_frame_rate === '30/1' && Math.abs(a.format.duration - b.format.duration) < 0.1 && b.streams.some((x) => x.codec_type === 'audio'); }],
       ['a video with a subtitle track keeps it through the fix (mov_text)', 0, 'measured on the fixed copy', ['check', join(T, 'xt', 'loud-sub.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'loud-sub-fixed.mp4')]],
       ['  the fixed copy still has its subtitle stream', 'check', () => run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', join(T, 'xt', 'loud-sub-fixed.mp4')]).stdout.includes('mov_text')],
+      ['the repair is moved into place only once it passes: no temporary file is left beside it', 'check', () => !readdirSync(join(T, 'xt')).some((n) => n.includes('.fixing')) && existsSync(join(T, 'xt', 'fps60-fixed.mp4'))],
+      ['a file that fails faststart alone is repaired by a remux', 0, 'measured on the fixed copy', ['check', join(T, 'xt', 'slow-start.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'slow-start-fixed.mp4')]],
+      ['more than one audio stream is refused, by name', 1, '2 audio streams', ['check', join(T, 'xt', 'two-audio.mp4'), '--for', 'x']],
+      ['non-square pixels are held to the displayed aspect and their repair refused', 1, 'non-square pixels', ['check', join(T, 'xt', 'sar.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'sar-fixed.mp4')]],
+      ['  and nothing was written', 'check', () => !existsSync(join(T, 'xt', 'sar-fixed.mp4'))],
+      ['a frame-rate repair of colour not tagged BT.709 is refused, not re-tagged', 1, 'not BT.709 limited', ['check', join(T, 'xt', 'fps60-601.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'fps60-601-fixed.mp4')]],
+      ['a repair that would drop a data track (timecode) is refused', 1, 'data or attachment streams', ['check', join(T, 'xt', 'tc.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'tc-fixed.mp4')]],
       ['a 3840x2160 video fails the resolution, which only a new render can fix', 1, 'FAIL  resolution', ['check', join(T, 'xt', 'uhd.mp4'), '--for', 'x', '--fix', join(T, 'xt', 'uhd-fixed.mp4')]],
       ['  and no fixed copy was written', 'check', () => !existsSync(join(T, 'xt', 'uhd-fixed.mp4'))],
       ['a 4:1 video fails the aspect ratio', 1, 'FAIL  aspect ratio', ['check', join(T, 'xt', 'wide.mp4'), '--for', 'x']],
@@ -813,7 +848,7 @@ else if (argv[0] === 'check') {
   if (fixTo && existsSync(fixTo)) fail(`${fixTo} exists: a fixed copy is never written over a file`);
   if (fixTo && resolve(fixTo) === resolve(argv[1])) fail('--fix writes a new file, never over the one checked');
   const unmet = argv.slice(1).flatMap((f) => { if (!existsSync(f)) fail(`${f}: no such file`); return checkTarget(resolve(f), target, fixTo && resolve(fixTo)).unmet; });
-  if (unmet.length) { console.error(`\n${unmet.length} limit(s) of ${target.name} not met`); process.exit(1); }
+  if (unmet.length) { console.error(`\n${unmet.length} limit(s) of ${target.name} not met:\n  ${unmet.join('\n  ')}`); process.exit(1); }
   console.log(`\nall of ${target.name}'s limits are met`);
 }
 else if (argv[0] === 'trash') {
