@@ -592,8 +592,11 @@ GIF, a 4:4:4 master, alpha), to set the shutter, and before changing the workers
   film is the look `transparent` with `ALPHA=1`, into a `.mov` or a `.webm`; `PROMO_META.chapters`
   go into .mp4 and .mov.
 - **Music**: `AUDIO=track.mp3 AUDIO_AT=12.4 node render.mjs video …` muxes the track from 12.4 s in
-  at -14 LUFS, true peak at or under -1.5 dBTP (`AUDIO_LUFS=-16` for another target, `AUDIO_NORM=0`
-  to keep it as it is); `AUDIO=click` is a metronome on the page's `bpm`. The track is checked
+  aiming at -14 LUFS with the true peak at or under -1.5 dBTP before the AAC encode, raised by 12 dB at
+  most (`AUDIO_LUFS=-16` for another target, `AUDIO_NORM=0` to keep it as it is): targets, not
+  guarantees, so a film's audio figures are the ones the render prints, measured on the encoded file
+  (`references/music.md`; a platform's own limits: `deliver.mjs --for`); `AUDIO=click` is a
+  metronome on the page's `bpm`. The track is checked
   before the first frame: read what the log says of it. A voice over music is one track before the
   render: `mix.mjs` (*A film that speaks*, §2b).
 - **The beat**: `node beats.mjs track.mp3` before the storyboard's beat grid is fixed gives the
