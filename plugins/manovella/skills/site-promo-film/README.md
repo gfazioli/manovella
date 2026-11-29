@@ -351,7 +351,7 @@ smaller and quick: a draft, or a film in Italian with its voice `if_sara`; `af_h
 `am_michael` are its English ones). Kokoro needs its language beside the voice (`lang_code`): `voice-mlx.py`
 takes it from the voice's first letter (`i` Italian, `a` American English), or from `"lang"` in `"mlx"`; it has
 no sampling temperature, so a tone changes nothing for it. Qwen3 (`"model": "qwen3"`, 4.5 GB, Apple Silicon
-only) is the voice for a film in Italian: its voice "vivian" unless `"voice"` names "serena" or "ryan", heard first
+only) is the voice for a film in Italian: its voice "vivian" unless `"voice"` names another of its nine ("serena" and "ryan" were heard in Italian too), heard first
 of every model on one Italian passage; it is told its language by the story's `"lang"` (`"it-IT"`), has no tone
 either, and takes instead a step's `"direction"` in words ("Amused, dry irony, unhurried"), or `"design"` in
 `"mlx"` for a voice described rather than named (its VoiceDesign model, `--setup qwen3-design`). A story with `"mlx": { "model", "voice", "tempo", "level",

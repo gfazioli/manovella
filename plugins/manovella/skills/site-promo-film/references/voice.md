@@ -15,7 +15,8 @@ model, Chatterbox for a tutorial and Orpheus "leah" for a promo that speaks (ste
 Italian**: Qwen3's `vivian` (`"mlx": { "model": "qwen3" }` and the story's `"lang": "it-IT"`), heard first on
 one passage against Kokoro's `if_sara`, Chatterbox's multilingual model and Mistral's Voxtral (Kokoro came
 last), with a `"direction"` on a step where the line wants a colour of its own (below). Off an Apple Silicon
-Mac Qwen3 does not run: there Kokoro's `if_sara` (`"mlx": { "model": "kokoro", "voice": "if_sara" }`). A Mac voice
+Mac Qwen3 does not run: on Linux and Windows Kokoro's `if_sara` (`"mlx": { "model": "kokoro", "voice": "if_sara" }`), on an
+Intel Mac (no voice model runs there) a Mac voice in Italian or recordings. A Mac voice
 (`voice: 'mac'`) is for any other language the models were not tried in, or for the user who asks for one
 in words: for an English film, never propose one and never name one to download.
 
@@ -35,7 +36,7 @@ in words: for an English film, never propose one and never name one to download.
    voice is fluent and still a machine, so four models were chosen by ear). The story carries
    `"mlx": { "model": "chatterbox", "tempo": 0.88, "level": -18, "seed": 1000 }` (the brief's
    `voice.model`, `voice.tempo` and, when not `warm`, `voice.tone`; `"orpheus"` speaks as
-   `voice.speaker`, "leah" unless another is named; `"kokoro"` likewise, "af_heart" unless it is "af_bella", "am_michael" or "if_sara"; `"qwen3"` likewise, "vivian" unless it is "serena" or "ryan"; the brief's `voice.human` is the story's
+   `voice.speaker`, "leah" unless another is named; `"kokoro"` likewise, "af_heart" unless it is "af_bella", "am_michael" or "if_sara"; `"qwen3"` likewise, "vivian" unless it is another of its nine ("serena" and "ryan" were heard in Italian too); the brief's `voice.human` is the story's
    `"human"`) and is told with **`node
    voice.mjs story.json`** instead: it says each step with the model, paces and levels it, and calls
    `narrate.mjs` itself, which stops (exit 3) on such a story when run alone. Chatterbox, even and
