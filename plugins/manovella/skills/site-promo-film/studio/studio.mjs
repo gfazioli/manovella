@@ -483,6 +483,8 @@ function voiceKit() {
 }
 /** The voices a model offers by name (Orpheus's, Kokoro's), and whether it has a tone to set (Kokoro reads at no temperature). */
 const speakersOf = (model) => SCHEMA.voices.filter((v) => v.model === model && v.speaker).map((v) => v.speaker);
+/** A model's voice card in the schema, by its speaker (none: the model's one voice, Chatterbox's). */
+const voiceOf = (model, speaker) => SCHEMA.voices.find((v) => v.model === model && (v.speaker || null) === (speaker || null));
 const toned = (model) => SCHEMA.fields.voiceModel.options.find((o) => o.value === model)?.tone !== false;
 /** A queue: queue(job) runs job once the ones before it are over, and is job's own promise; one that fails
  *  does not hold up the next. */
@@ -505,7 +507,7 @@ async function sample(o) {
     mkdirSync(dirname(wav), { recursive: true });
     mkdirSync(dir, { recursive: true });
     // the voice's language too: Qwen3's voices speak ten, and are told which (Kokoro's is in its voice's name)
-    const lang = SCHEMA.voices.find((v) => v.model === o.model && (v.speaker || null) === o.speaker)?.lang;
+    const lang = voiceOf(o.model, o.speaker)?.lang;
     writeFileSync(join(dir, 'story.json'), JSON.stringify({ title: 'sample', ...(lang ? { lang } : {}), human: o.human, mlx: { model: o.model, ...(o.speaker ? { voice: o.speaker } : {}), tone: o.tone, tempo: o.tempo, seed: 1000 }, steps: [{ id: 'sample', say: o.text }] }));
     await run(process.execPath, [join(SKILL, 'scripts', 'voice.mjs'), join(dir, 'story.json'), '--recordings', '--out', dir], { timeout: VOICE.MLX ? 300_000 : 900_000, maxBuffer: 16 << 20 }); // on a CPU a line can take minutes
     copyFileSync(join(dir, 'voice-mlx', '01-sample.wav'), wav);
@@ -680,7 +682,7 @@ function check(body) {
   b.voice = null;
   if (voice !== 'none') {
     const model = voice === 'model' ? one('voiceModel') : null; // a voice model's, said by voice.mjs: US English, and Italian with Qwen3's voices or Kokoro's Sara
-    const speaker = model && speakersOf(model).length ? body.voiceSpeaker ?? speakersOf(model)[0] : null, vm = model ? SCHEMA.voices.find((x) => x.model === model && (x.speaker || null) === speaker) : null;
+    const speaker = model && speakersOf(model).length ? body.voiceSpeaker ?? speakersOf(model)[0] : null, vm = model ? voiceOf(model, speaker) : null;
     if (model && !vm) err.push(`voiceSpeaker: ${JSON.stringify(speaker)} is not a voice of ${model}`);
     const named = voice === 'mac' ? String(body.voiceName || '').slice(0, 80) || null : null, v = named && (VOICES || []).find((x) => x.name === named);
     if (named && !v) err.push(`voiceName: '${named}' is not a voice of this Mac`);
@@ -934,7 +936,7 @@ const server = createServer(async (req, res) => {
         if (!offered('voiceModel', model) || (o.speaker && !speakers.includes(o.speaker)) || !offered('voiceTone', o.tone) || !offered('voiceTempo', o.tempo) || !offered('voiceHuman', o.human) || !o.text) return json(res, 400, { error: 'not a sample the schema offers' });
         if (!toned(model)) o.tone = 'warm'; // no tone to read at: one sample serves every tone asked for
         if (platform() === 'darwin' && process.arch !== 'arm64') return json(res, 409, { error: 'silicon', message: 'The voice models run on an Apple Silicon Mac.' });
-        if (!VOICE.MLX && !VOICE.TORCH_REPO[VOICE.MODELS[model]]) return json(res, 409, { error: 'silicon', message: `${SCHEMA.fields.voiceModel.options.find((x) => x.value === model).label} runs on an Apple Silicon Mac only, for now.` });
+        if (!VOICE.MLX && VOICE.mlxOnly(VOICE.MODELS[model])) return json(res, 409, { error: 'silicon', message: `${SCHEMA.fields.voiceModel.options.find((x) => x.value === model).label} runs on an Apple Silicon Mac only, for now.` });
         // off MLX, the setup of this model alone: Kokoro's is light, Chatterbox's and Orpheus's are not
         const setup = VOICE.MLX ? kit.setup : `node ${join(SKILL, 'scripts', 'voice.mjs')} --setup ${model}`;
         if (!existsSync(VOICE.python(VOICE.MODELS[model]))) return json(res, 409, { error: 'setup', message: agentCopy(VOICE.MLX ? 'Not set up on this Mac: Claude does it at the first film that speaks (a 600 MB Python, then 330 MB to 3.5 GB a model), or now: '

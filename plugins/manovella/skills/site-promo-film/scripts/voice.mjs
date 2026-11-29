@@ -163,7 +163,9 @@ const QWEN = new Set([MODELS.qwen3, QWEN_DESIGN]);
 const QWEN_SPEAKERS = ['vivian', 'serena', 'uncle_fu', 'ryan', 'aiden', 'ono_anna', 'sohee', 'eric', 'dylan'];
 // The languages Qwen3 speaks, by the name it takes, from a story's "lang" ("it-IT") or "mlx.lang" ("it")
 const QWEN_LANG = { zh: 'chinese', en: 'english', de: 'german', it: 'italian', pt: 'portuguese', es: 'spanish', ja: 'japanese', ko: 'korean', fr: 'french', ru: 'russian' };
-const QWEN_MLX_ONLY = 'Qwen3 runs on MLX only for now, an Apple Silicon Mac\'s: here an Italian film is told by kokoro (if_sara), the machine\'s voice or recordings.';
+/** Whether a model runs on MLX alone: one with no PyTorch weights in TORCH_REPO (voice-torch.py says three: Qwen3 is not one). */
+export const mlxOnly = (repo) => !TORCH_REPO[repo];
+const MLX_ONLY = (repo) => `${repo} runs on MLX only, an Apple Silicon Mac's: here a film is told by kokoro (if_sara speaks Italian), chatterbox or orpheus, the machine's voice or recordings.`;
 /** Qwen3's name for a language ("it-IT", "it", "italian" → "italian"); none given: null (the model guesses); one it does not speak: a stop. */
 function qwenLang(l) {
   if (l == null || l === '') return null;
@@ -248,6 +250,8 @@ const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', stdio: ['
 const seconds = (f) => Number(run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).trim());
 const stop = (code, message) => { console.error(`voice.mjs: ${message}`); process.exit(code); };
 
+/** A line as voice-mlx.py takes it: its words, its take and, when it has one, its direction (Qwen3's instruct). */
+const line = (p, out, seed = p.seed) => ({ out, text: p.text, seed, ...(p.instruct ? { instruct: p.instruct } : {}) });
 /** Says `lines` [{ out, text, seed }] with `model` (and its `voice`, at `temperature` when not null, in `lang` when named), one WAV each. */
 function say(model, voice, lines, scratch, temperature = null, lang = null) {
   const py = python(model), short = Object.keys(MODELS).find((k) => MODELS[k] === model) || model;
@@ -296,7 +300,7 @@ function setup(all) {
     for (const name of names) {
       const model = modelOf(name), known = KNOWN[model], wav = join(scratch, 'probe.wav');
       console.log(`${model}: saying one line (a first run downloads the model${known?.size ? `: about ${known.size}` : ''})…`);
-      say(model, known?.voice ?? null, [{ out: wav, text: PROBE.text, seed: PROBE.seed, ...(known?.instruct ? { instruct: known.instruct } : {}) }], scratch);
+      say(model, known?.voice ?? null, [line({ ...PROBE, instruct: known?.instruct }, wav)], scratch);
       const sha = createHash('sha256').update(readFileSync(wav)).digest('hex'), mac = known?.mac || 'the Mac this was written on';
       const verdict = !known?.sha256 ? known?.note || 'no take recorded for this model to compare it with'
         : sha === known.sha256 ? `THE SAME take as on ${mac}: a seed in a story is the same recording here`
@@ -325,8 +329,9 @@ function setupWords(py) {
 function setupTorch(names, words) {
   if (process.platform === 'darwin' && process.arch !== 'arm64') stop(3, 'PyTorch has no build for an Intel Mac since 2.3: there a story is told by `say`, or by recordings (narrate.mjs --from).');
   if (process.env.VOICE_PYTHON) stop(2, `VOICE_PYTHON is set (${process.env.VOICE_PYTHON}): --setup makes ${VENV_TORCH} and ${VENV_LARGE}, which it would not be used from. Unset it, or keep your own Python.`);
-  if (names.some((n) => QWEN.has(modelOf(n)))) stop(3, QWEN_MLX_ONLY);
-  const unknown = names.filter((n) => !TORCH_REPO[modelOf(n)]);
+  const qwen = names.find((n) => QWEN.has(modelOf(n)));
+  if (qwen) stop(3, MLX_ONLY(modelOf(qwen)));
+  const unknown = names.filter((n) => mlxOnly(modelOf(n)));
   if (unknown.length) stop(2, `${unknown.join(', ')}: not a model voice.mjs knows (kokoro, chatterbox, orpheus).`);
   const large = names.filter((n) => modelOf(n) !== KOKORO).map(modelOf);
   if ((!names.length && !words) || names.some((n) => modelOf(n) === KOKORO)) setupKokoro();
@@ -450,7 +455,7 @@ function main() {
   if (design && !QWEN.has(modelOf(M.model))) stop(2, `"design" is Qwen3's: ${M.model} does not design a voice.`);
   if (design && M.voice) stop(2, 'a voice is designed ("design") or chosen ("voice"), not both.');
   const model = design ? QWEN_DESIGN : modelOf(M.model), qwen = QWEN.has(model);
-  if (qwen && !MLX) stop(3, QWEN_MLX_ONLY);
+  if (!MLX && mlxOnly(model)) stop(3, MLX_ONLY(model));
   const voice = design ? null : M.voice ?? KNOWN[model]?.voice ?? null, tempo = Number(M.tempo ?? 1), level = Number(M.level ?? -18);
   if (model === MODELS.qwen3 && !QWEN_SPEAKERS.includes(voice)) stop(2, `${JSON.stringify(voice)} is not one of Qwen3's voices (${QWEN_SPEAKERS.join(', ')}); or describe one with "design".`);
   if (!(tempo >= 0.85 && tempo <= 1.15)) stop(2, `tempo ${M.tempo} is outside 0.85 to 1.15, where the stretch stops sounding like the same person.`);
@@ -460,11 +465,10 @@ function main() {
   const temperature = model === KOKORO ? null : M.temperature != null ? Number(M.temperature) : TONES[M.tone]?.[model] ?? null; // Kokoro has none
   if (temperature != null && !(temperature >= 0.3 && temperature <= 1.2)) stop(2, `temperature ${M.temperature} is outside 0.3 to 1.2, where a model stops reading and starts mumbling or droning.`);
   // Kokoro's own letters ("i") in "mlx"; Qwen3's language from "mlx" or the story's ("it-IT"), as narrate.mjs and words.mjs read it
-  const lang = qwen ? qwenLang(M.lang ?? story.lang) : M.lang ? String(M.lang) : null;
+  const lang = qwen ? qwenLang(story.lang ?? M.lang) : M.lang ? String(M.lang) : null;
   if (M.lang && model !== KOKORO && !qwen) stop(2, `"lang" is Kokoro's and Qwen3's: ${M.model} is told its language by its text.`);
   // A line's direction (Qwen3: how it is read; after the voice described, with "design"); the story's for a step without one
-  const directed = story.steps.some((s) => s.direction) || M.direction;
-  if (directed && !qwen) console.log(`only Qwen3 takes a "direction": ${M.model} reads every line as it would.`);
+  if (!qwen && (M.direction || story.steps.some((s) => s.direction))) console.log(`only Qwen3 takes a "direction": ${M.model} reads every line as it would.`);
   const instructOf = (s) => (qwen ? [design, s.direction ?? M.direction].filter(Boolean).join(' ') || null : null);
   const human = story.human ?? null;
   if (human != null && !['clean', 'natural', 'expressive'].includes(human)) stop(2, `human ${JSON.stringify(human)} is not one of clean, natural, expressive.`);
@@ -496,7 +500,6 @@ function main() {
     if (qwen && /\d/.test(text)) console.log(`${name}: Qwen3 may misread a number in digits (${text.match(/\d+(?:[.,:]\d+)*/)[0]}): write it in words, as it is said, and keep the digits in "caption".`);
     return { name, text, seed: Number(s.seed ?? M.seed ?? 1000), instruct: instructOf(s), filters: paced(humanTempo(tempo, human, name)) }; // its trim and its pace
   });
-  const line = (p, out, seed = p.seed) => ({ out, text: p.text, seed, ...(p.instruct ? { instruct: p.instruct } : {}) }); // as voice-mlx.py takes it
   if (!steps.length) stop(2, 'no step of the story is spoken.');
 
   const takes = Number(opt('--audition') || 0);
