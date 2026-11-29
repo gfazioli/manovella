@@ -23,7 +23,7 @@
 //   the Studio's samples take a moment of it, to hear what the music does where nobody speaks. With
 //   --length the mix is as long as that says, and --tail counts for nothing.
 // - --fade: the last seconds faded out (1.5 s), and the music's first 50 ms faded in (no click on a
-//   bar that starts mid-wave). render.mjs fades the film's last 0.6 s again, which changes nothing here.
+//   bar that starts mid-wave). render.mjs fades the film's last 0.6 s again (a loop's last 3 ms), which changes nothing here.
 // - --sfx: sfx.mjs's track of small sounds (clicks, cuts, keys), on the film's clock from 0 like the voice. It is
 //   added as it is, after the balance above: not ducked, not part of the loudness the music is set by, at the
 //   levels sfx.mjs made it (peaks -18 to -28 dBFS, under a voice that peaks near -3). --sfx-gain moves it, in dB. The mix

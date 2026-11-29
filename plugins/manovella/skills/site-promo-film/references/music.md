@@ -4,7 +4,8 @@ Read this (§7) before a film gets a track: what `AUDIO=` does to it, and how th
 beat. A voice, alone or over music, is `references/voice.md`.
 
 - **Music**: `AUDIO=track.mp3 AUDIO_AT=12.4 node render.mjs video …` muxes the track from
-  12.4 s in (AAC 192k, 48 kHz), faded out over the last 0.6 s, and brings it to -14 LUFS: two-pass
+  12.4 s in (AAC 192k, 48 kHz), faded out over the last 0.6 s (a loop rendered whole only over 3 ms at
+  each end, so its sound goes round without a hole), and brings it to -14 LUFS: two-pass
   loudnorm on the stretch the film uses and nothing after it, one gain for the whole of it (linear)
   as long as that leaves the true peak at or under -1.5 dBTP, raised by 12 dB at most. When one gain
   would pass the peak, the log says so before the render: loudnorm then rides the level, which

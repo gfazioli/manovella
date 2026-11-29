@@ -60,7 +60,8 @@
 //                (files or folders beside the page that it loads later, while it seeks: a frame a step)
 //                and these settings are unchanged (checked, refused otherwise)
 //   KEEP=1       keep the chunks after a good encode: another format then costs an encode, not a render
-//   AUDIO=<file> a track under the video, from AUDIO_AT=<s> into it, faded out over the last 0.6 s and
+//   AUDIO=<file> a track under the video, from AUDIO_AT=<s> into it, faded out over the last 0.6 s (a loop
+//                rendered whole only over 3 ms at each end, so its sound goes round without a hole) and
 //                brought to AUDIO_LUFS (default -14, where YouTube and the streaming services play music):
 //                loudnorm in two passes on the stretch the film uses and nothing after it, linear (one gain:
 //                the mix keeps its dynamics) whenever that gain leaves the true peak at or under -1.5 dBTP,
@@ -1013,7 +1014,12 @@ try {
       ...(metaFile && !withAudio ? ['-i', metaFile, '-map', '0:v', '-map_metadata', '1', '-map_chapters', '1'] : []),
       ...venc, ...(ext === '.gif' ? [] : ['-r', String(FPS)]), ...(ext === '.mp4' || ext === '.mov' ? ['-movflags', '+faststart'] : []), encoded]);
     if (withAudio) {
-      let af = `afade=t=in:d=0.02,afade=t=out:st=${Math.max(0, len - 0.6)}:d=0.6`;
+      // A loop rendered whole goes round with its sound, and a fade at its end is a hole every time it
+      // comes back: 3 ms at each end there, against a click at the seam. A film that ends, or a range
+      // of one, fades in over 20 ms and out over its last 0.6 s.
+      const seam = META.loop !== false && F0 === 0 && F1 === Math.round(DUR * FPS);
+      const [fadeIn, fadeOut] = seam ? [0.003, 0.003] : [0.02, 0.6];
+      let af = `afade=t=in:d=${fadeIn},afade=t=out:st=${Math.max(0, len - fadeOut)}:d=${fadeOut}`;
       if (norm) af = `${norm.filter},aresample=48000,${af}`; // loudnorm works at 192 kHz: back to 48
       await ffmpeg(['-y', '-loglevel', 'error', '-i', encoded, ...src,
         ...(metaFile ? ['-i', metaFile, '-map_metadata', '2', '-map_chapters', '2'] : []),
