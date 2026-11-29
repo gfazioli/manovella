@@ -23,9 +23,13 @@ Manovella is a film engine and a Studio for Claude Code: the skills `site-promo-
   gives every pull request a preview behind Vercel's login. Absolute links name that domain.
   - Hand-written static HTML: the home (`index.html`, `site.css`, `site.js`) and the guide
     (`guide/`, whose sidebar and topbar `guide/docs.js` builds from `NAV`; a new page goes in
-    `NAV`, the pager at both ends and `sitemap.xml`). Every page links `base.css` (faces and
-    palette); the build copies the faces it names and every `img/…` a page names from the
-    engine's `docs/`.
+    `NAV`, the pager at both ends and `sitemap.xml`). Every page links `base.css` (faces,
+    palette, and a rendered loop's rules); the build copies the faces it names and every `img/…` a page names from the
+    engine's `docs/`. `demo/` is what the home's live player loads: the kit's `promo.html` and the
+    site's own films in `site/demo/`, each given the scripts, model and faces it names from the
+    kit's `template/`, with the licence beside them. `media/` is the site's own: web encodes of a
+    finished film and their posters, played by `loop.js` (never in `img/`, which the build fills
+    from the engine's `docs/`).
   - Written by the build, never by hand: the `FAQPage` JSON-LD (from the home's `#faq`), the
     guide's version (`%%VERSION%%`, from `plugin.json`) and, on Vercel's builds only
     (`VERCEL` set), the Web Analytics script before every page's `</body>` but `demo/`'s. The build fails when the home's

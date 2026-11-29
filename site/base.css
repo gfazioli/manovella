@@ -9,3 +9,17 @@
   --lilac:#C9A6FF;         /* the light a landing card catches, and focus */
   --sans:Geist,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
 }
+
+/* ---- a rendered loop ([data-loop], loop.js), on the home and in the guide: the poster the page serves,
+   the film over it once it plays, and the pause button loop.js adds. Each page sets its frame. */
+.loop{position:relative;aspect-ratio:16/9;overflow:hidden;background:#0c0a1c}
+.loop img,.loop video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
+.loop video{opacity:0;transition:opacity .3s}
+.loop[data-shown] video{opacity:1}
+.loop-toggle{position:absolute;right:8px;bottom:8px;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(12,10,28,.72);color:var(--ink);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .2s}
+.loop-toggle svg{fill:currentColor}
+.loop-toggle::before{content:"";position:absolute;inset:-6px} /* a 44 px target */
+.loop-toggle .i-play{display:none}.loop[data-state="paused"] .loop-toggle .i-play{display:inline}.loop[data-state="paused"] .loop-toggle .i-pause{display:none}
+.loop:hover .loop-toggle,.loop-toggle:focus-visible,.loop[data-state="paused"] .loop-toggle{opacity:1}
+@media (hover:none){.loop-toggle{opacity:1}}
+@media (prefers-reduced-motion:reduce){.loop video{transition:none}}

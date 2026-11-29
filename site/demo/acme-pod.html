@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Acme Pod — promo</title>
+<style>
+html,body{margin:0;background:#131418;overflow:hidden}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="three/three.min.js"></script><!-- three.js, one classic script (MIT: three/LICENSE) -->
+<script src="film.js"></script><!-- the stage, springs -->
+<script src="fx.js"></script><!-- the look -->
+<script src="type.js"></script><!-- headlines -->
+<script src="space.js"></script><!-- the 3D shot: a model, a camera, lights -->
+<script src="models/acme.glb.js"></script><!-- the model as a script: a page from file:// fetches nothing -->
+<script>
+'use strict';
+/*
+ * Acme Pod, an 8 s loop in a dark studio (storyboard B, "Macro"), started from the kit's space.html.
+ * The title card holds across the loop point; the camera moves in to a macro on the dial, which turns a
+ * third of a turn on beat 4; a whip on beat 6 to the side and a steady track along the ribs; a whip on
+ * beat 10 to the top-down view, the ring in the accent, the dial going on round to where it started; then
+ * back to the three-quarter hero.
+ *
+ * The order in seek(t) is the whole method: the look's backdrop (2D), then the 3D shot (space.js: every
+ * moving thing set from t, then one draw), then the headlines, then the look's finish. Nothing is carried
+ * between frames. 120 BPM: a beat is 0.5 s, 30 frames; the track's first bar is at 0.080 s (AUDIO_AT).
+ */
+const META = { width: 1920, height: 1080, fps: 60, duration: 8, bpm: 120 };
+window.PROMO_META = META;
+const W = META.width, H = META.height, DUR = META.duration, BEAT = 60 / META.bpm;
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d');
+const STAGE = FILM.stage(ctx);
+const { spr, track } = FILM;
+const B = (n) => n * BEAT; // beat → seconds
+// Acme has no face of its own: Inter Tight, from the kit's fonts (fonts/intertight/, OFL)
+const DISPLAY = 'Inter Tight';
+const FACES = [{ file: 'intertight/intertight-100-900-latin.woff2', style: 'normal', weight: '100 900', unicodeRange: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD' }];
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const C = { // Acme's one colour, on a dark studio
+  canvas: hex('#131418'), ink: hex('#F2F3F7'), dim: hex('#969BAA'), accent: hex('#5B5BF7'),
+  a: hex('#2FBFA8'), b: hex('#E8833A'),
+};
+const HASH = new URLSearchParams(location.hash.slice(1));
+FX.previewAccent(C, HASH); // a preview's colour (the Studio's #accent=); a film's URL has none
+const LOOK = FX.look({ preset: HASH.get('look') || 'studio', palette: C }, { W, H, fps: META.fps, duration: DUR, track: (v0, keys) => track(v0, keys.map(([b, ...r]) => [B(b), ...r])), spr });
+
+// ---------------------------------------------------------------- the shot
+// One renderer, one scene. rig 'auto' on a dark tone is the studio: a hard key and a rim from behind. The rim
+// is left white (no `accent`): in the accent it tinted the white shell and the metal dial, and the colour is
+// the ring's alone. The ring, the dial's mark and the front light are lights: drawn unlit, in the accent
+// itself, outside the tone curve (ready, below), so they cast nothing on the body; and drawn once more after
+// the look's finish (lights, below), so the vignette that shades the product does not dim them: on screen
+// they are #5B5BF7.
+const SHOT = SPACE.shot({ W, H, rig: 'auto', tone: LOOK.tone });
+SHOT.lights.rim.intensity = 1.4; // the rig's 3.2 is for a rim in a saturated colour: in white it flattened the shell's top
+let POD, DIAL, DIAL_REST, DIAL_AXIS, DIAL_THIRD; // the model; its dial, as loaded, and its clip's axis and angle
+let BODY = []; // the model's lit materials: everything but its lights
+/** The product's lights alone, over the finished frame: the body is drawn into the depth only, so each light
+ *  shows exactly where the body leaves it in view. Everything it changes is put back before it returns. */
+function lights(pose, shift) {
+  for (const m of BODY) m.colorWrite = false;
+  SHOT.floor.visible = false;
+  SHOT.draw(ctx, pose, { shift });
+  for (const m of BODY) m.colorWrite = true;
+  SHOT.floor.visible = true;
+}
+const Q = new THREE.Quaternion(); // scratch: written before every use
+
+// The camera and the model's turn, on springs. One row a move:
+//   [seconds, f, zeta,   yaw, pitch, dist,   turn,   aim y,   shift x, shift y]
+// yaw is where the camera stands among the lights; turn is the model's own (yaw - turn is the side it shows,
+// and how square its bounds stand to the camera: SHOT.box is their projection); aim is the height the camera
+// looks at; shift moves the picture on the frame, to leave the headline its space.
+const HOME = { yaw: 28, pitch: 14, dist: 2.6, fov: 30 }, HOME_TURN = 28, HOME_AIM = 0.3, HOME_SHIFT = [340, 20];
+const KEYS = [
+  [B(1.5), 0.5, 0.9,     28, 14, 2.42,    28,  0.30,   340, 20],    // the title still up: a slow push begins, so the card does not freeze
+  [1.1, 1.2, 0.9,        -10, 18, 1.05,   65,  0.60,   0, 95],      // as the title leaves: in, to a macro on the dial (settled in 1.59 s)
+  [1.75, 0.45, 0.9,      -4, 18, 0.93,    65,  0.60,   0, 95],      // and a slow creep closer while the dial turns, still gliding at the cut
+  [B(6), 2.5, 1,         16, 4, 1.4,      54,  0.33,   740, 125],   // beat 6: a whip to the side (0.86 s), the key raking across the ribs
+  [3.4, 0.6, 0.9,        22, 4, 1.37,     54,  0.33,   740, 125],   // a slow track along the ribs (3.19 s); the model turns under it (SLIDE)
+  [B(10), 2.5, 1,        96, 78, 2.45,    96,  0.60,   420, -10],   // beat 10: a whip to the top-down view
+  [5.3, 0.75, 0.9,       96, 78, 2.27,    101, 0.60,   420, -10],   // a slow drift in, the picture turning a little (at rest by 7.85 s)
+  [B(13), 1.6, 0.88,     HOME.yaw, HOME.pitch, HOME.dist, HOME_TURN, HOME_AIM, HOME_SHIFT[0], HOME_SHIFT[1]],   // beat 13: home, at rest by 7.72 s
+];
+const CAM = SPACE.orbit(KEYS.map(([t, f, z, yaw, pitch, dist]) => [t, yaw, pitch, dist, f, z]), HOME);
+const col = (i, v0) => track(v0, KEYS.map((k) => [k[0], k[i], k[1], k[2]]));
+const turnTo = col(6, HOME_TURN), aimY = col(7, HOME_AIM), shiftX = col(8, HOME_SHIFT[0]), shiftY = col(9, HOME_SHIFT[1]);
+// The ribs slide past at one speed for the whole side view: the model turns SLIDE degrees a second from
+// beat 6 to beat 10 (a spring would spend the move in its first second), and the whip on beat 10 takes the
+// turn back with it, so nothing of it is left once that spring is at rest.
+const SLIDE = 10;
+const turn = (t) => turnTo(t) - SLIDE * clamp(t - B(6), 0, B(4)) * (1 - spr(t, B(10), 2.5, 1));
+// The dial, as a share of a whole turn. Its clip is a third of a turn, eased over 1.5 s: played as it is, it
+// was still slow half a second after its beat. So the dial is turned by hand about the clip's own axis, by
+// the clip's own angle: a third on beat 4 (at rest in 1.06 s, most of it in the first 0.3 s), and on beat 11,
+// in the top-down view, the other two thirds the same way round, back to where it was loaded: 0, exactly.
+const dialTurn = (t) => {
+  const a = spr(t, B(4), 1.8, 0.9), b = spr(t, B(11), 1.3, 0.9);
+  return a === 1 && b === 1 ? 0 : (a + 2 * b) / 3;
+};
+
+// ---------------------------------------------------------------- headlines
+// All on one left margin, in the space each view leaves free, at two heights: beside the product (the title,
+// and the line of the side view) or above it (the lines of the macro and of the top-down view), turn about, so
+// that a line leaving and the next arriving never share a place. The title is 'track', in two lines: each closes
+// in from wide letter-spacing, and a line of four letters starts narrow enough to stay clear of the product.
+// The three lines are 'focus'. Each is up long enough to be read (0.3 s a word and half a second), the title
+// on either side of the loop point.
+const LEFT = 150, ABOVE = { y: 150, valign: 'top' }, BESIDE = { y: 540, valign: 'middle' };
+const HEAD = { x: LEFT, size: 104, family: DISPLAY, weight: 600, ls: -0.02, style: 'focus', pace: 2.5, color: LOOK.ink };
+const TITLE = { ...BESIDE, x: LEFT, lines: ['Acme', 'Pod'], size: 128, lh: 1.02, family: DISPLAY, weight: 600, ls: -0.02, style: 'track', pace: 4, color: LOOK.ink };
+const TITLE_AT = 6.69; // once the last line has gone; at rest by 7.6 s
+const HEADS = [
+  // the title card: it arrives before the loop point and leaves after it, so frame 0 is its settled state
+  { ...TITLE, at: TITLE_AT - DUR, out: 1.06 },
+  { ...TITLE, at: TITLE_AT },
+  { ...HEAD, ...ABOVE, lines: ['One dial.'], at: 1.45, out: 2.8 },
+  { ...HEAD, ...BESIDE, lines: ['Every side.'], at: 3.4, out: 4.8 },
+  { ...HEAD, ...ABOVE, lines: ['In your colour.'], at: 5.07, out: 6.59 },
+];
+
+// ---------------------------------------------------------------- frame
+const NOCAM = { x: 0, y: 0, z: 1 }; // the look's 2D camera: the backdrop stands still, the 3D camera does the moving
+/** opts.jitter: this subframe's subpixel offset; opts.loopcheck: leave the grain out. Both from render.mjs. */
+function seek(t, opts = {}) {
+  t = ((t % DUR) + DUR) % DUR;
+  STAGE.begin(opts);
+  LOOK.backdrop(ctx, t, NOCAM, opts);
+  // the 3D shot: everything that moves, from t; then one draw
+  const pose = { ...CAM(t), target: [0, aimY(t), 0] }, shift = [shiftX(t), shiftY(t)];
+  POD.turn(turn(t));
+  POD.pose(); // the model as it was loaded: nothing a frame before turned is left
+  const round = dialTurn(t);
+  if (round) DIAL.quaternion.copy(DIAL_REST).multiply(Q.setFromAxisAngle(DIAL_AXIS, round * 3 * DIAL_THIRD));
+  // Where the product is on the frame: PROMO_META.box, which layoutcheck.mjs sizes at each checkpoint, and the
+  // box of the mark the shot is drawn as, which no headline may cross.
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const box = META.box = SHOT.box(POD, pose, { shift });
+  FILM.mark('product', () => SHOT.draw(ctx, pose, { shift }), { g: ctx, box });
+  // on top of it, in 2D
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const h of HEADS) TYPE.draw(ctx, t, h);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  LOOK.finish(ctx, t, opts);
+  lights(pose, shift); // the ring, the mark and the front light, as they are: the vignette is the stage's
+}
+window.seek = seek;
+META.checkpoints = [[0, 'title card'], [1.9, 'macro: the dial'], [2.6, 'the dial, turned'], [4.5, 'the ribs'], [6.3, 'top-down: the ring'], [7.6, 'home']].map(([t, label]) => ({ t, label }));
+// what must visibly move, for scripts/motioncheck.mjs: the camera's four moves
+META.moves = [
+  { t0: 1.1, t1: B(4), label: 'the camera moves in to the dial' },
+  { t0: B(6), t1: B(7), label: 'a whip to the side' },
+  { t0: B(10), t1: B(11), label: 'a whip to the top' },
+  { t0: B(13), t1: B(14.4), label: 'and home' },
+];
+// and what rests on purpose: the title card, read across the loop point
+META.holds = [{ t0: 7.0, t1: DUR + B(1.5), label: 'the title card, across the loop point' }];
+window.ready = (async () => {
+  await TYPE.load(DISPLAY, FACES, 'fonts/');
+  await LOOK.ready;
+  POD = await SHOT.load('models/acme.glb');   // found in models/acme.glb.js, by its name; the page is ready only once the model is
+  // the product's lights in the brand's colour: unlit, and outside the tone curve, so the screen shows the accent itself
+  const light = new THREE.MeshBasicMaterial({ name: 'Accent', toneMapped: false });
+  light.color.setRGB(C.accent[0] / 255, C.accent[1] / 255, C.accent[2] / 255, THREE.SRGBColorSpace);
+  const body = new Set();
+  POD.scene.traverse((n) => {
+    if (!n.isMesh || !n.material) return;
+    if (n.material.name !== 'Accent') { body.add(n.material); return; }
+    light.side = n.material.side; // the model's own: the ring's top is seen from its back
+    n.material = light;
+  });
+  BODY = [...body];
+  // the dial's clip, read once: where it starts, and the axis and angle it turns by
+  DIAL = POD.part('Dial');
+  POD.pose(); DIAL_REST = DIAL.quaternion.clone();
+  POD.pose('Dial', POD.clips.Dial);
+  const by = DIAL_REST.clone().invert().multiply(DIAL.quaternion);
+  if (by.w < 0) by.set(-by.x, -by.y, -by.z, -by.w); // the short way round, as the clip goes
+  DIAL_THIRD = 2 * Math.acos(clamp(by.w, -1, 1));
+  DIAL_AXIS = new THREE.Vector3(by.x, by.y, by.z).normalize();
+  POD.pose();
+  seek(0);
+  return true;
+})();
+</script>
+</body>
+</html>

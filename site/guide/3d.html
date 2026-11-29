@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="../base.css" />
 <link rel="stylesheet" href="style.css" />
 <script src="docs.js" defer></script>
+<script src="../loop.js" defer></script>
 </head>
 <body data-page="3d" data-title="3D">
 <div class="layout">
@@ -36,6 +37,17 @@
         <p class="eyebrow">Guide</p>
         <h1>3D</h1>
         <p class="lead">A physical product as a model inside the film: three.js drawn by <code>seek(t)</code>, Blender run headless to make a model ready and to render hero shots, what each costs and where it runs.</p>
+
+        <figure class="shot">
+          <div class="loop" data-loop>
+            <img src="../media/acme-pod-1280.jpg" srcset="../media/acme-pod-640.jpg 640w, ../media/acme-pod-1280.jpg 1280w" sizes="(min-width: 800px) 720px, 92vw" width="1280" height="720" fetchpriority="high" alt="The Acme Pod promo, rendered: the device in a dark studio beside its name" />
+            <video muted loop playsinline preload="none" width="1280" height="720" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback>
+              <source media="(max-width: 560px)" src="../media/acme-pod-640.mp4" type='video/mp4; codecs="avc1.64001F"' />
+              <source src="../media/acme-pod-1280.mp4" type='video/mp4; codecs="avc1.640028"' />
+            </video>
+          </div>
+          <figcaption>The Acme Pod, the kit&rsquo;s sample model, in an 8 s loop: rendered at 60 fps, sixteen subframes a frame. The same page runs live, without the blur, on the <a href="../#engine">home page</a>, under <i>3D product</i>.</figcaption>
+        </figure>
 
         <p>A film can show an object in three dimensions, two ways. The default is the product&rsquo;s own model drawn by three.js inside the page&rsquo;s <code>seek(t)</code>, between the look&rsquo;s backdrop and the headlines (<code>space.js</code>; <code>space.html</code> is its template). The other is a hero shot rendered by Blender and drawn by <code>t</code> like a picture, for what three.js does not draw. <code>space.html</code>, on the kit&rsquo;s sample model:</p>
         <figure class="shot">
