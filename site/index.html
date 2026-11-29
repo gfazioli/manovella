@@ -25,6 +25,8 @@
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="site.css">
 <script src="site.js" defer></script>
+<script src="loop.js" defer></script>
+<noscript><style>.tabs-row{display:none}</style></noscript>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Manovella","description":"A plugin for Claude Code and other coding agents that makes promo, launch, release and tutorial films of your product as code.","applicationCategory":"DeveloperApplication","operatingSystem":"macOS, Linux, Windows","url":"https://manovella.mov/","image":"https://manovella.mov/og.png","license":"https://opensource.org/licenses/MIT","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Giovambattista Fazioli","url":"https://gfazioli.github.io/"},"sameAs":["https://github.com/gfazioli/manovella"]}
 </script>
@@ -92,20 +94,35 @@
 
 <section id="engine" class="band" aria-labelledby="engine-h">
   <h2 id="engine-h" data-reveal="rise">The engine, live</h2>
-  <p class="sub" data-reveal="rise">This is the real engine, running in your browser. Every frame is a function of time, <code>seek(t)</code>: drag the scrubber and the film is drawn at that instant, from scratch.</p>
+  <p class="sub" data-reveal="rise">This is the real engine, running in your browser. Every frame is a function of time, <code>seek(t)</code>: drag the scrubber and the film is drawn at that instant, from scratch. Two films to try: an interface rebuilt as vector, and a product in 3D.</p>
   <div class="player" id="player" data-reveal="lift">
-    <div class="stage" id="stage">
-      <img id="poster" src="hero-poster.jpg" width="1600" height="900" data-t="5.2" alt="A frame of the demo film: a dashboard card turned in perspective beside the headline &quot;One object, every surface.&quot;">
+    <div class="tabs-row">
+      <div class="tabs" role="tablist" aria-label="Demo film">
+        <button type="button" class="tab" role="tab" id="tab-ui" data-film="ui" aria-selected="true" aria-controls="engine-panel">Interface</button>
+        <button type="button" class="tab" role="tab" id="tab-pod" data-film="pod" aria-selected="false" aria-controls="engine-panel" tabindex="-1">3D product</button>
+      </div>
+      <span class="live" id="live" data-state="idle" aria-hidden="true"><span></span></span>
     </div>
-    <div class="bar">
-      <button type="button" class="play" id="play" aria-label="Play">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
-      </button>
-      <input type="range" id="scrub" min="0" max="8" step="0.01" aria-label="Film time in seconds" disabled>
-      <output class="time" id="time" for="scrub"></output>
+    <div id="engine-panel" role="tabpanel" aria-labelledby="tab-ui">
+      <div class="stage" id="stage">
+        <img class="on" src="hero-poster.jpg" width="1600" height="900" data-film="ui" data-t="5.2" alt="A frame of the demo film: a dashboard card turned in perspective beside the headline &quot;One object, every surface.&quot;">
+        <img src="acme-pod-poster.jpg" width="1600" height="900" data-film="pod" data-t="0.6" loading="lazy" hidden alt="A frame of the 3D demo film: the Acme Pod, a small white and navy device with a metal dial, beside its name">
+        <p class="stage-msg" id="stage-msg" hidden>3D did not start in this browser. <a href="#pod-film">Watch it rendered</a>.</p>
+      </div>
+      <div class="bar">
+        <button type="button" class="play" id="play" aria-label="Play">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+        </button>
+        <input type="range" id="scrub" min="0" max="8" step="0.01" aria-label="Film time in seconds" disabled>
+        <output class="time" id="time" for="scrub"></output>
+      </div>
     </div>
+    <span class="sr" id="engine-say" role="status"></span>
   </div>
-  <p class="note" data-reveal="rise">An 8 s loop at 60 fps. Here it plays at screen speed; the renderer asks the same function for sixteen subframes per frame and blends them, which is where the motion blur comes from.</p>
+  <div class="notes" data-reveal="rise">
+    <p class="note" data-film="ui">An 8 s loop at 60 fps. Here it plays at screen speed; the renderer asks the same function for sixteen subframes per frame and blends them, which is where the motion blur comes from.</p>
+    <p class="note off" data-film="pod">The Acme Pod, a sample product: its model drawn by three.js inside the same <code>seek(t)</code>, an 8 s loop. three.js and the model load only when this tab is picked. No motion blur at screen speed: <a href="#pod-film">the rendered film</a> has it.</p>
+  </div>
 </section>
 
 <section id="apart" class="band" aria-labelledby="apart-h">
@@ -116,7 +133,15 @@
     <li data-reveal="morph"><h3>Loops exact to the pixel</h3><p>A promo loop ends on the very frame it began with, so a page or a feed plays it forever without a seam. Checked, not eyeballed.</p></li>
     <li data-reveal="morph"><h3>Checked while it moves</h3><p>Stills miss what happens between them, so before a render the film is measured in motion: a hold nobody planned, a move that does not move, a headline across the logo, gone too soon to read or under the buttons a 9:16 feed draws, a product too small, a frame that depends on the one before.</p></li>
     <li data-reveal="morph"><h3>Your product's own UI, as vector</h3><p>Rebuilt from its source: windows, menus, a cursor and real shortcuts, sharp at any resolution, never a screen recording.</p></li>
-    <li data-reveal="morph"><h3>A physical product in 3D</h3><p>When the product is a thing you hold: its own model, drawn by three.js inside <code>seek(t)</code>, takes the same motion blur, looks and cuts as everything else. A hero shot comes from Blender, headless and cool. Never in place of the real UI.</p></li>
+    <li data-reveal="morph" id="pod-film">
+      <div class="loop" data-loop>
+        <img src="media/acme-pod-640.jpg" width="640" height="360" loading="lazy" decoding="async" alt="The Acme Pod promo, rendered: the device in a dark studio beside its name">
+        <video muted loop playsinline preload="none" width="640" height="360" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback>
+          <source src="media/acme-pod-640.mp4" type='video/mp4; codecs="avc1.64001F"'>
+        </video>
+      </div>
+      <h3>A physical product in 3D</h3><p>When the product is a thing you hold: its own model, drawn by three.js inside <code>seek(t)</code>, takes the same motion blur, looks and cuts as everything else. A hero shot comes from Blender, headless and cool. Never in place of the real UI. Above: the Acme Pod, a sample, rendered. <a href="#engine" data-film="pod">Scrub it live</a>.</p>
+    </li>
     <li data-reveal="morph"><h3>Sound you hear before you choose</h3><p>Six voice presets and thirteen voices from three local models say your line before you pick one. Your music, from a library of yours or a file, has its beat measured, the cuts land on it, and the voice is heard over it before you choose. Subtitles in the film, beside it, or both. On request, sound effects made in code and a time for each spoken word, so an action lands on the word that names it.</p></li>
     <li data-reveal="morph"><h3>Release films from a tag</h3><p>Name a version: what it changed is shown changing in place, between two version cards.</p></li>
     <li data-reveal="morph"><h3>Storyboards in numbers</h3><p>Not &ldquo;snappy&rdquo; but frames per beat, each spring&rsquo;s damping and settle time, what is banned and which checks must pass. Before the final render, a reviewer that did not build the film reads its sheets and a draft against that brief.</p></li>

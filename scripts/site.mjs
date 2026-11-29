@@ -13,11 +13,20 @@ const TEMPLATE = join(SKILL, 'template');
 const DOCS = join(SKILL, 'docs');
 
 const FONT_URL = /url\(['"]?(fonts\/[^)'"]+)/g;
+// A face a page names in its script (TYPE.load's faces, relative to fonts/, or a path from fonts/).
+const FACE_FILE = /['"]((?:[\w.-]+\/)*[\w.-]+\.woff2)['"]/g;
 
 function copy(from, to) {
   if (!existsSync(from)) throw new Error(`missing source: ${from}`);
   mkdirSync(dirname(to), { recursive: true });
   cpSync(from, to);
+}
+// A file of the kit's template/ into `to`, at the same path, with the licence its folder holds
+// (three/LICENSE, a family's OFL.txt) beside it.
+function bring(f, to) {
+  copy(join(TEMPLATE, f), join(to, f));
+  const dir = dirname(f);
+  if (dir !== '.') for (const l of ['LICENSE', 'OFL.txt']) if (existsSync(join(TEMPLATE, dir, l))) copy(join(TEMPLATE, dir, l), join(to, dir, l));
 }
 const read = (f) => readFileSync(f, 'utf8');
 // The files a page names, comments aside: what gets copied follows the page, with no list to keep.
@@ -31,16 +40,18 @@ function build(out) {
   rmSync(out, { recursive: true, force: true });
   cpSync(join(ROOT, 'site'), out, { recursive: true });
 
-  // The live demo: the engine's own page and what it loads (its faces too, once uncommented),
-  // copied from the plugin, never duplicated into site/.
-  const page = read(join(TEMPLATE, 'promo.html'));
+  // The live demos: the engine's own page, and the site's films in site/demo/, with what they load
+  // (scripts, a model, faces), copied from the plugin once each, never duplicated into site/.
   copy(join(TEMPLATE, 'promo.html'), join(out, 'demo/promo.html'));
-  for (const f of [...uses(page, /<script src="([^"]+)"/g), ...uses(page, FONT_URL)]) copy(join(TEMPLATE, f), join(out, 'demo', f));
-  // The site's faces (base.css, which every page links), from the kit, each with its licence beside it.
-  for (const f of uses(read(join(ROOT, 'site/base.css')), FONT_URL)) {
-    copy(join(TEMPLATE, f), join(out, f));
-    copy(join(TEMPLATE, dirname(f), 'OFL.txt'), join(out, dirname(f), 'OFL.txt'));
+  const needs = new Set();
+  for (const d of readdirSync(join(out, 'demo')).filter((p) => p.endsWith('.html'))) {
+    const page = read(join(out, 'demo', d));
+    for (const f of [...uses(page, /<script src="([^"]+)"/g), ...uses(page, FONT_URL)]) needs.add(f);
+    for (const face of uses(page, FACE_FILE)) needs.add(face.startsWith('fonts/') ? face : 'fonts/' + face);
   }
+  for (const f of needs) bring(f, join(out, 'demo'));
+  // The site's faces (base.css, which every page links), from the kit, each with its licence beside it.
+  for (const f of uses(read(join(ROOT, 'site/base.css')), FONT_URL)) bring(f, out);
   // The engine's pictures any page shows (img/… from the home, ../img/… from the guide), from its docs.
   const pages = readdirSync(join(ROOT, 'site'), { recursive: true }).filter((f) => f.endsWith('.html'));
   for (const p of pages) for (const f of uses(read(join(ROOT, 'site', p)), /(?:src|href)="(?:\.\.\/)?img\/([^"]+)"/g)) copy(join(DOCS, f), join(out, 'img', f));

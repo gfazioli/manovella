@@ -15,29 +15,42 @@
     setTimeout(() => { copy.textContent = 'Copy'; }, 1800);
   });
 
-  // ---- the live engine: the film's own size and length come from its PROMO_META
+  // ---- the live engine: two films in one player, a tab each. A film's size and length come from its PROMO_META.
   const stage = $('stage'), play = $('play'), scrub = $('scrub'), time = $('time');
-  const SRC = 'demo/promo.html#accent=8934FA&look=meshdark';
-  let frame = null, win = null;
-  let dur = +scrub.max, t = +$('poster').dataset.t; // start on the poster's frame, so the swap is seamless
-  let want = !matchMedia('(prefers-reduced-motion: reduce)').matches; // what the visitor (or the default) asks for
+  const player = $('player'), panel = $('engine-panel'), live = $('live'), say = $('engine-say'), msg = $('stage-msg');
+  const tabs = [...player.querySelectorAll('[role=tab]')];
+  const notes = [...document.querySelectorAll('#engine .note[data-film]')];
+  const SRC = { ui: 'demo/promo.html#accent=8934FA&look=meshdark', pod: 'demo/acme-pod.html' };
+  const WORD = { idle: '', loading: 'Loading', ready: 'Live', failed: 'Failed' };
+
+  // A film: its tab, its poster, its own moment and length; its frame and window once it runs.
+  // state: idle (a poster, nothing asked for) -> loading -> ready | failed.
+  const FILMS = {};
+  for (const tab of tabs) {
+    const id = tab.dataset.film, poster = stage.querySelector(`img[data-film="${id}"]`);
+    FILMS[id] = { id, tab, poster, name: tab.textContent, t: +poster.dataset.t, dur: +scrub.max, state: 'idle', frame: null, win: null, told: false };
+  }
+  let cur = FILMS[tabs.find((x) => x.getAttribute('aria-selected') === 'true').dataset.film];
+  let want = !matchMedia('(prefers-reduced-motion: reduce)').matches; // what the visitor (or the default) asks for: the player's, not a film's
   let inView = false, dragging = false, last = 0, raf = 0;
 
   const fmt = (v) => v.toFixed(1) + ' s';
+  let said = ''; // the scrubber's spoken value, written only when it changes (ten times a second at most)
   function render() {
-    if (win) try { win.seek(t); } catch (e) { console.error(e); }
-    scrub.value = t; time.textContent = fmt(t);
-    scrub.style.setProperty('--p', (t / dur * 100) + '%');
-    scrub.setAttribute('aria-valuetext', `${fmt(t)} of ${fmt(dur)}`);
+    const f = cur;
+    if (f.win) try { f.win.seek(f.t); } catch (e) { console.error(e); }
+    scrub.value = f.t;
+    scrub.style.setProperty('--p', (f.t / f.dur * 100) + '%');
+    const text = `${fmt(f.t)} of ${fmt(f.dur)}`;
+    if (text !== said) { said = text; time.textContent = fmt(f.t); scrub.setAttribute('aria-valuetext', text); }
   }
-
-  const running = () => win && want && inView && !document.hidden && !dragging;
+  const running = () => cur.win && want && inView && !document.hidden && !dragging;
   // One frame: advance while running, draw, and keep going while running. A scrub asks for a single
   // frame, so a fast drag draws once per display frame, not once per input event.
   function tick(now) {
     raf = 0;
-    const go = running();
-    if (go) t = (t + Math.min(0.1, Math.max(0, (now - last) / 1000))) % dur;
+    const go = running(), f = cur;
+    if (go) f.t = (f.t + Math.min(0.1, Math.max(0, (now - last) / 1000))) % f.dur;
     last = now; render();
     if (go) raf = requestAnimationFrame(tick);
   }
@@ -48,32 +61,99 @@
     if (running()) kick();
   }
 
-  function fit() { if (win) frame.style.transform = `scale(${stage.clientWidth / win.PROMO_META.width})`; }
-  function load() {
-    if (frame) return;
-    frame = document.createElement('iframe');
-    frame.title = 'Manovella demo film, driven by the scrubber below';
+  // The stage as the chosen film stands now: its frame once it runs, its poster until then.
+  function show() {
+    const f = cur, layer = f.state === 'ready' ? f.frame : f.poster;
+    if (layer === f.poster && !f.poster.complete) return;               // select() calls again once it is decoded
+    bar();                                                              // its frame drawn (render), in the task that shows it
+    for (const el of stage.querySelectorAll('.on')) if (el !== layer) el.classList.remove('on');
+    layer.classList.add('on');
+    msg.hidden = f.state !== 'failed';
+  }
+  // The bar and the strip, the chosen film's.
+  function bar() {
+    const f = cur;
+    scrub.max = f.dur; scrub.disabled = f.state !== 'ready'; play.disabled = f.state === 'failed';
+    player.toggleAttribute('data-loading', f.state === 'loading');
+    live.dataset.state = f.state; live.firstElementChild.textContent = WORD[f.state];
+    render(); update();
+  }
+
+  // A film's poster, fetched and decoded: the second film's is not asked for until its tab is.
+  function posterReady(f) {
+    if (!f.decoded) {
+      const p = f.poster;
+      if (p.hidden) { p.loading = 'eager'; p.hidden = false; }
+      f.decoded = p.decode ? p.decode().catch(() => {}) : Promise.resolve();
+    }
+    return f.decoded;
+  }
+
+  function fit() { const w = stage.clientWidth; for (const f of Object.values(FILMS)) if (f.win) f.frame.style.transform = `scale(${w / f.win.PROMO_META.width})`; }
+  function load(f) {
+    if (f.state !== 'idle') return;
+    f.state = 'loading';
+    if (f === cur) bar();
+    const frame = f.frame = document.createElement('iframe');
+    frame.title = `Manovella demo film (${f.name}), driven by the scrubber below`;
     frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1;
     frame.addEventListener('load', async () => {
       const w = frame.contentWindow;
-      // A film that failed to start (no WebGL2, say) never sets ready or seek: the poster stays, the controls off.
+      // A film that failed to start (no WebGL, a file that did not come) never sets ready or seek:
+      // its poster stays, its controls off, and the other film is untouched.
       try {
         if (!w.ready || typeof w.seek !== 'function') throw new Error('the demo film did not start');
-        await w.ready; w.seek(t);
-      } catch (e) { console.error(e); frame.remove(); play.disabled = true; return; }
+        await w.ready; w.seek(f.t);
+      } catch (e) {
+        console.error(e); frame.remove(); f.frame = null; f.state = 'failed';
+        if (f === cur) { show(); if (f.told) say.textContent = `The ${f.name} film did not start in this browser.`; }
+        return;
+      }
       const { width, height, duration } = w.PROMO_META;
       Object.assign(frame.style, { width: width + 'px', height: height + 'px' });
-      stage.style.aspectRatio = `${width} / ${height}`;
-      win = w; dur = duration; scrub.max = dur; scrub.disabled = false;
-      fit(); render(); stage.classList.add('live'); update();
+      f.win = w; f.dur = duration; f.t = Math.min(f.t, duration - 0.001); f.state = 'ready';
+      fit();
+      if (f === cur) { stage.style.aspectRatio = `${width} / ${height}`; show(); if (f.told) say.textContent = `${f.name} film ready.`; }
     });
-    frame.src = SRC;
+    frame.src = SRC[f.id];
     stage.appendChild(frame);
   }
   new ResizeObserver(fit).observe(stage);
 
-  play.addEventListener('click', () => { want = !want; load(); update(); });
-  scrub.addEventListener('input', () => { t = Math.min(+scrub.value, dur - 0.001); kick(); });
+  // Choosing a film. Nothing of the film that leaves is drawn from here on: the loop reads `cur`.
+  async function select(id) {
+    const f = FILMS[id];
+    if (!f || f === cur) return;
+    cur = f;
+    for (const x of tabs) { const on = x === f.tab; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; }
+    panel.setAttribute('aria-labelledby', f.tab.id);
+    for (const n of notes) n.classList.toggle('off', n.dataset.film !== id);
+    if (f.state === 'failed') f.state = 'idle';                     // asked for again: one more try
+    if (f.state !== 'ready') { f.told = true; say.textContent = `Loading the ${f.name} film.`; }
+    load(f);                                                         // at once; nothing unless idle
+    bar();                                                           // the bar is the new film's already
+    if (f.state !== 'ready') { await posterReady(f); if (cur !== f) return; }
+    if (f.win) stage.style.aspectRatio = `${f.win.PROMO_META.width} / ${f.win.PROMO_META.height}`;
+    show();
+  }
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => select(tab.dataset.film));
+    // the poster is small: it comes at the first sign of interest, so the click finds it there
+    for (const ev of ['pointerenter', 'focus']) tab.addEventListener(ev, () => { posterReady(FILMS[tab.dataset.film]); });
+  }
+  // Arrows move the focus between tabs; Enter or Space (the button's own click) chooses. Choosing is
+  // not automatic: the 3D film is a megabyte, and a visitor passing over a tab did not ask for it.
+  tabs[0].parentElement.addEventListener('keydown', (e) => {
+    const i = tabs.indexOf(document.activeElement);
+    const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (i < 0 || n === undefined) return;
+    e.preventDefault(); tabs[(n + tabs.length) % tabs.length].focus();
+  });
+  // a link elsewhere that names a film (the 3D card's "Scrub it live"): chosen, and the link still jumps
+  document.addEventListener('click', (e) => { const a = e.target.closest('a[data-film]'); if (a) select(a.dataset.film); });
+
+  play.addEventListener('click', () => { want = !want; load(cur); update(); });
+  scrub.addEventListener('input', () => { cur.t = Math.min(+scrub.value, cur.dur - 0.001); kick(); });
   scrub.addEventListener('pointerdown', () => { dragging = true; });
   const release = () => { if (dragging) { dragging = false; update(); } };
   addEventListener('pointerup', release);
@@ -81,11 +161,12 @@
   new IntersectionObserver(([e]) => { inView = e.isIntersecting; update(); }, { threshold: 0.25 }).observe(stage);
   document.addEventListener('visibilitychange', update);
 
-  // The engine (about 200 kB) loads once the page has, and only as the stage comes near the viewport.
-  const near = new IntersectionObserver(([e]) => { if (e.isIntersecting) { near.disconnect(); load(); } }, { rootMargin: '100px 0px' });
+  // The chosen film loads once the page has, and only as the stage comes near the viewport.
+  // The 3D film (three.js, the model, a face: about 1 MB before compression) loads only when its tab is chosen.
+  const near = new IntersectionObserver(([e]) => { if (e.isIntersecting) { near.disconnect(); load(cur); } }, { rootMargin: '100px 0px' });
   const start = () => { near.observe(stage); stars(); };
   if (document.readyState === 'complete') start(); else addEventListener('load', start);
-  render(); update();
+  bar();
 
   // ---- the launch film: the poster is a link to the video, so it plays with no script. A plain click
   // puts YouTube's player in its place, from youtube-nocookie.com: the only time the page loads

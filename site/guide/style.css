@@ -120,6 +120,8 @@ figure.shot { margin: 0 0 12px; }
 .frame img { display: block; width: 100%; height: auto; }
 figcaption { font-size: 13px; color: var(--faint); margin: 10px 2px 30px; }
 .frame.zoomable { cursor: zoom-in; }
+/* a rendered loop (base.css, ../loop.js) in the pictures' frame; not .frame, which docs.js makes a button */
+.loop { border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow); }
 .frame.zoomable:focus-visible { outline: 2px solid var(--lilac); outline-offset: 3px; }
 
 .lb { position: fixed; inset: 0; z-index: 60; display: none; background: color-mix(in srgb, var(--bg) 92%, black); backdrop-filter: blur(6px); }
