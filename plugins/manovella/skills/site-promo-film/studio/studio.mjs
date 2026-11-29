@@ -478,7 +478,9 @@ function voiceKit() {
       const repo = VOICE.MLX ? r : VOICE.TORCH_REPO[r];
       return [k, !!repo && existsSync(VOICE.python(r)) && existsSync(join(hub, `models--${repo.replace('/', '--')}`, 'snapshots')) && (k !== 'kokoro' || VOICE.hasKokoroPackages())];
     })),
-    setup: `node ${join(SKILL, 'scripts', 'voice.mjs')} --setup ${Object.keys(VOICE.MODELS).join(' ')}`,
+    // off MLX, the models that run there only: one MLX-only name stops the whole setup line (Qwen3's)
+    mlxOnly: Object.keys(VOICE.MODELS).filter((k) => VOICE.mlxOnly(VOICE.MODELS[k])),
+    setup: `node ${join(SKILL, 'scripts', 'voice.mjs')} --setup ${Object.keys(VOICE.MODELS).filter((k) => VOICE.MLX || !VOICE.mlxOnly(VOICE.MODELS[k])).join(' ')}`,
   };
 }
 /** The voices a model offers by name (Orpheus's, Kokoro's), and whether it has a tone to set (Kokoro reads at no temperature). */
@@ -684,6 +686,7 @@ function check(body) {
     const model = voice === 'model' ? one('voiceModel') : null; // a voice model's, said by voice.mjs: US English, and Italian with Qwen3's voices or Kokoro's Sara
     const speaker = model && speakersOf(model).length ? body.voiceSpeaker ?? speakersOf(model)[0] : null, vm = model ? voiceOf(model, speaker) : null;
     if (model && !vm) err.push(`voiceSpeaker: ${JSON.stringify(speaker)} is not a voice of ${model}`);
+    if (model && !VOICE.MLX && VOICE.mlxOnly(VOICE.MODELS[model])) err.push(`voiceModel: ${model} runs on an Apple Silicon Mac only: choose another model here`);
     const named = voice === 'mac' ? String(body.voiceName || '').slice(0, 80) || null : null, v = named && (VOICES || []).find((x) => x.name === named);
     if (named && !v) err.push(`voiceName: '${named}' is not a voice of this Mac`);
     b.voice = {

@@ -1502,7 +1502,8 @@
     const who = (b) => {
       // a macOS voice only where macOS speaks it (the server says which system it runs on)
       b.append(seg(F.voice.options.filter((o) => o.value !== 'mac' || CTX.platform === 'darwin'), S.voice, setVoice));
-      if (model) b.append(h('div', { class: 'vcards models' }, SCHEMA.voices.map((x) => vcard({
+      // off Apple Silicon, not the voices of a model that runs on MLX alone (the server names them: Qwen3's)
+      if (model) b.append(h('div', { class: 'vcards models' }, SCHEMA.voices.filter((x) => KIT?.silicon !== false || !KIT.mlxOnly?.includes(x.model)).map((x) => vcard({
         sel: v === x, onclick: () => { S.voiceModel = x.model; if (x.speaker) S.voiceSpeaker = x.speaker; TOUCHED.add('voiceModel'); TOUCHED.add('voiceSpeaker'); render(); },
         name: [x.label, x.chosen ? h('span', { class: 'chip acc' }, 'chosen by ear') : null], about: x.about,
         meta: `${opt('voiceModel', x.model).label}${x.lang && x.lang !== 'en-US' ? ` · ${x.lang}` : ''}${KIT && KIT.python && !ready(x.model) ? ` · not on this Mac yet (${opt('voiceModel', x.model).size})` : ''}`,
