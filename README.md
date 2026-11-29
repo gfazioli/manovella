@@ -68,7 +68,7 @@ and the **device** it is shown in (a Mac window, a MacBook, an iMac, an iPhone, 
 a terminal, or the UI alone) · **look** (twenty-three, or a picture of yours) · **type** (fifteen
 sets, or any installed family) · **motion** (thirteen ways for a headline to arrive, twenty-four
 cuts, the pace, the shutter) · **music** (your music library, a file of yours, or a new one from
-Gemini) · **voice** (six presets, thirteen voices made on the Mac and heard there, over the music;
+Gemini) · **voice** (six presets, sixteen voices made on the Mac and heard there, over the music;
 subtitles) · **length** (the kind's own, or one you type) **and output** · **review**.
 
 ## The catalogue

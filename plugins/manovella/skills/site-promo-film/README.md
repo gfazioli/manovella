@@ -341,16 +341,20 @@ Measured (macOS 27, `say`): the same sentence, voice and pace give the same file
 eight-step story came to 41.2 s, 33.6 s of them spoken, at about 170 words a minute; a 6.6 s draft
 with its voice rendered in 12 s.
 
-**A voice model sounds closer to a person than any voice of `say`.** Three were chosen by ear
+**A voice model sounds closer to a person than any voice of `say`.** Four were chosen by ear
 (Chatterbox and Orpheus in US English, tried in no other language; Kokoro in US English and Italian,
-and no other), all free, local and offline once downloaded,
+and no other; Qwen3 in Italian), all free, local and offline once downloaded,
 run by mlx-audio on an Apple Silicon Mac: Chatterbox Turbo (`"model": "chatterbox"`, 3 GB, one
 voice, even and calm: a lesson, at `"tempo": 0.88`) and Orpheus (`"model": "orpheus"`, its voice "leah" unless
 `"voice"` names another, 3.5 GB, warmer: a promo) and Kokoro (`"model": "kokoro"`, 330 MB, about ten times
 smaller and quick: a draft, or a film in Italian with its voice `if_sara`; `af_heart`, `af_bella` and
 `am_michael` are its English ones). Kokoro needs its language beside the voice (`lang_code`): `voice-mlx.py`
 takes it from the voice's first letter (`i` Italian, `a` American English), or from `"lang"` in `"mlx"`; it has
-no sampling temperature, so a tone changes nothing for it. A story with `"mlx": { "model", "voice", "tempo", "level",
+no sampling temperature, so a tone changes nothing for it. Qwen3 (`"model": "qwen3"`, 4.5 GB, Apple Silicon
+only) is the voice for a film in Italian: its voice "vivian" unless `"voice"` names "serena" or "ryan", heard first
+of every model on one Italian passage; it is told its language by the story's `"lang"` (`"it-IT"`), has no tone
+either, and takes instead a step's `"direction"` in words ("Amused, dry irony, unhurried"), or `"design"` in
+`"mlx"` for a voice described rather than named (its VoiceDesign model, `--setup qwen3-design`). A story with `"mlx": { "model", "voice", "tempo", "level",
 "seed" }` is told by `voice.mjs`, which says each step, trims, paces and levels it (to -18 dB mean,
 the mean `say` has, with a limiter at -1 dB), then calls `narrate.mjs`; `narrate.mjs` alone stops on
 such a story rather than saying it with `say`.
@@ -360,7 +364,7 @@ such a story rather than saying it with `say`.
   differ by one 16-bit step from run to run, with the same length); another seed reads the line
   another way. The take someone heard is the seed written on the step. `--audition 3` says three
   takes a step into `voice-mlx/audition`, to listen to, and prints their lengths for whoever cannot.
-- **Per Mac, once:** `node voice.mjs --setup chatterbox orpheus kokoro` makes a Python 3.13 environment in
+- **Per Mac, once:** `node voice.mjs --setup chatterbox orpheus kokoro qwen3` makes a Python 3.13 environment in
   `~/.local/share/film-voice` (600 MB; `brew install python@3.13` first when there is none) with
   mlx-audio and everything under it at the versions of `voice-constraints.txt`, downloads the models
   named into `~/.cache/huggingface`, says a fixed line with each and prints its SHA-256 beside the
@@ -378,7 +382,7 @@ such a story rather than saying it with `say`.
 (22 kHz: Samantha, Daniel, Alice) or plainly synthetic (16 kHz: Eddy, Flo, Reed). Premium and
 Enhanced ones are a free download, once on each Mac: System Settings › Accessibility › Read &
 Speak (Spoken Content on older macOS) › System voice › Manage Voices… They are for a language the
-voice models were not tried in (Kokoro's Sara speaks Italian): a film in English is told by a model. The Studio
+voice models were not tried in (Qwen3's voices and Kokoro's Sara speak Italian): a film in English is told by a model. The Studio
 lists a Mac's voices best first, says under them what it lacks, and reads them again on *Look
 again*; `narrate.mjs` stops when a story names a voice the Mac does not have, because `say` would
 tell it in another without a word. Measured in English: `say` writes 22 kHz unless asked, which cut

@@ -504,7 +504,9 @@ async function sample(o) {
     if (existsSync(wav)) return; // made by the same request, asked twice
     mkdirSync(dirname(wav), { recursive: true });
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'story.json'), JSON.stringify({ title: 'sample', human: o.human, mlx: { model: o.model, ...(o.speaker ? { voice: o.speaker } : {}), tone: o.tone, tempo: o.tempo, seed: 1000 }, steps: [{ id: 'sample', say: o.text }] }));
+    // the voice's language too: Qwen3's voices speak ten, and are told which (Kokoro's is in its voice's name)
+    const lang = SCHEMA.voices.find((v) => v.model === o.model && (v.speaker || null) === o.speaker)?.lang;
+    writeFileSync(join(dir, 'story.json'), JSON.stringify({ title: 'sample', ...(lang ? { lang } : {}), human: o.human, mlx: { model: o.model, ...(o.speaker ? { voice: o.speaker } : {}), tone: o.tone, tempo: o.tempo, seed: 1000 }, steps: [{ id: 'sample', say: o.text }] }));
     await run(process.execPath, [join(SKILL, 'scripts', 'voice.mjs'), join(dir, 'story.json'), '--recordings', '--out', dir], { timeout: VOICE.MLX ? 300_000 : 900_000, maxBuffer: 16 << 20 }); // on a CPU a line can take minutes
     copyFileSync(join(dir, 'voice-mlx', '01-sample.wav'), wav);
   });
@@ -677,7 +679,7 @@ function check(body) {
   const voice = one('voice');
   b.voice = null;
   if (voice !== 'none') {
-    const model = voice === 'model' ? one('voiceModel') : null; // a voice model's, said by voice.mjs: US English, and Italian with Kokoro's Sara
+    const model = voice === 'model' ? one('voiceModel') : null; // a voice model's, said by voice.mjs: US English, and Italian with Qwen3's voices or Kokoro's Sara
     const speaker = model && speakersOf(model).length ? body.voiceSpeaker ?? speakersOf(model)[0] : null, vm = model ? SCHEMA.voices.find((x) => x.model === model && (x.speaker || null) === speaker) : null;
     if (model && !vm) err.push(`voiceSpeaker: ${JSON.stringify(speaker)} is not a voice of ${model}`);
     const named = voice === 'mac' ? String(body.voiceName || '').slice(0, 80) || null : null, v = named && (VOICES || []).find((x) => x.name === named);
@@ -932,6 +934,7 @@ const server = createServer(async (req, res) => {
         if (!offered('voiceModel', model) || (o.speaker && !speakers.includes(o.speaker)) || !offered('voiceTone', o.tone) || !offered('voiceTempo', o.tempo) || !offered('voiceHuman', o.human) || !o.text) return json(res, 400, { error: 'not a sample the schema offers' });
         if (!toned(model)) o.tone = 'warm'; // no tone to read at: one sample serves every tone asked for
         if (platform() === 'darwin' && process.arch !== 'arm64') return json(res, 409, { error: 'silicon', message: 'The voice models run on an Apple Silicon Mac.' });
+        if (!VOICE.MLX && !VOICE.TORCH_REPO[VOICE.MODELS[model]]) return json(res, 409, { error: 'silicon', message: `${SCHEMA.fields.voiceModel.options.find((x) => x.value === model).label} runs on an Apple Silicon Mac only, for now.` });
         // off MLX, the setup of this model alone: Kokoro's is light, Chatterbox's and Orpheus's are not
         const setup = VOICE.MLX ? kit.setup : `node ${join(SKILL, 'scripts', 'voice.mjs')} --setup ${model}`;
         if (!existsSync(VOICE.python(VOICE.MODELS[model]))) return json(res, 409, { error: 'setup', message: agentCopy(VOICE.MLX ? 'Not set up on this Mac: Claude does it at the first film that speaks (a 600 MB Python, then 330 MB to 3.5 GB a model), or now: '
