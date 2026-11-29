@@ -535,8 +535,9 @@ function main() {
     p.raw = join(dir, 'raw', `${p.name}.wav`); p.wav = join(dir, `${p.name}.wav`);
     // a temperature or a lang enters the key only when one is asked for: a take said before tones existed keeps its key
     // and the engine, when it is not MLX: a take said through PyTorch is another recording
-    // a direction too, when a line has one (Qwen3's): another direction is another reading, said again
-    p.keys = { raw: sha(model, voice, p.seed, p.text, CEILING, ...(temperature == null ? [] : [temperature]), ...(lang ? [lang] : []), ...(p.instruct ? [p.instruct] : []), ...(MLX ? [] : ['torch'])) };
+    // a direction too, when a line has one (Qwen3's): another direction is another reading, said again. Named, so a
+    // direction never reads as a lang ("italian" is both a language and a possible direction)
+    p.keys = { raw: sha(model, voice, p.seed, p.text, CEILING, ...(temperature == null ? [] : [temperature]), ...(lang ? [lang] : []), ...(p.instruct ? [{ instruct: p.instruct }] : []), ...(MLX ? [] : ['torch'])) };
     p.keys.wav = sha(p.keys.raw, p.filters, level, LIMIT, RATE);
     const was = index[p.name] ?? {};
     p.resay = was.raw !== p.keys.raw || !existsSync(p.raw);
