@@ -38,13 +38,25 @@
         <p class="lead">Every Manovella release, newest first.</p>
 
         <div id="releases" class="rel-list">
-          <p class="rel-count">21 releases, newest first. Click any version to unfold its notes.</p>
+          <p class="rel-count">22 releases, newest first. Click any version to unfold its notes.</p>
         <section class="rel rel-latest">
           <div class="rel-head">
+            <span class="rel-ver">1.26.1</span>
+            <span class="rel-name">A loop&rsquo;s sound goes round</span>
+            <span class="rel-date">November 2026</span>
+          </div>
+          <div class="rel-body">
+            <ul>
+              <li>A loop rendered whole keeps its sound to the last frame: the track is faded over 3&nbsp;ms at each end, against a click at the seam, instead of over its last 0.6&nbsp;s, which left a hole every time the loop came back. A film that ends, and a range rendered with <code>FROM</code>/<code>TO</code>, fade as before.</li>
+            </ul>
+          </div>
+        </section>
+        <details class="rel">
+          <summary><div class="rel-head">
             <span class="rel-ver">1.26.0</span>
             <span class="rel-name">Checked in motion, heard, in 3D</span>
             <span class="rel-date">November 2026</span>
-          </div>
+          </div></summary>
           <div class="rel-body">
             <p>Four steps since 1.22, released as one: checks that look at a film while it moves, sound and delivery, 3D, and a shorter skill.</p>
             <h3>Checks in motion</h3>
@@ -80,7 +92,7 @@
               <li>From the voice models run on an NVIDIA GPU: the log names the device and the model actually used.</li>
             </ul>
           </div>
-        </section>
+        </details>
         <details class="rel">
           <summary><div class="rel-head">
             <span class="rel-ver">1.22.0</span>
