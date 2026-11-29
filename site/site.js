@@ -158,7 +158,7 @@
   const release = () => { if (dragging) { dragging = false; update(); } };
   addEventListener('pointerup', release);
   addEventListener('pointercancel', release); // a touch on the scrubber that turns into a page scroll
-  new IntersectionObserver(([e]) => { inView = e.isIntersecting; update(); }, { threshold: 0.25 }).observe(stage);
+  new IntersectionObserver(([e]) => { inView = e.intersectionRatio >= 0.25; update(); }, { threshold: 0.25 }).observe(stage); // the ratio: isIntersecting is true for a sliver too
   document.addEventListener('visibilitychange', update);
 
   // The chosen film loads once the page has, and only as the stage comes near the viewport.

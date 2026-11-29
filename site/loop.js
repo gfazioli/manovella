@@ -25,7 +25,7 @@
     // fetched as it comes near, played while at least half of it is on screen
     const near = new IntersectionObserver(([e]) => { if (e.isIntersecting) { near.disconnect(); if (want) v.preload = 'auto'; } }, { rootMargin: '200px 0px' }); // never v.load(): it would abort a play already asked for
     near.observe(el);
-    new IntersectionObserver(([e]) => { inView = e.isIntersecting; sync(); }, { threshold: 0.5 }).observe(el);
+    new IntersectionObserver(([e]) => { inView = e.intersectionRatio >= 0.5; sync(); }, { threshold: 0.5 }).observe(el); // the threshold says when this runs; the ratio, whether half is on screen
     document.addEventListener('visibilitychange', sync);
     sync();
   }
