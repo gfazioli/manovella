@@ -151,7 +151,7 @@ HERO.draw(ctx, (opts.frame ?? t) - t0, { x, y, w, h });      // in seek(t, opts)
         <h2 id="cost">What it costs, and where it runs</h2>
         <ul>
           <li><b>In a render</b>: a subframe of <code>space.html</code> took 46 ms on a plain look against 38 ms for <code>promo.html</code> (an M1 Max), so the 3D layer is about 8 ms of it; half a second at full quality took 39 to 41 s. The same frame drawn after other frames is the same file, and half a second rendered twice is the same mp4.</li>
-          <li><b>In the film&rsquo;s folder</b>: three.js and the sample model are 925 KB.</li>
+          <li><b>In the film&rsquo;s folder</b>: three.js and the sample model are 1107 KB.</li>
           <li><b>three.js runs wherever Chrome does.</b> On a machine without a GPU Chrome draws WebGL in software, which <code>render.mjs</code> says in its first line; forced on the same Mac with <code>GL=software</code>, a subframe took 163 ms. The pictures differ a little from a GPU&rsquo;s (51 dB on <code>space.html</code>), so render every part of one film on one kind of machine. CI draws a still of the 3D demo in software on Linux and on Windows.</li>
           <li><b>Blender&rsquo;s part has been run on macOS only.</b> On Linux and Windows <code>blender.mjs</code> looks where Blender installs itself, and has not been tried there.</li>
         </ul>
