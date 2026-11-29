@@ -147,7 +147,7 @@ Then ask all of these in one message, each with its default, and **wait**:
 8. **Sound**: music, a track of the music library's (with what its notes file
    says of it; see the Studio section), a royalty-free track the user gives (its beat is measured, §7), a new one Gemini
    makes from a prompt I write (I cannot make music), or none; and a voice-over for any film (a
-   voice model in English or, for Italian, Qwen3's Vivian (Kokoro's Sara off Apple Silicon), a Mac voice in another language, the user's recordings; with subtitles),
+   voice model in English or, for Italian, Qwen3's Vivian (Kokoro's Sara on Linux and Windows; on an Intel Mac a Mac voice), a Mac voice in another language, the user's recordings; with subtitles),
    or none. Both: one track, `mix.mjs`.
 9. **Reference**: a video or style to imitate. With none, pick a real, named one and
    say what you take from it, so the result does not default to "centered text on a
