@@ -455,6 +455,7 @@ function main() {
   if (design && !QWEN.has(modelOf(M.model))) stop(2, `"design" is Qwen3's: ${M.model} does not design a voice.`);
   if (design && M.voice) stop(2, 'a voice is designed ("design") or chosen ("voice"), not both.');
   const model = design ? QWEN_DESIGN : modelOf(M.model), qwen = QWEN.has(model);
+  if (model === QWEN_DESIGN && !design) stop(2, 'Qwen3\'s VoiceDesign makes a voice from words: give it "design" ("A warm Italian female narrator…"), with "model": "qwen3".');
   if (!MLX && mlxOnly(model)) stop(3, MLX_ONLY(model));
   const voice = design ? null : M.voice ?? KNOWN[model]?.voice ?? null, tempo = Number(M.tempo ?? 1), level = Number(M.level ?? -18);
   if (model === MODELS.qwen3 && !QWEN_SPEAKERS.includes(voice)) stop(2, `${JSON.stringify(voice)} is not one of Qwen3's voices (${QWEN_SPEAKERS.join(', ')}); or describe one with "design".`);
@@ -464,7 +465,7 @@ function main() {
   if (qwen && TONES[M.tone] && M.temperature == null) console.log(`qwen3 is told how to read a line by its "direction", not by a tone: tone ${M.tone} changes nothing.`);
   const temperature = model === KOKORO ? null : M.temperature != null ? Number(M.temperature) : TONES[M.tone]?.[model] ?? null; // Kokoro has none
   if (temperature != null && !(temperature >= 0.3 && temperature <= 1.2)) stop(2, `temperature ${M.temperature} is outside 0.3 to 1.2, where a model stops reading and starts mumbling or droning.`);
-  // Kokoro's own letters ("i") in "mlx"; Qwen3's language from "mlx" or the story's ("it-IT"), as narrate.mjs and words.mjs read it
+  // Kokoro's own letters ("i") in "mlx"; Qwen3's language from the story's "lang" ("it-IT"), else "mlx.lang", in words.mjs's order
   const lang = qwen ? qwenLang(story.lang ?? M.lang) : M.lang ? String(M.lang) : null;
   if (M.lang && model !== KOKORO && !qwen) stop(2, `"lang" is Kokoro's and Qwen3's: ${M.model} is told its language by its text.`);
   // A line's direction (Qwen3: how it is read; after the voice described, with "design"); the story's for a step without one
