@@ -373,7 +373,7 @@
         {
           "value": "model",
           "label": "A voice model",
-          "hint": "made on this Mac, closer to a person: US English, and Italian with Kokoro"
+          "hint": "made on this Mac, closer to a person: US English, and Italian with Qwen3 or Kokoro"
         },
         {
           "value": "mac",
@@ -409,9 +409,16 @@
           "hint": "small and quick; no tone to set",
           "size": "330 MB",
           "tone": false
+        },
+        {
+          "value": "qwen3",
+          "label": "Qwen3",
+          "hint": "Italian at its best; each line can be given a direction; Apple Silicon only",
+          "size": "4.5 GB",
+          "tone": false
         }
       ],
-      "description": "Free, local, offline once downloaded: 330 MB (Kokoro) to 3.5 GB (Orpheus) a model, once on each Mac (Apple Silicon). Kokoro adds about 160 MB of text packages, which only it needs."
+      "description": "Free, local, offline once downloaded: 330 MB (Kokoro) to 4.5 GB (Qwen3) a model, once on each Mac (Apple Silicon). Kokoro adds about 160 MB of text packages, which only it needs."
     },
     "voiceSpeaker": {
       "type": "enum",
@@ -465,6 +472,18 @@
         {
           "value": "if_sara",
           "label": "Sara"
+        },
+        {
+          "value": "vivian",
+          "label": "Vivian"
+        },
+        {
+          "value": "serena",
+          "label": "Serena"
+        },
+        {
+          "value": "ryan",
+          "label": "Ryan"
         }
       ]
     },
@@ -1871,7 +1890,31 @@
       "model": "kokoro",
       "speaker": "if_sara",
       "label": "Sara",
-      "about": "A woman’s voice, in Italian: the one heard in another language.",
+      "about": "A woman’s voice, in Italian: small and quick.",
+      "lang": "it-IT",
+      "sample": "Ecco {product}. Tutto quello che ti serve, a un clic di distanza, e niente di superfluo."
+    },
+    {
+      "model": "qwen3",
+      "speaker": "vivian",
+      "label": "Vivian",
+      "about": "A woman’s voice, in Italian: the one heard first of the voice models. A line can be told how to sound.",
+      "lang": "it-IT",
+      "sample": "Ecco {product}. Tutto quello che ti serve, a un clic di distanza, e niente di superfluo."
+    },
+    {
+      "model": "qwen3",
+      "speaker": "serena",
+      "label": "Serena",
+      "about": "A woman’s voice, in Italian.",
+      "lang": "it-IT",
+      "sample": "Ecco {product}. Tutto quello che ti serve, a un clic di distanza, e niente di superfluo."
+    },
+    {
+      "model": "qwen3",
+      "speaker": "ryan",
+      "label": "Ryan",
+      "about": "A man’s voice, in Italian.",
       "lang": "it-IT",
       "sample": "Ecco {product}. Tutto quello che ti serve, a un clic di distanza, e niente di superfluo."
     }

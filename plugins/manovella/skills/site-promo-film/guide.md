@@ -67,7 +67,7 @@ questions as one numbered list with the default in brackets, and wait.
    (when a library is set: SKILL.md, Studio, and `references/studio.md`) or a royalty-free one the user gives (its beat is measured, and the cuts
    land on it) · a new track Gemini makes from a prompt I write · a metronome, to hear whether the
    cuts land on the beat. And a voice-over, any film's: none (Recommended for a loop) · a voice model
-   (English: Orpheus "leah" for a promo; Italian: Kokoro "if_sara") · a Mac voice (another language), with subtitles or not.
+   (English: Orpheus "leah" for a promo; Italian: Qwen3 "vivian") · a Mac voice (another language), with subtitles or not.
 4. **Files**: .mp4 (Recommended) · plus .webm for a web page · plus ProRes .mov for an editor · plus
    a GIF for a README.
 

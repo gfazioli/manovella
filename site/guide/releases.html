@@ -38,19 +38,34 @@
         <p class="lead">Every Manovella release, newest first.</p>
 
         <div id="releases" class="rel-list">
-          <p class="rel-count">23 releases, newest first. Click any version to unfold its notes.</p>
+          <p class="rel-count">24 releases, newest first. Click any version to unfold its notes.</p>
         <section class="rel rel-latest">
           <div class="rel-head">
+            <span class="rel-ver">1.27.0</span>
+            <span class="rel-name">An Italian voice that reads like a person</span>
+            <span class="rel-date">November 2026</span>
+          </div>
+          <div class="rel-body">
+            <ul>
+              <li>Qwen3-TTS is the fourth local voice model, and the one for a film in Italian: its voices Vivian, Serena and Ryan were heard in Italian on one passage against Kokoro&rsquo;s Sara, a multilingual Chatterbox and Mistral&rsquo;s Voxtral, and Vivian came first, Sara last. 4.5&nbsp;GB, Apache 2.0, on an Apple Silicon Mac (MLX); it speaks ten languages, told by the story&rsquo;s <code>lang</code>.</li>
+              <li>A line can be told how to sound: a step&rsquo;s <code>direction</code>, in words (&ldquo;Amused, dry irony, unhurried&rdquo;), colours that line in the same voice, which is what one narrator needs to read a quote in character. A direction is part of the take, so a new one says only that line again.</li>
+              <li>Or the voice can be described instead of chosen: <code>design</code> in the story&rsquo;s <code>mlx</code> (&ldquo;A warm Italian female narrator in her forties, clear and soft&rdquo;), said by Qwen3&rsquo;s VoiceDesign model, another 4.5&nbsp;GB with <code>--setup qwen3-design</code>.</li>
+              <li><code>voice.mjs</code> says of every Qwen3 line with digits to write the number in words: in Italian a year in digits came out as another year. The Studio offers the three voices, with an Italian sample line, and says off Apple Silicon that Qwen3 does not run there.</li>
+            </ul>
+          </div>
+        </section>
+        <details class="rel">
+          <summary><div class="rel-head">
             <span class="rel-ver">1.26.2</span>
             <span class="rel-name">A rounder sample model</span>
             <span class="rel-date">November 2026</span>
-          </div>
+          </div></summary>
           <div class="rel-body">
             <ul>
               <li>The Acme Pod, the kit&rsquo;s sample model, holds up in a macro shot: its shell is turned in 192 steps round the axis instead of 72, so a camera about one length of the model away no longer sees straight segments on the cap&rsquo;s edge, and the fillets of the cap, the base and the dial are finer, so the dial&rsquo;s rim catches the light without a kink. The band keeps its 72 ribs, the hard edges stay hard, and the names, materials, dimensions and the <code>Dial</code> clip are as they were. The model&rsquo;s script grows from 278 to 460&nbsp;KB.</li>
             </ul>
           </div>
-        </section>
+        </details>
         <details class="rel">
           <summary><div class="rel-head">
             <span class="rel-ver">1.26.1</span>

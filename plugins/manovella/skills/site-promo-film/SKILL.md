@@ -147,7 +147,7 @@ Then ask all of these in one message, each with its default, and **wait**:
 8. **Sound**: music, a track of the music library's (with what its notes file
    says of it; see the Studio section), a royalty-free track the user gives (its beat is measured, §7), a new one Gemini
    makes from a prompt I write (I cannot make music), or none; and a voice-over for any film (a
-   voice model in English or, for Italian, Kokoro's Sara, a Mac voice in another language, the user's recordings; with subtitles),
+   voice model in English or, for Italian, Qwen3's Vivian (Kokoro's Sara off Apple Silicon), a Mac voice in another language, the user's recordings; with subtitles),
    or none. Both: one track, `mix.mjs`.
 9. **Reference**: a video or style to imitate. With none, pick a real, named one and
    say what you take from it, so the result does not default to "centered text on a
@@ -308,7 +308,7 @@ surface, and what a tutorial costs.
 1. **The story is the storyboard**: `story.json`, a step for each thing the viewer does, one
    sentence each (12-20 words). Show it to the user as sentences and wait.
 2. **The voice**: `node voice.mjs story.json` for a voice model (English: Chatterbox for a
-   tutorial; Italian: Kokoro's `if_sara`), `node narrate.mjs story.json` for a Mac voice, or
+   tutorial; Italian: Qwen3's `vivian`, with the story's `lang` and a step's `direction` where a line wants it), `node narrate.mjs story.json` for a Mac voice, or
    `--from <dir>` for the user's recordings. It writes `narration.wav`, `narration.js`,
    `captions.srt` and `captions.vtt`. Exit 3 names what that machine lacks (a model, a voice): say
    it, set it up, and never tell the story with another voice to get past it. I cannot hear: a

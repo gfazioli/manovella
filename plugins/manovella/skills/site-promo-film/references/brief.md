@@ -67,7 +67,7 @@ pick. The sections it names (§0 to §8) are SKILL.md's.
   its slot's.
 - `tutorial` (`kind: 'tutorial'`): `task` is what it teaches, in the user's words. See *Tutorials*, §2b (`references/voice.md`).
 - `voice`, any film's (`null`: it says nothing): `kind` is `model` (a voice model on the Mac:
-  `model` `chatterbox`, `orpheus` or `kokoro`, `speaker` Orpheus's or Kokoro's voice (`if_sara` speaks Italian), `tone` `calm` / `warm` / `bright`
+  `model` `chatterbox`, `orpheus`, `kokoro` or `qwen3`, `speaker` Orpheus's, Kokoro's or Qwen3's voice (`vivian`, `serena`, `ryan` and Kokoro's `if_sara` speak Italian), `tone` `calm` / `warm` / `bright`
   and `tempo`, what the story's `"mlx"` takes), `mac` (`name`, its `quality`: `Premium`,
   `Enhanced` or `compact`, its `lang` and `rate`, the number `say` takes, not words a minute) or
   `mine` (they record one file a line); `human` is the story's `"human"` (`clean`, `natural`,

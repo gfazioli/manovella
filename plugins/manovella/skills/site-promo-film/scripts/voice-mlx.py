@@ -4,6 +4,7 @@
 
 spec: {"model": "<Hugging Face repo>", "voice": "<the model's voice, or null>", "max_tokens": 4000,
        "temperature": null, "lang": null, "lines": [{"out": "<path>.wav", "text": "...", "seed": 1010}, ...]}
+      a line may carry "instruct" (Qwen3: how it is read, after the voice described when the model designs one)
 
 Called by voice.mjs, which finds the Python that has mlx-audio (`voice.mjs --setup` makes it, once
 on each Mac), decides what needs saying again, and trims, paces and levels the result. The seed is
@@ -79,11 +80,16 @@ def main():
     is_kokoro = 'kokoro' in type(model).__module__
     if is_kokoro:
         kokoro_options(spec, options, accepts)
+    # Qwen3: the language by its name (voice.mjs maps "it" to "italian"; none: the model guesses), and a line's
+    # direction (CustomVoice: how this line is read; VoiceDesign: the voice described, then how this line is read)
+    if 'qwen3_tts' in type(model).__module__:
+        options['lang_code'] = spec.get('lang') or 'auto'
     for line in spec['lines']:
         mx.random.seed(line['seed'])
         text = kokoro_text(line['text'], str(options.get('lang_code', '')).lower()) if is_kokoro else line['text']
+        said = dict(options, instruct=line['instruct']) if line.get('instruct') and 'instruct' in accepts else options
         try:
-            results = list(model.generate(text=text, verbose=False, **options))
+            results = list(model.generate(text=text, verbose=False, **said))
         except ImportError as e:   # misaki, when Kokoro's text packages are missing (it says which)
             sys.exit(f"voice-mlx.py: {e}. For Kokoro, run `node voice.mjs --setup kokoro`")
         chunks = [np.array(r.audio) for r in results]

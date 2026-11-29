@@ -12,8 +12,10 @@ voice sets the clock**.
 
 **Which voice is settled for a film in English**: a voice
 model, Chatterbox for a tutorial and Orpheus "leah" for a promo that speaks (step 2). **For a film in
-Italian**: Kokoro's `if_sara` (`"mlx": { "model": "kokoro", "voice": "if_sara" }`: the language is derived from
-the voice, or written as `"lang"`), the only voice heard in a language but English. A Mac voice
+Italian**: Qwen3's `vivian` (`"mlx": { "model": "qwen3" }` and the story's `"lang": "it-IT"`), heard first on
+one passage against Kokoro's `if_sara`, Chatterbox's multilingual model and Mistral's Voxtral (Kokoro came
+last), with a `"direction"` on a step where the line wants a colour of its own (below). Off an Apple Silicon
+Mac Qwen3 does not run: there Kokoro's `if_sara` (`"mlx": { "model": "kokoro", "voice": "if_sara" }`). A Mac voice
 (`voice: 'mac'`) is for any other language the models were not tried in, or for the user who asks for one
 in words: for an English film, never propose one and never name one to download.
 
@@ -30,10 +32,10 @@ in words: for an English film, never propose one and never name one to download.
    `--from <dir>` takes those instead. It lists every subtitle shown for under a second or read
    faster than 20 characters a second: shorten that sentence.
    **A voice model** (`voice: 'model'`, the Tutorial recipe's default: `say`'s best
-   voice is fluent and still a machine, so three models were chosen by ear). The story carries
+   voice is fluent and still a machine, so four models were chosen by ear). The story carries
    `"mlx": { "model": "chatterbox", "tempo": 0.88, "level": -18, "seed": 1000 }` (the brief's
    `voice.model`, `voice.tempo` and, when not `warm`, `voice.tone`; `"orpheus"` speaks as
-   `voice.speaker`, "leah" unless another is named; `"kokoro"` likewise, "af_heart" unless it is "af_bella", "am_michael" or "if_sara"; the brief's `voice.human` is the story's
+   `voice.speaker`, "leah" unless another is named; `"kokoro"` likewise, "af_heart" unless it is "af_bella", "am_michael" or "if_sara"; `"qwen3"` likewise, "vivian" unless it is "serena" or "ryan"; the brief's `voice.human` is the story's
    `"human"`) and is told with **`node
    voice.mjs story.json`** instead: it says each step with the model, paces and levels it, and calls
    `narrate.mjs` itself, which stops (exit 3) on such a story when run alone. Chatterbox, even and
@@ -42,6 +44,18 @@ in words: for an English film, never propose one and never name one to download.
    and tried in no other language; Kokoro (330 MB, quick, no tone: it has no temperature) was heard in US
    English (`af_heart`, `af_bella`, `am_michael`) and Italian (`if_sara`): in any other language, `mac` or `mine`.
    `--setup kokoro` installs the packages it needs (about 160 MB); a Python made before it lacks them.
+   Qwen3 (4.5 GB, Apache 2.0, MLX only) was heard in Italian (`vivian`, `serena`, `ryan`) and speaks ten
+   languages, told by the story's `"lang"` (`"it-IT"`; none: it guesses from the text). It has no tone:
+   a step's **`"direction"`** says, in English words, how that line is read ("Amused, dry irony,
+   unhurried"; "Playfully imitating a mannered gentleman" for a quote), and `"direction"` in `"mlx"` is
+   every other step's. The same voice, another colour: what one narrator reading a quote in character
+   needs, never a second voice. A direction is part of the take: another one says the line again.
+   **`"design"`** in `"mlx"` describes the voice instead of naming one ("A warm Italian female narrator
+   in her forties, clear and soft, gently ironic"; `--setup qwen3-design`, another 4.5 GB): the voice
+   is made again from the words at every line, so a long story is heard through before it is kept.
+   Two things heard in Italian: a year in digits came out as another year, so a number is written in
+   words in `say` (`voice.mjs` says so of every line with digits) and in digits in `caption`; and a
+   sound a voice runs together is parted with an ellipsis (`s… ciàvo` came out *s-ciàvo* from `vivian`).
    - The model's text is plain: pauses are punctuation (`[[slnc …]]` is taken out), and a name it
      would misread is written as it is said in `say` and as it is spelled in `caption`.
    - **A take is a seed**: the same model, voice, words and seed give the same audio on the same Mac
