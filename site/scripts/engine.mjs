@@ -55,10 +55,18 @@ function bring(file, to) {
     }
   }
 }
+// Removes every match of `re`, again until nothing changes: one pass can join two halves into a new one.
+const stripAll = (text, re) => {
+  for (let before; before !== text; ) {
+    before = text;
+    text = text.replace(re, '');
+  }
+  return text;
+};
 // The files a text names, comments aside: what gets copied follows the pages, with no list to keep.
 const uses = (text, re) => [
   ...new Set(
-    [...text.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '').matchAll(re)].map((m) => m[1])
+    [...stripAll(text, /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g).matchAll(re)].map((m) => m[1])
   ),
 ];
 const filesUnder = (dir, test) =>
@@ -147,11 +155,13 @@ function checkKeys() {
       }
       const cell = line.slice(1).split(/(?<!\\)\|/)[0];
       for (const part of cell.split(/<br\s*\/?>/)) {
-        const text = part
-          .replace(/\\\|/g, '|')
-          .replace(/`([^`]*)`/g, '$1')
-          .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-          .replace(/<[^>]+>/g, '')
+        const text = stripAll(
+          part
+            .replace(/\\\|/g, '|')
+            .replace(/`([^`]*)`/g, '$1')
+            .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'),
+          /<[^>]+>/g
+        )
           .replace(/&[a-z]+;|&#\d+;/g, '_')
           .replace(/[*\\]/g, '')
           .trim();
