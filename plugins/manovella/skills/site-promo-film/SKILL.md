@@ -147,7 +147,7 @@ Then ask all of these in one message, each with its default, and **wait**:
 8. **Sound**: music, a track of the music library's (with what its notes file
    says of it; see the Studio section), a royalty-free track the user gives (its beat is measured, §7), a new one Gemini
    makes from a prompt I write (I cannot make music), or none; and a voice-over for any film (a
-   voice model in English or, for Italian, Qwen3's Vivian (Kokoro's Sara on Linux and Windows; on an Intel Mac a Mac voice), a Mac voice in another language, the user's recordings; with subtitles),
+   voice model in English or, for Italian, Qwen3's Vivian (Kokoro's Sara on Linux and Windows; on an Intel Mac a Mac voice), a Mac voice in another language, the user's recordings; with subtitles as files beside it, §2b),
    or none. Both: one track, `mix.mjs`.
 9. **Reference**: a video or style to imitate. With none, pick a real, named one and
    say what you take from it, so the result does not default to "centered text on a
@@ -308,7 +308,7 @@ surface, and what a tutorial costs.
 1. **The story is the storyboard**: `story.json`, a step for each thing the viewer does, one
    sentence each (12-20 words). Show it to the user as sentences and wait.
 2. **The voice**: `node voice.mjs story.json` for a voice model (English: Chatterbox for a
-   tutorial; Italian: Qwen3's `vivian`, with the story's `lang` and a step's `direction` where a line wants it), `node narrate.mjs story.json` for a Mac voice, or
+   tutorial; Italian: Qwen3's `vivian`, with the story's `lang` and one `direction` for the whole story, kept to pace and mood: a line's own that acts or imitates can sound like another speaker), `node narrate.mjs story.json` for a Mac voice, or
    `--from <dir>` for the user's recordings. It writes `narration.wav`, `narration.js`,
    `captions.srt` and `captions.vtt`. Exit 3 names what that machine lacks (a model, a voice): say
    it, set it up, and never tell the story with another voice to get past it. I cannot hear: a
@@ -316,8 +316,10 @@ surface, and what a tutorial costs.
 3. **The page follows it**: `FILM.narrated(NARRATION, …)` gives the timeline one scene a step,
    exactly as long as the voice takes. An action lands on the word that names it: `step.at`, or
    `step.word('menu')` after `node words.mjs story.json`. Never give a scene a length by hand.
-4. **Subtitles**, from the brief's `captions`: burned in (`FILM.captions`), files beside the film,
-   or both.
+4. **Subtitles**, from the brief's `captions`: **files beside the film by default** (`file`), nothing
+   on the frame: burned-in ones never turn off and double YouTube's own, files are shown on request
+   and translate. Burned in (`FILM.captions`) only when asked, for a platform watched muted
+   (`references/voice.md`, step 4).
 5. **Render** with `AUDIO=narration.wav AUDIO_LUFS=-16`. Music under a voice is mixed in before, by
    `mix.mjs`: ask before adding music the brief did not ask for.
 6. **What it costs**: a render is about 29× the film's length at 1080p60, so tutorials are 30 fps

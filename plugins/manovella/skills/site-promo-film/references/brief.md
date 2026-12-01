@@ -72,7 +72,9 @@ pick. The sections it names (§0 to §8) are SKILL.md's.
   `Enhanced` or `compact`, its `lang` and `rate`, the number `say` takes, not words a minute) or
   `mine` (they record one file a line); `human` is the story's `"human"` (`clean`, `natural`,
   `expressive`); `script` their lines (`null`: I write them, and show them first); `captions` is
-  `both`, `burned`, `file` or `none`. The Studio let them hear a model's voice at that tone, speed
+  `file` (the default: `.srt` and `.vtt` beside the film and nothing on the frame, so YouTube or a
+  player shows them on request, never doubled over its own, and a translation is one more file),
+  `burned` (always on: for a platform watched muted, Instagram or TikTok), `both` or `none`. The Studio let them hear a model's voice at that tone, speed
   and touch, through `voice.mjs` itself: the film's lines are said the same way; and, with a track
   chosen, over that track through `mix.mjs` at the brief's `musicMix`, from the track's first bar. See *Tutorials*
   and *A film that speaks*, §2b (`references/voice.md`). Schema 2 briefs kept a tutorial's voice under `tutorial`.

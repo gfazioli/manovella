@@ -702,7 +702,7 @@ const promo = await wizard('promo', async ({ page, idle, shot }) => {
   await page.click('.seg button:has-text("My own recordings")'); await idle(); counts.push(await cards8());
   const mine = [await foldSum(page, 'who'), await foldSum(page, 'reading'), await foldSum(page, 'lines')].join(' | ');
   await page.click('.seg button:has-text("A voice model")'); await idle(); counts.push(await cards8());
-  check(counts.every((c) => c === FIVE) && /^My own recordings · .+ \| As recorded · .+ \| Claude writes them · subtitles in the film and as a file$/.test(mine), `promo: no voice, my own recordings, a voice model: the same five cards, none comes or goes (${counts.join(' / ')}; ${mine})`);
+  check(counts.every((c) => c === FIVE) && /^My own recordings · .+ \| As recorded · .+ \| Claude writes them · subtitles as a file only$/.test(mine), `promo: no voice, my own recordings, a voice model: the same five cards, none comes or goes, the subtitles files until chosen otherwise (${counts.join(' / ')}; ${mine})`);
   check(/^Leah/.test(await page.textContent('.models .vcard.sel .vn')) && await presetNow(page) === 'Promo' && await foldSum(page, 'who') === 'Leah · a voice model, Orpheus', `promo: a promo's model voice is Leah unless another is picked, the Promo preset as it stands (${await foldSum(page, 'who')}, ${await presetNow(page)})`);
   // hearing and setting together: the ▶ of the voice chosen and the line it says stay in sight above whichever card is
   // open, so a voice, a preset or a reading changed in a card is heard without leaving it
@@ -859,12 +859,15 @@ const rel = await wizard('release', async ({ page, idle }) => {
     `release: the same two cards, the formats' in its place and saying it holds no choice, the device's open to one (${await deckIds(page)}: ${await foldSum(page, 'formats')})`);
   await openFold(page, 'device'); await page.click('.dpanel .card:has(.lbl:text-is("iPad"))'); await page.mouse.move(700, 40); await idle();
   check(await foldSum(page, 'device') === 'iPad · the product’s own layout on it, tapped' && (await page.textContent('#steps li[data-step=format] .v')).trim() === 'What\'s new · iPad', `release: a release film chooses its device too (${await foldSum(page, 'device')})`);
-  for (let i = 0; i < 8; i++) { await page.click('#next'); await idle(); } // look, type, motion, music, voice, output, review, create
+  for (let i = 0; i < 5; i++) { await page.click('#next'); await idle(); } // look, type, motion, music, voice
+  await openFold(page, 'preset'); await page.click('.presets .vcard:has(.vn:text-is("Recap")) .pick'); await idle(); // a voice, its subtitles left alone
+  for (let i = 0; i < 3; i++) { await page.click('#next'); await idle(); } // output, review, create
 });
 check(rel.kind === 'release' && rel.release?.tag === 'v9.8.7' && rel.duration === 0, 'release: kind, tag, length from the changes');
 check(rel.frame === 'ipad' && JSON.stringify(rel.formats) === '["whatsnew"]', `release: its device in the brief, beside its one format (${rel.frame})`);
 check(/-9\.8\.7-whats-new$/.test(rel.name || ''), `release: named <product>-<version>-whats-new (${rel.name})`);
 check(rel.motion?.transition === 'window' && rel.motion?.shutter === 360 && rel.type === null && rel.backdrop === null, 'release: the recipe\'s cut, the brand\'s own type, no picture');
+check(rel.voice?.kind === 'model' && rel.voice?.captions === 'file', `release: a fresh brief that speaks, its subtitles never touched, has them as files, the default (${JSON.stringify(rel.voice?.captions)})`);
 
 // ---------------------------------------------------------------- a website, with the keyboard
 const web = await wizard('website', async ({ page, idle, shot }) => {
@@ -1130,18 +1133,18 @@ const tut = process.platform !== 'darwin' ? null : await wizard('tutorial', asyn
   const playing = await page.waitForSelector('.audition button.play.on', { timeout: 20000 }).then(() => true, () => false);
   await page.click('.seg button:has-text("Calm"):has-text("unhurried")'); await page.waitForTimeout(300);
   check(playing && await page.locator('[data-play].on').count() === 0 && await foldSum(page, 'reading') === 'Calm pace · even pauses', `tutorial: the ▶ beside the cards plays the voice with its reading open, and a pace changed stops the sample of the pace before (${await foldSum(page, 'reading')})`);
-  await openFold(page, 'lines'); await page.click('.seg button:has-text("As a file only")'); await idle(); await page.waitForTimeout(700);
+  await openFold(page, 'lines'); await page.click('.seg button:has-text("In the film and as a file")'); await idle(); await page.waitForTimeout(700); // files are the default: burned in too is a choice
   await openFold(page, 'mix'); // another card open: Review's Edit on Subtitles must open its own
   await shot('7');
   await page.click('#steps li[data-step=review] button'); await idle(); await page.waitForTimeout(600);
   const rows = await page.$$eval('.summary .r', (r) => r.map((x) => `${x.querySelector('.k').textContent}=${x.querySelector('.v').textContent}`).join('|'));
-  check(/Length=from the story/.test(rows) && /Lesson=Make the first commit/.test(rows) && /Voice=[^|]+\|Reading=calm pace, even pauses/.test(rows) && /Subtitles=As a file only/.test(rows), `tutorial: the review tells the lesson, the voice and the subtitles (${rows.match(/Length=[^|]+\|Lesson=[^|]+\|Voice=[^|]+/)?.[0]})`);
+  check(/Length=from the story/.test(rows) && /Lesson=Make the first commit/.test(rows) && /Voice=[^|]+\|Reading=calm pace, even pauses/.test(rows) && /Subtitles=In the film and as a file/.test(rows), `tutorial: the review tells the lesson, the voice and the subtitles (${rows.match(/Length=[^|]+\|Lesson=[^|]+\|Voice=[^|]+/)?.[0]})`);
   check(/^A tutorial of .+: Make the first commit: open, stage, commit\., as long as its story,/.test(await page.textContent('#request')), 'tutorial: and so does the request line');
   await page.click('.summary .r:has(.k:text-is("Reading")) .e'); await idle();
   check(await page.textContent('#title') === 'Which voice?' && await inSight(page, 'reading') && await page.locator('.dpanel .field').count() === 2, 'review: a macOS voice\'s pace is on the Reading row, and its Edit opens How it reads, where the pace is set');
   await page.click('#steps li[data-step=review] button'); await page.waitForSelector('.summary .r');
   await page.click('.summary .r:has(.k:text-is("Subtitles")) .e'); await idle();
-  check(await page.textContent('#title') === 'Which voice?' && await inSight(page, 'lines') && await foldSum(page, 'lines') === 'From the lesson · subtitles as a file only', `review: Edit takes you to the card its line is in, open (${await foldSum(page, 'lines')})`);
+  check(await page.textContent('#title') === 'Which voice?' && await inSight(page, 'lines') && await foldSum(page, 'lines') === 'From the lesson · subtitles in the film and as a file', `review: Edit takes you to the card its line is in, open (${await foldSum(page, 'lines')})`);
   await page.click('#steps li[data-step=review] button'); await page.waitForSelector('.summary .r');
   await page.click('#next');
 });
@@ -1149,7 +1152,7 @@ if (tut) {
 check(tut.frame === 'iphone', `tutorial: the device it is told on is the brief's frame (${tut.frame})`);
 check(tut.kind === 'tutorial' && tut.duration === 0 && JSON.stringify(tut.formats) === '["tutorial"]' && tut.fps === 30 && /-tutorial$/.test(tut.name || ''), `tutorial: kind, one format, length from the story, 30 fps, named <product>-tutorial (${tut.name})`);
 const TV = tut.voice || {};
-check(TV.kind === 'mac' && TV.model === null && TV.tempo === null && !!TV.name && /^[a-z]{2,3}-[A-Z0-9]{2,4}$/.test(TV.lang || '') && TV.rate === 130 && ['Premium', 'Enhanced', 'compact'].includes(TV.quality) && TV.captions === 'file' && /first commit/.test(tut.tutorial?.task || ''), `tutorial: the lesson, the voice with its language and pace, the subtitles in the brief (${JSON.stringify(TV)})`);
+check(TV.kind === 'mac' && TV.model === null && TV.tempo === null && !!TV.name && /^[a-z]{2,3}-[A-Z0-9]{2,4}$/.test(TV.lang || '') && TV.rate === 130 && ['Premium', 'Enhanced', 'compact'].includes(TV.quality) && TV.captions === 'both' && /first commit/.test(tut.tutorial?.task || ''), `tutorial: the lesson, the voice with its language and pace, the subtitles in the brief (${JSON.stringify(TV)})`);
 }
 
 // a tutorial sent without its voice step ever opened: the brief names the model, its pace and its language
@@ -1160,7 +1163,7 @@ const model = await wizard('tutorial-model', async ({ page, idle }) => {
   await page.click('#next');
 });
 const MV = model.voice || {};
-check(MV.kind === 'model' && MV.model === 'chatterbox' && MV.speaker === null && MV.tempo === 0.88 && MV.tone === 'warm' && MV.human === 'clean' && MV.lang === 'en-US' && MV.name === null && MV.rate === null && MV.captions === 'both', `tutorial: left as it opens, the brief is a voice model's, read as the lesson voice always was (${JSON.stringify(MV)})`);
+check(MV.kind === 'model' && MV.model === 'chatterbox' && MV.speaker === null && MV.tempo === 0.88 && MV.tone === 'warm' && MV.human === 'clean' && MV.lang === 'en-US' && MV.name === null && MV.rate === null && MV.captions === 'file', `tutorial: left as it opens, the brief is a voice model's, read as the lesson voice always was, its subtitles as files (${JSON.stringify(MV)})`);
 
 // Sara chosen in the voice step: the brief names Kokoro, her voice, her language, and no tone
 const kokoro = await wizard('tutorial-kokoro', async ({ page, idle }) => {
