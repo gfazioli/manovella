@@ -15,8 +15,8 @@ Yarn 4 runs no `pre…` script: each command names `scripts/engine.mjs` itself.
 
 ## Layout
 
-- `app/`: the layout, the home (`page.tsx`), every docs page (`docs/[[...slug]]`), the 404, the
-  sitemap. `app/_meta.tsx` is the docs header's buttons.
+- `app/`: the root layout, the home (`page.tsx`), the docs frame (`docs/layout.tsx`) and every
+  docs page (`docs/[[...slug]]`), the 404, the sitemap. `app/_meta.tsx` is the docs header's buttons.
 - `content/`: the guide, one `.mdx` a page, served at `/docs/<file>/` (`index` at `/docs/`);
   `content/_meta.ts` orders the sidebar and the previous / next links, in its three groups. Legal
   and Privacy are pages without a place in the sidebar.
@@ -66,8 +66,8 @@ Yarn 4 runs no `pre…` script: each command names `scripts/engine.mjs` itself.
 - **Nothing in the browser's storage, no cookie** (`content/privacy.mdx`): the template keeps the
   docs sidebar's collapsed state in `localStorage`, here it lives in memory. A new component that
   stores anything changes the privacy page too, or does not ship.
-- **The home is its own page**: the docs frame (`AppShell`) is drawn on docs pages only and stays
-  mounted from one to the next, which is what ended the guide's flicker. `home.css` is scoped under
+- **The home is its own page**: the docs frame (`SiteShell`, Mantine's `AppShell`) is the docs
+  layout's, mounted from one docs page to the next, which is what ended the guide's flicker. `home.css` is scoped under
   `.home`: a visit leaves it in the document, and nothing in it may reach the docs. The home's
   scripts run in effects and undo themselves on the way out: the page is reached by client-side
   navigation too.
