@@ -62,6 +62,9 @@ export function LivePlayer() {
     const gone = new AbortController();
     const on = { signal: gone.signal };
     const observers: (IntersectionObserver | ResizeObserver)[] = [];
+    // The next task, after the browser has had its turn; true once the page has gone.
+    const yieldTask = () =>
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(gone.signal.aborted), 0));
 
     // A film: its tab, its poster, its own moment and length; its frame and window once it runs.
     // state: idle (a poster, nothing asked for) -> loading -> ready | failed.
@@ -244,6 +247,11 @@ export function LivePlayer() {
             throw new Error('the demo film did not start');
           }
           await w.ready;
+          // Yield between the film's start and each of our steps, so a slow phone does not run
+          // them as one long task.
+          if (await yieldTask()) {
+            return;
+          }
           w.seek(f.t);
         } catch (error) {
           console.error(error);
@@ -256,6 +264,9 @@ export function LivePlayer() {
               say.textContent = `The ${f.name} film did not start in this browser.`;
             }
           }
+          return;
+        }
+        if (await yieldTask()) {
           return;
         }
         const { width, height, duration } = w.PROMO_META;
@@ -409,7 +420,7 @@ export function LivePlayer() {
     let idle = 0;
     const start = () => {
       const later = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1));
-      idle = later(() => near.observe(stage), { timeout: 1200 });
+      idle = later(() => near.observe(stage), { timeout: 1500 });
     };
     if (!saveData) {
       if (document.readyState === 'complete') {
