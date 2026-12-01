@@ -1,6 +1,5 @@
 .DS_Store
 node_modules/
-_site/
 manovella-gemini.tar.gz
 __pycache__/
 # the sample model as a .glb: the kit keeps its script (acme.glb.js); `blender.mjs sample` writes this again

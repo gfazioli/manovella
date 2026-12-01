@@ -15,7 +15,6 @@ import { DocsSearch } from '@/components/shell/DocsSearch/DocsSearch';
 import { SiteShell } from '@/components/shell/SiteShell/SiteShell';
 import config from '@/config';
 import { getDocs } from '@/lib/docs/content';
-import { SIDEBAR_COLLAPSED_SCRIPT } from '@/lib/docs/sidebar';
 import { getTopNav } from '@/lib/docs/top-nav';
 import { theme } from '../theme';
 
@@ -51,7 +50,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           type="font/woff2"
           crossOrigin="anonymous"
         />
-        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_COLLAPSED_SCRIPT }} />
       </head>
       <body>
         <MantineProvider theme={theme} forceColorScheme="dark">
