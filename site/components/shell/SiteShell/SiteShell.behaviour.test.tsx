@@ -211,4 +211,16 @@ describe('SiteShell', () => {
     expect(navbar).not.toHaveAttribute('data-desktop-collapsed');
     expect(foot).toHaveFocus();
   });
+
+  it('says on the menu button whether the navigation it controls is open', async () => {
+    const navbar = renderShell();
+    const button = screen.getByRole('button', { name: 'Open navigation' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveAttribute('aria-controls', navbar.id);
+    await userEvent.click(button);
+    expect(screen.getByRole('button', { name: 'Close navigation' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+  });
 });

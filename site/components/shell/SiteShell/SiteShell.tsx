@@ -17,7 +17,7 @@ import {
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import config from '@/config';
 import { isMenu, type DocsNode, type TopNavEntry } from '@/lib/docs/types';
-import { MantineNavBar } from '../../MantineNavBar/MantineNavBar';
+import { MantineNavBar, NAVBAR_ID } from '../../MantineNavBar/MantineNavBar';
 import { SidebarToggle } from '../SidebarToggle/SidebarToggle';
 import { SidebarTree } from '../SidebarTree/SidebarTree';
 import classes from './SiteShell.module.css';
@@ -225,6 +225,7 @@ export function SiteShell({ tree, nav, docsFooter, children }: SiteShellProps) {
       </AppShell.Header>
 
       <AppShell.Navbar
+        id={NAVBAR_ID}
         data-desktop-collapsed={sidebarCollapsed || undefined}
         data-mobile-collapsed={!opened || undefined}
         // A link that stays on the page (a `#` anchor, say a sponsors section) changes no

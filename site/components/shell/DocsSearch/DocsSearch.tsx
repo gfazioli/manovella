@@ -6,6 +6,7 @@ import { IconFileText, IconHash, IconSearch } from '@tabler/icons-react';
 import { Group, Kbd, Loader, Mark, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { Spotlight } from '@mantine/spotlight';
+import { normalizeRoute } from '@/lib/docs/routes';
 import { loadPagefind, toRouterUrl, type PagefindResultData } from './pagefind';
 import { selectFirstOnEnter } from './select-first-on-enter';
 import classes from './DocsSearch.module.css';
@@ -80,7 +81,17 @@ export function DocsSearch() {
     };
   }, [debounced]);
 
-  const go = (url: string) => router.push(toRouterUrl(url));
+  // A result on the page being read is a fragment navigation, not a route push: the router's push
+  // fires no `hashchange`, which is what unfolds a release or opens a tab holding the heading.
+  const go = (url: string) => {
+    const next = toRouterUrl(url);
+    const [path, hash] = next.split('#');
+    if (hash && normalizeRoute(path) === normalizeRoute(window.location.pathname)) {
+      window.location.hash = hash;
+    } else {
+      router.push(next);
+    }
+  };
 
   return (
     <Spotlight.Root
