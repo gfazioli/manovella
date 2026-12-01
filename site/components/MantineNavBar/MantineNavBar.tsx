@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Burger, Group } from '@mantine/core';
+import { Badge, Burger, Button, Group } from '@mantine/core';
 import { VERSION } from '@/config';
 import { normalizeRoute } from '@/lib/docs/routes';
 import { isMenu, type DocsNode, type TopNavEntry } from '@/lib/docs/types';
@@ -22,7 +22,7 @@ export interface MantineNavBarProps {
   sidebar?: SidebarToggleProps;
 }
 
-/** The header links a phone has no room for: the sidebar's foot and the burger's sheet carry them. */
+/** The header links a phone has no room for: the burger's sheet carries them. */
 const EXTRA = new Set(['discord', 'sponsor']);
 
 function titleOf(tree: DocsNode[], route: string): React.ReactNode {
@@ -67,7 +67,18 @@ export function MantineNavBar({
         <Link href="/" className={classes.brand} title="Back to the Manovella home page">
           <img src="/logo-mark.svg" width={28} height={28} alt="" />
           <b>Manovella</b>
-          {VERSION && <span className={classes.version}>v{VERSION}</span>}
+          {VERSION && (
+            <Badge
+              variant="outline"
+              color="dark.4"
+              c="dimmed"
+              ff="monospace"
+              tt="none"
+              visibleFrom="xs"
+            >
+              v{VERSION}
+            </Badge>
+          )}
         </Link>
         {title && (
           <span className={classes.crumbs}>
@@ -80,16 +91,19 @@ export function MantineNavBar({
         <SearchTrigger />
         {nav.map((entry) =>
           isMenu(entry) ? null : (
-            <Link
+            <Button
               key={entry.key}
+              component={Link}
               href={entry.href}
               target={entry.newWindow ? '_blank' : undefined}
               rel={entry.newWindow ? 'noopener noreferrer' : undefined}
-              className={classes.button}
-              data-extra={EXTRA.has(entry.key) || undefined}
+              variant="default"
+              size="xs"
+              fw={400}
+              visibleFrom={EXTRA.has(entry.key) ? 'sm' : undefined}
             >
               {entry.title}
-            </Link>
+            </Button>
           )
         )}
       </Group>

@@ -7,10 +7,11 @@ import { createTheme, type MantineColorsTuple } from '@mantine/core';
  * table of contents, search, code, callouts, tables) takes its colours, faces and radii from here
  * and from the tokens in `theme/global.css`, never from a component of its own.
  *
- * The site is dark only. Mantine's dark palette is the guide's navy, from the darkest surface to
- * the ink: `dark[7]` is the page (`--navy`), `dark[8]` the sidebar's surface, `dark[6]` a raised
- * surface, `dark[5]` and `dark[4]` the borders, `dark[3]` faint text, `dark[2]` dimmed text
- * (`--muted`), `dark[0]` the text (`--ink`).
+ * The site is dark only, and this is its one palette: `theme/global.css` names these colours
+ * (`--navy`, `--accent`, …) for the site's own CSS. Mantine's dark palette is the guide's navy:
+ * `dark[7]` is the page (`--navy`), `dark[8]` the sidebar's surface, `dark[6]` a raised surface,
+ * `dark[5]` and `dark[4]` the borders, `dark[3]` faint text, `dark[2]` dimmed text (`--muted`),
+ * `dark[0]` the text (`--ink`).
  */
 const navy: MantineColorsTuple = [
   '#F3F0F5', // --ink: text

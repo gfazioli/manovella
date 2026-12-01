@@ -58,7 +58,7 @@
   font-family: var(--mono);
   font-size: 0.88em;
   background: var(--accent-soft);
-  border: 1px solid rgb(137, 52, 250, 0.28);
+  border: 1px solid alpha(var(--accent), 0.28);
   padding: 1.5px 6px;
   border-radius: 6px;
   color: var(--ink);

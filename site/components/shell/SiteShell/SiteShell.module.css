@@ -1,14 +1,19 @@
-/* The docs take the guide's face: Geist under a name of its own, optional (theme/global.css) */
+/* The docs take the guide's face, Geist under a name of its own that a late load does not swap
+   in (theme/global.css) */
 .root {
   --mantine-font-family: var(--sans-guide);
   --mantine-font-family-headings: var(--sans-guide);
   font-family: var(--sans-guide);
 }
 
-/* The guide's top bar: the page's navy, frosted, over a hairline */
+/* and the guide's hairlines for the frame's borders: Mantine sets this one per colour scheme, so
+   the rule names the scheme too */
+:global([data-mantine-color-scheme]) .root {
+  --app-shell-border-color: var(--border);
+}
+
 .header {
-  background-color: color-mix(in srgb, var(--navy) 82%, transparent);
-  border-bottom-color: var(--border);
+  background-color: alpha(var(--mantine-color-body), 0.85);
 }
 
 .mobileNav {
@@ -54,7 +59,6 @@
    tab order. Visibility switches at the end of the slide when hiding, at once when showing. */
 .navbar {
   background-color: var(--surface);
-  border-right-color: var(--border);
   transition-property: transform, top, height, visibility;
 }
 

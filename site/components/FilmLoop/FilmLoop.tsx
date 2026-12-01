@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import guide from '@/components/guide/guide.module.css';
 import classes from './FilmLoop.module.css';
 
 export interface FilmLoopSource {
@@ -181,9 +182,9 @@ export function FilmLoop({
   );
 
   return children ? (
-    <figure className={classes.figure}>
+    <figure className={`${guide.shot} ${classes.figure}`}>
       {loop}
-      <figcaption className={classes.caption}>{children}</figcaption>
+      <figcaption className={guide.caption}>{children}</figcaption>
     </figure>
   ) : (
     loop

@@ -57,13 +57,10 @@ export default {
       /** At the foot of the sidebar; a collapsed sidebar comes back from the header (⌘B) */
       toggle: 'sidebar' as 'header' | 'sidebar',
     },
-    /** The site is dark only, as it always was: no scheme switch to offer. */
-    colorSchemeControl: false as boolean,
   },
   head: {
     mantine: {
-      // DARK ONLY: forced on `MantineProvider` and `ColorSchemeScript` (app/layout.tsx).
-      defaultColorScheme: 'dark',
+      // The site is DARK ONLY, forced on `MantineProvider` and `ColorSchemeScript` (app/layout.tsx).
       nonce: '8IBTHwOdqNKAWeKl7plt8g==',
     },
   },
@@ -74,30 +71,16 @@ export default {
     github: 'https://github.com/gfazioli/manovella',
     discord: 'https://discord.gg/rdWu5yFCR6',
     discordLabel: 'Join us on Discord',
-    sponsor: 'https://github.com/sponsors/gfazioli',
-    coffee: 'https://donate.stripe.com/fZu4gy4Tn3b1dgudGx0co00',
     author: 'https://gfazioli.github.io/',
   },
   /**
    * Who publishes the site, as Italian law asks a VAT-registered owner to say on every page: the
-   * docs footer and the home's legal line read these.
+   * docs footer reads these (the home writes its own line).
    */
   legal: {
     brand: 'Undolog',
     owner: 'Giovambattista Fazioli',
     vatNumber: '12343751009',
-  },
-  /**
-   * Search configuration (Pagefind, in the browser)
-   */
-  search: {
-    queryKeyword: 'q',
-    minQueryLength: 3,
-    limitKeyword: 'limit',
-    defaultMaxResults: 5,
-    excerptLengthKeyword: 'excerptLength',
-    defaultExcerptLength: 30,
-    defaultLanguage: 'en',
   },
 } as const;
 

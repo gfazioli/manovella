@@ -22,15 +22,6 @@
   }
 }
 
-.version {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: var(--muted);
-  border: 1px solid var(--border-strong);
-  padding: 2px 7px;
-  border-radius: 20px;
-}
-
 .crumbs {
   font-family: var(--mono);
   font-size: 13px;
@@ -48,49 +39,14 @@
   }
 }
 
-/* The guide's outlined buttons */
-.button {
-  flex: none;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid var(--border-strong);
-  color: var(--muted);
-  font-size: 13px;
-  padding: 6px 11px;
-  border-radius: 8px;
-  text-decoration: none;
-  transition:
-    color 0.15s,
-    border-color 0.15s;
-
-  &:hover {
-    color: var(--ink);
-    border-color: var(--muted);
-  }
-}
-
 @media (max-width: $mantine-breakpoint-md) {
   .crumbs {
     display: none;
   }
 }
 
-/* Discord and Sponsor: a phone has no room, and the burger's sheet carries them */
-@media (max-width: 700px) {
-  .button[data-extra] {
-    display: none;
-  }
-}
-
 @media (max-width: $mantine-breakpoint-xs) {
-  .brand b,
-  .version {
+  .brand b {
     display: none;
-  }
-
-  .button {
-    padding: 6px 9px;
   }
 }
