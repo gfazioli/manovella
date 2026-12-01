@@ -190,8 +190,9 @@ export function Features() {
           <p>
             Six voice presets and sixteen voices from four local models say your line before you
             pick one. Your music, from a library of yours or a file, has its beat measured, the cuts
-            land on it, and the voice is heard over it before you choose. Subtitles in the film,
-            beside it, or both. On request, sound effects made in code and a time for each spoken
+            land on it, and the voice is heard over it before you choose. Subtitles as files beside
+            the film, so a player shows them on request and in other languages, or burned in for a
+            feed watched muted. On request, sound effects made in code and a time for each spoken
             word, so an action lands on the word that names it.
           </p>
         </article>
