@@ -7,18 +7,18 @@ import classes from './guide.module.css';
  * - `<AsksTable>`: the first column is a sentence someone types, and wraps;
  * - `<PlainTable>`: no key column at all (a table of measurements).
  */
-export function AsksTable({ children }: { children: React.ReactNode }) {
+function TableKind({ kind, children }: { kind: 'asks' | 'plain'; children: React.ReactNode }) {
   return (
-    <div className={classes.tableKind} data-table="asks">
+    <div className={classes.tableKind} data-table={kind}>
       {children}
     </div>
   );
 }
 
-export function PlainTable({ children }: { children: React.ReactNode }) {
-  return (
-    <div className={classes.tableKind} data-table="plain">
-      {children}
-    </div>
-  );
-}
+export const AsksTable = ({ children }: { children: React.ReactNode }) => (
+  <TableKind kind="asks">{children}</TableKind>
+);
+
+export const PlainTable = ({ children }: { children: React.ReactNode }) => (
+  <TableKind kind="plain">{children}</TableKind>
+);

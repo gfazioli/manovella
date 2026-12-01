@@ -4,11 +4,8 @@ import { fireEvent, render, screen, userEvent, within } from '@/test-utils';
 import type { DocsNode, TopNavEntry } from '@/lib/docs/types';
 import { SiteShell } from './SiteShell';
 
-const mockSegment = jest.fn<string | null, []>(() => 'docs');
-
 jest.mock('next/navigation', () => ({
   usePathname: () => '/docs',
-  useSelectedLayoutSegment: () => mockSegment(),
   useRouter: () => ({ push: jest.fn() }),
 }));
 
@@ -40,8 +37,6 @@ function setDesktop(value: boolean) {
 
 // The placement of the sidebar toggle, switched per test
 const sidebarConfig = config.docs.sidebar as { toggle: 'header' | 'sidebar' };
-// The colour-scheme switch at the foot of the sidebar, switched per test
-const docsConfig = config.docs as { colorSchemeControl: boolean };
 
 const tree: DocsNode[] = [{ kind: 'page', key: 'index', title: 'Introduction', route: '/docs' }];
 
@@ -55,12 +50,7 @@ const nav: TopNavEntry[] = [
 ];
 
 const shell = () => (
-  <SiteShell
-    tree={tree}
-    nav={nav}
-    docsFooter={<footer>Docs footer</footer>}
-    siteFooter={<footer>Site footer</footer>}
-  >
+  <SiteShell tree={tree} nav={nav} docsFooter={<footer>Docs footer</footer>}>
     <p>Page</p>
   </SiteShell>
 );
@@ -78,9 +68,7 @@ beforeEach(() => {
   desktop = false;
   widthListeners.clear();
   window.matchMedia = matchMedia as unknown as typeof window.matchMedia;
-  mockSegment.mockReturnValue('docs');
   sidebarConfig.toggle = 'header';
-  docsConfig.colorSchemeControl = true;
   window.localStorage.clear();
 });
 
@@ -195,19 +183,6 @@ describe('SiteShell', () => {
     field.remove();
   });
 
-  it('renders a missing /docs page (the 404) as a page outside the docs, without the frame', () => {
-    // At /docs/missing the router renders the not-found segment, not the docs one
-    mockSegment.mockReturnValue('/_not-found');
-    const navbar = renderShell();
-
-    // Manovella's pages outside the docs (the home, the 404) draw their own page
-    expect(navbar).toBeNull();
-    expect(document.querySelector('.mantine-AppShell-header')).toBeNull();
-    expect(screen.getByText('Site footer')).toBeInTheDocument();
-    expect(screen.queryByText('Docs footer')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /the sidebar/ })).not.toBeInTheDocument();
-  });
-
   it('keeps the sidebar toggle in the header by default', () => {
     const navbar = renderShell();
     const toggle = screen.getByRole('button', { name: 'Hide the sidebar' });
@@ -235,18 +210,5 @@ describe('SiteShell', () => {
     await userEvent.click(headerToggle);
     expect(navbar).not.toHaveAttribute('data-desktop-collapsed');
     expect(foot).toHaveFocus();
-  });
-
-  it('offers the colour-scheme switch at the foot of the sidebar unless the site turns it off', () => {
-    const navbar = renderShell();
-    expect(within(navbar).getByRole('button', { name: 'Toggle color scheme' })).toBeInTheDocument();
-  });
-
-  it('drops the colour-scheme switch from the sidebar when config.docs.colorSchemeControl is false', () => {
-    docsConfig.colorSchemeControl = false;
-    const navbar = renderShell();
-    expect(
-      within(navbar).queryByRole('button', { name: 'Toggle color scheme' })
-    ).not.toBeInTheDocument();
   });
 });

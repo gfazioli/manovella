@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { usePathname, useSelectedLayoutSegment } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { IconBrandDiscord, IconBrandGithub } from '@tabler/icons-react';
 import {
   ActionIcon,
@@ -16,9 +16,7 @@ import {
 } from '@mantine/core';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import config from '@/config';
-import { DOCS_SEGMENT } from '@/lib/docs/routes';
 import { isMenu, type DocsNode, type TopNavEntry } from '@/lib/docs/types';
-import { ColorSchemeControl } from '../../ColorSchemeControl/ColorSchemeControl';
 import { MantineNavBar } from '../../MantineNavBar/MantineNavBar';
 import { SidebarToggle } from '../SidebarToggle/SidebarToggle';
 import { SidebarTree } from '../SidebarTree/SidebarTree';
@@ -27,11 +25,8 @@ import classes from './SiteShell.module.css';
 export interface SiteShellProps {
   tree: DocsNode[];
   nav: TopNavEntry[];
-  banner?: React.ReactNode;
-  /** The footer under docs pages */
+  /** The footer under every docs page */
   docsFooter: React.ReactNode;
-  /** The footer under every other page */
-  siteFooter: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -69,25 +64,21 @@ function MobileNav({ nav }: { nav: TopNavEntry[] }) {
 }
 
 /**
- * The page frame, on Mantine's `AppShell`:
- * - the header on every page, with the release banner above the navigation, always in view;
- * - the docs sidebar on `/docs` routes (on a phone, behind the header's menu button, on every page),
- *   which a button (in the header, or at the foot of the sidebar: `config.docs.sidebar.toggle`) or
- *   ⌘B / Ctrl+B collapses on desktop, for as long as the docs are open;
- * - a compact footer under docs pages, the full site footer elsewhere.
+ * The docs frame, on Mantine's `AppShell`, drawn by the docs layout (`app/docs/layout.tsx`) and
+ * mounted from one docs page to the next, so only the page changes:
+ * - the header;
+ * - the docs sidebar (on a phone, behind the header's menu button), which a button (in the header,
+ *   or at the foot of the sidebar: `config.docs.sidebar.toggle`) or ⌘B / Ctrl+B collapses on
+ *   desktop, for as long as the docs are open;
+ * - the publisher's line under every page.
  *
- * Manovella's home page is its own page, with its own header and footer: the frame is drawn on
- * docs pages only, and stays mounted from one to the next (only the page changes, no flicker).
+ * The home page is its own page, outside the frame, with its own header and footer.
  *
  * The table of contents is not an `AppShell.Aside`: it lives in the docs page, as a sticky column,
  * so the footer can run the whole width right of the sidebar, as on mantine.dev.
  */
-export function SiteShell({ tree, nav, banner, docsFooter, siteFooter, children }: SiteShellProps) {
+export function SiteShell({ tree, nav, docsFooter, children }: SiteShellProps) {
   const pathname = usePathname();
-  // A docs page is one the docs route rendered, not any `/docs` path: the 404 page is prerendered
-  // once, outside the docs, and served for every missing path, so its HTML has no sidebar, and a
-  // first render with one (from the pathname) did not match it (React error #418).
-  const isDocs = useSelectedLayoutSegment() === DOCS_SEGMENT;
 
   const [opened, { toggle, close }] = useDisclosure(false);
   useEffect(() => {
@@ -153,15 +144,13 @@ export function SiteShell({ tree, nav, banner, docsFooter, siteFooter, children 
     focus();
     return () => cancelAnimationFrame(frame);
   }, [sidebarCollapsed]);
-  useHotkeys(isDocs ? [['mod+B', toggleSidebar]] : []);
-
-  const desktopCollapsed = !isDocs || sidebarCollapsed;
+  useHotkeys([['mod+B', toggleSidebar]]);
 
   // Hidden (outside the docs, collapsed, the phone's closed sheet) the sidebar is still in the page,
   // and Next prefetched its links: no prefetching then.
   const theme = useMantineTheme();
   const isDesktop = useMediaQuery(`(min-width: ${theme.breakpoints.md})`);
-  const sidebarVisible = isDesktop ? !desktopCollapsed : opened;
+  const sidebarVisible = isDesktop ? !sidebarCollapsed : opened;
 
   // Below the breakpoint the open navigation lies over the page. The page under it is `inert`
   // while it does, so the keyboard cannot reach what nobody can see, and Escape closes it, as it
@@ -199,17 +188,6 @@ export function SiteShell({ tree, nav, banner, docsFooter, siteFooter, children 
     }
   }, [isDesktop, close]);
 
-  // The home page (and the 404 page) draw their own page, header and footer included: the shell's
-  // frame is the docs'. Its hooks above still run, so moving between the two keeps them in order.
-  if (!isDocs) {
-    return (
-      <>
-        {children}
-        {siteFooter}
-      </>
-    );
-  }
-
   return (
     <AppShell
       ref={shell}
@@ -217,7 +195,7 @@ export function SiteShell({ tree, nav, banner, docsFooter, siteFooter, children 
       navbar={{
         width: 280,
         breakpoint: 'md',
-        collapsed: { mobile: !opened, desktop: desktopCollapsed },
+        collapsed: { mobile: !opened, desktop: sidebarCollapsed },
       }}
       classNames={{ root: classes.root, header: classes.header, navbar: classes.navbar }}
     >
@@ -237,7 +215,6 @@ export function SiteShell({ tree, nav, banner, docsFooter, siteFooter, children 
           sidebar back: always rendered, hidden by CSS while the sidebar is open
           (SiteShell.module.css). */}
       <AppShell.Header data-toggle={togglePlacement} data-collapsed={sidebarCollapsed || undefined}>
-        {banner}
         <MantineNavBar
           nav={nav}
           tree={tree}
@@ -248,7 +225,7 @@ export function SiteShell({ tree, nav, banner, docsFooter, siteFooter, children 
       </AppShell.Header>
 
       <AppShell.Navbar
-        data-desktop-collapsed={desktopCollapsed || undefined}
+        data-desktop-collapsed={sidebarCollapsed || undefined}
         data-mobile-collapsed={!opened || undefined}
         // A link that stays on the page (a `#` anchor, say a sponsors section) changes no
         // pathname, and left the phone's full-width navbar open over the place it scrolled to.
@@ -256,7 +233,7 @@ export function SiteShell({ tree, nav, banner, docsFooter, siteFooter, children 
         onClick={(event) => (event.target as HTMLElement).closest('a[href]') && close()}
       >
         {/* One scrolling area for the phone's header links and the tree: on a short screen (a
-            phone in landscape, the banner shown) the links alone, a menu open among them, are
+            phone in landscape) the links alone, a menu open among them, are
             taller than the navbar, and in a section of their own the last ones were cut off. */}
         <AppShell.Section grow component={ScrollArea} type="hover">
           <Box hiddenFrom="md" className={classes.mobileNav}>
@@ -303,7 +280,6 @@ export function SiteShell({ tree, nav, banner, docsFooter, siteFooter, children 
               </Tooltip>
             </Group>
             <Group gap={4}>
-              {config.docs.colorSchemeControl && <ColorSchemeControl />}
               {togglePlacement === 'sidebar' && (
                 <SidebarToggle
                   collapsed={sidebarCollapsed}

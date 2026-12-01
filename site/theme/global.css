@@ -30,29 +30,28 @@
 
 :root {
   color-scheme: dark;
-  --navy: #1f1d39;
-  --violet-deep: #37027e;
-  --accent: #8934fa;
-  --ink: #f3f0f5;
-  /* borders and quiet decoration */
-  --grey: #7b6d91;
+  /* The palette is theme.ts's, one place: these names alias Mantine's colours. */
+  --navy: var(--mantine-color-dark-7);
+  --surface: var(--mantine-color-dark-8);
+  --surface-2: var(--mantine-color-dark-6);
+  --border: var(--mantine-color-dark-5);
+  --border-strong: var(--mantine-color-dark-4);
+  --faint: var(--mantine-color-dark-3);
   /* secondary text: --grey is under 4.5:1 on the navy */
-  --muted: #b5a9c8;
+  --muted: var(--mantine-color-dark-2);
+  --ink: var(--mantine-color-dark-0);
+  --accent: var(--mantine-color-manovella-6);
+  --accent-ink: var(--mantine-color-manovella-3);
+  --accent-soft: alpha(var(--mantine-color-manovella-6), 0.2);
   /* the light a landing card catches, and focus */
-  --lilac: #c9a6ff;
+  --lilac: var(--mantine-color-manovella-2);
+  --violet-deep: var(--mantine-color-manovella-9);
+  /* borders and quiet decoration, on the home */
+  --grey: #7b6d91;
   --sans: Geist, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --sans-guide: 'Geist Guide', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* The guide's surfaces, as Mantine's dark palette names them too (theme.ts) */
-  --surface: #1a1832;
-  --surface-2: #2a2750;
-  --border: #3a3558;
-  --border-strong: #554d75;
-  --faint: #9a8eb3;
-  --accent-ink: #be98ff;
-  --accent-soft: rgb(137, 52, 250, 0.2);
-  --shadow: 0 1px 0 rgb(255, 255, 255, 0.03), 0 18px 44px rgb(8, 5, 24, 0.55);
+  --shadow: 0 1px 0 rgb(255 255 255 / 3%), 0 18px 44px rgb(8 5 24 / 55%);
 }
 
 html {
@@ -79,15 +78,6 @@ body {
 :focus-visible {
   outline: 2px solid var(--lilac);
   outline-offset: 2px;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-family: var(--mantine-font-family-headings);
 }
 
 kbd {

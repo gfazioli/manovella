@@ -10,12 +10,8 @@ import { Analytics } from '@vercel/analytics/react';
 import { ColorSchemeScript, mantineHtmlProps, MantineProvider } from '@mantine/core';
 // !! End of important imports !!
 
-import { DocsFooter } from '@/components/shell/DocsFooter/DocsFooter';
 import { DocsSearch } from '@/components/shell/DocsSearch/DocsSearch';
-import { SiteShell } from '@/components/shell/SiteShell/SiteShell';
 import config from '@/config';
-import { getDocs } from '@/lib/docs/content';
-import { getTopNav } from '@/lib/docs/top-nav';
 import { theme } from '../theme';
 
 export const metadata = config.metadata;
@@ -31,8 +27,8 @@ export const viewport: Viewport = { themeColor: '#1F1D39' };
  */
 const analytics = Boolean(process.env.VERCEL);
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { tree } = await getDocs();
+/** Every page: the faces, the theme, the search (⌘K); the docs frame is the docs layout's. */
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   const { head } = config;
 
   return (
@@ -53,9 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <MantineProvider theme={theme} forceColorScheme="dark">
-          <SiteShell tree={tree} nav={getTopNav()} docsFooter={<DocsFooter />} siteFooter={null}>
-            {children}
-          </SiteShell>
+          {children}
           <DocsSearch />
         </MantineProvider>
         {analytics && <Analytics />}
