@@ -96,8 +96,13 @@ const ENTITIES: Record<string, string> = {
 
 /** The text of an HTML fragment, as a search engine reads it: tags out, entities decoded. */
 export function plainText(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, '')
+  // again until nothing changes: one pass can join two halves of a tag into a new one
+  let text = html;
+  for (let before = ''; before !== text;) {
+    before = text;
+    text = text.replace(/<[^>]+>/g, '');
+  }
+  return text
     .replace(/&(#x?[0-9a-f]+|\w+);/gi, (match, entity: string) =>
       entity[0] === '#'
         ? String.fromCodePoint(
