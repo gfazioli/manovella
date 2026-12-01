@@ -312,6 +312,7 @@ Or just ask: *"a 15 s promo loop of acme.app, 16:9 and 9:16, with our music"*.
 | `plugins/manovella/skills/release-film/` | Release films, on the same engine. |
 | `plugins/manovella/commands/studio.md` | `/manovella:studio`. |
 | `.claude/skills/verify/` | How to verify a change to the engine without rendering a film. |
+| `site/` | [manovella.mov](https://manovella.mov/) and its docs: a Next.js app on the Mantine docs template (`site/AGENTS.md`). |
 
 One version for the whole product, in `plugin.json`, the marketplace entry and `studio/studio.json`;
 the Studio's selftest fails when they disagree.

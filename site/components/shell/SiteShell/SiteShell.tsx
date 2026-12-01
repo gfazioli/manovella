@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { usePathname, useSelectedLayoutSegment } from 'next/navigation';
 import { IconBrandDiscord, IconBrandGithub } from '@tabler/icons-react';
@@ -14,14 +14,9 @@ import {
   Tooltip,
   useMantineTheme,
 } from '@mantine/core';
-import { useDisclosure, useHotkeys, useLocalStorage, useMediaQuery } from '@mantine/hooks';
+import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import config from '@/config';
 import { DOCS_SEGMENT } from '@/lib/docs/routes';
-import {
-  isStoredCollapsed,
-  SIDEBAR_COLLAPSED_ATTRIBUTE,
-  SIDEBAR_COLLAPSED_KEY,
-} from '@/lib/docs/sidebar';
 import { isMenu, type DocsNode, type TopNavEntry } from '@/lib/docs/types';
 import { ColorSchemeControl } from '../../ColorSchemeControl/ColorSchemeControl';
 import { MantineNavBar } from '../../MantineNavBar/MantineNavBar';
@@ -78,7 +73,7 @@ function MobileNav({ nav }: { nav: TopNavEntry[] }) {
  * - the header on every page, with the release banner above the navigation, always in view;
  * - the docs sidebar on `/docs` routes (on a phone, behind the header's menu button, on every page),
  *   which a button (in the header, or at the foot of the sidebar: `config.docs.sidebar.toggle`) or
- *   ⌘B / Ctrl+B collapses on desktop, remembered across visits;
+ *   ⌘B / Ctrl+B collapses on desktop, for as long as the docs are open;
  * - a compact footer under docs pages, the full site footer elsewhere.
  *
  * Manovella's home page is its own page, with its own header and footer: the frame is drawn on
@@ -119,19 +114,9 @@ export function SiteShell({ tree, nav, banner, docsFooter, siteFooter, children 
     [opened, toggle]
   );
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorage({
-    key: SIDEBAR_COLLAPSED_KEY,
-    defaultValue: false,
-    getInitialValueInEffect: true,
-  });
-  // The pre-paint attribute (lib/docs/sidebar.ts) goes once the stored "collapsed" is committed,
-  // when AppShell's own variables hold the sidebar closed, or once storage no longer says
-  // "collapsed" (another tab expanded it between the script and this effect).
-  useEffect(() => {
-    if (sidebarCollapsed || !isStoredCollapsed()) {
-      document.documentElement.removeAttribute(SIDEBAR_COLLAPSED_ATTRIBUTE);
-    }
-  }, [sidebarCollapsed]);
+  // Kept while the docs are open, never stored: the site writes nothing to the browser's storage
+  // (content/privacy.mdx says so). The template keeps it in `localStorage`.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // With the toggle at the foot of the sidebar there are two buttons, and the one pressed goes out
   // of view: the keyboard focus moves to the other, instead of falling to the page.
@@ -249,8 +234,8 @@ export function SiteShell({ tree, nav, banner, docsFooter, siteFooter, children 
       </a>
       {/* The desktop toggle, on docs pages, in the header or at the foot of the sidebar
           (`config.docs.sidebar.toggle`). At the foot, the header's is there to bring a collapsed
-          sidebar back: always rendered, hidden by CSS while the sidebar is open, so a stored
-          "collapsed" shows it from the first paint (SiteShell.module.css). */}
+          sidebar back: always rendered, hidden by CSS while the sidebar is open
+          (SiteShell.module.css). */}
       <AppShell.Header data-toggle={togglePlacement} data-collapsed={sidebarCollapsed || undefined}>
         {banner}
         <MantineNavBar
