@@ -1,11 +1,4 @@
-import {
-  IconAlertOctagon,
-  IconAlertTriangle,
-  IconBulb,
-  IconExclamationCircle,
-  IconInfoCircle,
-} from '@tabler/icons-react';
-import { Alert } from '@mantine/core';
+import { IconNote, IconTip, IconWarn } from '@/components/Icons/Icons';
 import classes from './Callout.module.css';
 
 /**
@@ -24,43 +17,33 @@ export type CalloutType =
 
 export interface CalloutProps {
   type?: CalloutType;
-  /** Replaces the type's icon: an emoji (`"💡"`) or any node (`<IconBrandGithub />`) */
+  /** Replaces the type's icon: an emoji (`"💡"`) or any node */
   emoji?: React.ReactNode;
+  /** Replaces the type's name as the title */
   title?: React.ReactNode;
   children: React.ReactNode;
 }
 
-const ICON_SIZE = 20;
-
-const TYPES: Record<CalloutType, { color: string; icon: React.ReactNode }> = {
-  default: { color: 'teal', icon: <IconBulb size={ICON_SIZE} /> },
-  tip: { color: 'teal', icon: <IconBulb size={ICON_SIZE} /> },
-  info: { color: 'manovella', icon: <IconInfoCircle size={ICON_SIZE} /> },
-  note: { color: 'blue', icon: <IconInfoCircle size={ICON_SIZE} /> },
-  important: { color: 'violet', icon: <IconExclamationCircle size={ICON_SIZE} /> },
-  warning: { color: 'yellow', icon: <IconAlertTriangle size={ICON_SIZE} /> },
-  error: { color: 'red', icon: <IconAlertOctagon size={ICON_SIZE} /> },
-  caution: { color: 'red', icon: <IconAlertOctagon size={ICON_SIZE} /> },
+/** Each type's colour (the bar, the icon, the title), its icon and its name */
+const TYPES: Record<CalloutType, { tone: string; icon: React.ReactNode; name: string }> = {
+  default: { tone: 'note', icon: <IconNote />, name: 'Note' },
+  note: { tone: 'note', icon: <IconNote />, name: 'Note' },
+  info: { tone: 'note', icon: <IconNote />, name: 'Note' },
+  tip: { tone: 'tip', icon: <IconTip />, name: 'Tip' },
+  important: { tone: 'important', icon: <IconNote />, name: 'Important' },
+  warning: { tone: 'warning', icon: <IconWarn />, name: 'Warning' },
+  error: { tone: 'error', icon: <IconWarn />, name: 'Error' },
+  caution: { tone: 'error', icon: <IconWarn />, name: 'Caution' },
 };
 
-/**
- * An admonition on Mantine's `Alert`: Nextra's `<Callout>` API, Mantine's look.
- */
+/** An admonition: a bar at its left, the type's icon and name in its colour, the text. */
 export function Callout({ type = 'default', emoji, title, children }: CalloutProps) {
-  const { color, icon } = TYPES[type] ?? TYPES.default;
-
+  const { tone, icon, name } = TYPES[type] ?? TYPES.default;
   return (
-    <Alert
-      my="md"
-      variant="light"
-      color={color}
-      radius="md"
-      title={title}
-      icon={emoji === undefined ? icon : <span className={classes.emoji}>{emoji}</span>}
-      style={{ '--callout-color': `var(--mantine-color-${color}-filled)` } as React.CSSProperties}
-      classNames={{ root: classes.root, title: classes.title, icon: classes.icon }}
-    >
-      {children}
-    </Alert>
+    <div className={classes.root} data-tone={tone} role="note">
+      <span className={classes.icon}>{emoji ?? icon}</span>
+      <b className={classes.title}>{title ?? name}</b>
+      <div className={classes.body}>{children}</div>
+    </div>
   );
 }

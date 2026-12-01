@@ -1,19 +1,23 @@
-/* The guide's text, as its hand-written pages set it (the old guide/style.css) */
+/* The docs' text, as the design sets it */
 .title {
   margin: 30px 0 10px;
+  color: var(--mv-ink);
   text-wrap: balance;
   /* A deep link lands below the fixed header */
-  scroll-margin-top: calc(var(--app-shell-header-height, 0px) + var(--mantine-spacing-md));
+  scroll-margin-top: 84px;
 
   &[data-order='1'] {
     margin: 0 0 14px;
-    letter-spacing: -0.03em;
+    font-size: clamp(32px, 4.4vw, 44px);
+    line-height: 1.08;
+    letter-spacing: -0.035em;
   }
 
   &[data-order='2'] {
-    margin: 46px 0 14px;
-    padding-top: 8px;
-    letter-spacing: -0.02em;
+    margin: 48px 0 14px;
+    padding-top: 26px;
+    border-top: 1px solid var(--mv-hair);
+    letter-spacing: -0.025em;
   }
 }
 
@@ -23,44 +27,59 @@
 
   &:hover {
     text-decoration: underline;
-    text-decoration-color: var(--mantine-color-dimmed);
-    text-underline-offset: rem(4px);
+    text-decoration-color: var(--mv-grey);
+    text-underline-offset: 4px;
   }
 }
 
 .paragraph {
+  max-width: 70ch;
   margin: 0 0 16px;
-  max-width: 65ch;
-  line-height: 1.65;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--mv-soft);
 }
 
 .list {
+  max-width: 70ch;
   margin: 0 0 16px;
-  max-width: 65ch;
-  line-height: 1.65;
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--mv-soft);
 
   & li {
     margin: 6px 0;
   }
 
+  & li::marker {
+    color: var(--mv-grey);
+  }
+
   & .list {
-    margin-block: rem(4px);
+    margin-block: 4px;
   }
 }
 
 .link {
-  color: var(--accent-ink);
+  color: var(--mv-lilac);
+  text-decoration: underline;
+  text-decoration-color: rgb(201 166 255 / 40%);
   text-underline-offset: 3px;
+
+  &:hover {
+    text-decoration-color: var(--mv-lilac);
+  }
 }
 
 /* Inline code: a violet chip */
 .code {
-  font-family: var(--mono);
+  font-family: var(--mv-mono);
   font-size: 0.88em;
-  background: var(--accent-soft);
-  border: 1px solid alpha(var(--accent), 0.28);
-  padding: 1.5px 6px;
+  background: var(--mv-accent-soft);
+  border: 1px solid rgb(137 52 250 / 28%);
+  padding: 1px 6px;
   border-radius: 6px;
-  color: var(--ink);
+  color: var(--mv-ink);
   overflow-wrap: anywhere;
+  box-decoration-break: clone;
 }

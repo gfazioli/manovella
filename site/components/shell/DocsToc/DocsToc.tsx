@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { IconArrowUp, IconEdit, IconListSearch } from '@tabler/icons-react';
-import { Anchor, Button, Divider, Group, Stack, TableOfContents, Text } from '@mantine/core';
+import { TableOfContents } from '@mantine/core';
+import { IconEdit, IconSearch, IconUp } from '@/components/Icons/Icons';
 import { TOC_REFRESH_EVENT } from '@/lib/docs/routes';
 import classes from './DocsToc.module.css';
 
@@ -47,19 +47,15 @@ export function DocsToc({ editUrl }: DocsTocProps) {
   }, []);
 
   return (
-    <Stack gap="md" className={classes.root}>
+    <div className={classes.root}>
       {hasHeadings && (
         <nav aria-label="Table of contents">
-          <Group gap={6} mb="xs">
-            <IconListSearch size={14} stroke={1.5} />
-            <Text size="xs" fw={700} c="dimmed">
-              On this page
-            </Text>
-          </Group>
+          <div className={classes.label}>
+            <IconSearch width={14} height={14} />
+            On this page
+          </div>
           <TableOfContents
-            variant="light"
-            size="sm"
-            radius="sm"
+            variant="none"
             minDepthToOffset={2}
             depthOffset={14}
             scrollSpyOptions={{
@@ -74,33 +70,23 @@ export function DocsToc({ editUrl }: DocsTocProps) {
               children: data.value,
             })}
             reinitializeRef={reinitializeRef}
-            classNames={{ control: classes.control }}
+            classNames={{ root: classes.list, control: classes.control }}
           />
         </nav>
       )}
 
-      {(editUrl || hasHeadings) && <Divider />}
-
-      <Stack gap={6} align="flex-start">
+      <div className={classes.extra}>
         {editUrl && (
-          <Anchor href={editUrl} target="_blank" rel="noopener noreferrer" size="xs" c="dimmed">
-            <Group gap={6} wrap="nowrap">
-              <IconEdit size={14} stroke={1.5} />
-              Edit this page on GitHub
-            </Group>
-          </Anchor>
+          <a href={editUrl} target="_blank" rel="noopener noreferrer">
+            <IconEdit width={14} height={14} />
+            Edit this page on GitHub
+          </a>
         )}
-        <Button
-          variant="subtle"
-          color="gray"
-          size="compact-xs"
-          leftSection={<IconArrowUp size={14} stroke={1.5} />}
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          className={classes.top}
-        >
+        <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+          <IconUp width={14} height={14} />
           Scroll to top
-        </Button>
-      </Stack>
-    </Stack>
+        </button>
+      </div>
+    </div>
   );
 }

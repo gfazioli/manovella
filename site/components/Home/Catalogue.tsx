@@ -1,41 +1,24 @@
-import catalogue from './catalogue.json';
+import { catalogue } from './catalogue-data';
+import { CatalogueTabs } from './CatalogueTabs';
+import { Chapter } from './Chapter';
 
 /**
- * The catalogue: every look, format, cut, type set, headline style and device, drawn by the
- * engine. The counts are `catalogue.json`'s, and `scripts/engine.mjs` fails the build when they
- * disagree with the engine's `studio/schema.json`.
+ * The catalogue: eight numbers that are tabs, one sheet at a time beside its caption. The numbers
+ * and names are the engine's (`catalogue-data.ts`, from `studio/schema.json` at build time).
  */
 export function Catalogue() {
+  const { tabs, recipes } = catalogue();
   return (
-    <section id="catalogue" className="band" aria-labelledby="cat-h">
-      <h2 id="cat-h" data-reveal="rise">
+    <section className="sec wrap" id="catalogue" aria-labelledby="cat-h">
+      <Chapter n="04">The catalogue</Chapter>
+      <h2 className="t" id="cat-h" data-reveal>
         The catalogue
       </h2>
-      <p className="sub" data-reveal="rise">
+      <p className="sub" data-reveal>
         Every look, format, cut, type set, headline style and device, drawn by the engine itself.
         Open one to see it whole.
       </p>
-      <div className="grid" data-scope="" data-stagger="">
-        {catalogue.map((item) => (
-          <figure key={item.what} data-reveal="morph">
-            <a className="frame zoom" href={item.img}>
-              <img
-                src={item.img}
-                width={item.width}
-                height={item.height}
-                loading="lazy"
-                alt={item.alt}
-              />
-            </a>
-            <figcaption>
-              <b>
-                {item.count} {item.what}
-              </b>{' '}
-              {item.text}
-            </figcaption>
-          </figure>
-        ))}
-      </div>
+      <CatalogueTabs tabs={tabs} recipes={recipes} />
     </section>
   );
 }

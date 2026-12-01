@@ -49,8 +49,8 @@ export default {
    * Docs layout
    */
   docs: {
-    /** No "Edit this page" link: the guide is edited in the repository, with the plugin. */
-    editUrlBase: '',
+    /** Each page's "Edit this page on GitHub": its file under `content/` is appended. */
+    editUrlBase: 'https://github.com/gfazioli/manovella/edit/main/site/content/',
     sidebar: {
       /** Folders deeper than this open only when they hold the current page */
       defaultMenuCollapseLevel: 1,
@@ -71,6 +71,8 @@ export default {
     github: 'https://github.com/gfazioli/manovella',
     discord: 'https://discord.gg/rdWu5yFCR6',
     discordLabel: 'Join us on Discord',
+    sponsor: 'https://github.com/sponsors/gfazioli',
+    coffee: 'https://donate.stripe.com/fZu4gy4Tn3b1dgudGx0co00',
     author: 'https://gfazioli.github.io/',
   },
   /**

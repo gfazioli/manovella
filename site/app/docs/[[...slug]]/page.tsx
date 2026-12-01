@@ -54,7 +54,7 @@ export default async function Page({ params }: Props) {
   return (
     <DocsPage
       page={page}
-      eyebrow={frontmatter.eyebrow as string | undefined}
+      group={frontmatter.eyebrow as string | undefined}
       previous={previous}
       next={next}
     >

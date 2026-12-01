@@ -1,131 +1,123 @@
+/* A docs page: the article and, 48 px to its right, the contents (232 px) */
 .root {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--mantine-spacing-xl);
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 48px;
   width: 100%;
-  max-width: rem(1180px);
-  margin-inline: auto;
-  padding: var(--mantine-spacing-xl) var(--mantine-spacing-md);
+  max-width: 1180px;
+  padding: 36px 40px 0 48px;
 
-  @media (min-width: $mantine-breakpoint-md) {
-    padding-inline: var(--mantine-spacing-xl);
-  }
-
-  @media (min-width: $mantine-breakpoint-lg) {
-    &[data-toc='true'] {
-      grid-template-columns: minmax(0, 1fr) rem(240px);
-    }
-  }
-
+  &[data-toc='false'],
   &[data-layout='full'] {
-    max-width: none;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (max-width: $mantine-breakpoint-md) {
+    padding: 26px 20px 0;
   }
 }
 
 .content {
   min-width: 0;
-  width: 100%;
-  /* The old guide's column */
-  max-width: rem(720px);
-  margin-inline: auto;
-
-  /* A long inline code, a bare URL or a long breadcrumb wraps instead of widening the page on a
-     phone (Nextra's article broke words too), and a raw <img> never outgrows the column. */
+  /* A long inline code or a bare URL wraps instead of widening the page on a phone */
   overflow-wrap: anywhere;
 
-  & img:not([class]) {
-    max-width: 100%;
-    height: auto;
-  }
-
-  [data-layout='full'] & {
-    max-width: none;
+  & article strong,
+  & article b {
+    color: var(--mv-ink);
+    font-weight: 600;
   }
 }
 
-/* The table of contents follows the reader down the page, below the fixed header */
+/* The contents follow the reader down the page, under the header */
 .aside {
   position: sticky;
-  top: calc(var(--app-shell-header-height, 0px) + var(--mantine-spacing-md));
+  top: calc(var(--app-shell-header-height, 60px) + 36px);
   align-self: start;
-  max-height: calc(100dvh - var(--app-shell-header-height, 0px) - var(--mantine-spacing-xl));
+  max-height: calc(100dvh - var(--app-shell-header-height, 60px) - 48px);
   overflow-y: auto;
   overscroll-behavior: contain;
-}
 
-.breadcrumbs {
-  flex-wrap: wrap;
-
-  /* Mantine keeps each crumb on one line; a long title wraps (the page's overflow-wrap) */
-  & > * {
-    white-space: normal;
+  @media (max-width: 1100px) {
+    display: none;
   }
 }
 
-.eyebrow {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--accent-ink);
-  font-weight: 600;
-  margin: 0 0 12px;
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 26px;
+  font: 500 12.5px/1 var(--mv-mono);
+  color: var(--mv-faint);
+
+  & a {
+    color: var(--mv-faint);
+    text-decoration: none;
+  }
+
+  & a:hover {
+    color: var(--mv-ink);
+  }
+
+  & b {
+    color: var(--mv-soft);
+    font-weight: 500;
+  }
 }
 
-/* The old guide's pager */
+/* Previous and next: two cards */
 .pager {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 14px;
-  margin-top: 54px;
-  padding-top: 22px;
-  border-top: 1px solid var(--border);
+  margin-top: 56px;
 
-  @media (max-width: 480px) {
-    flex-direction: column;
+  @media (max-width: $mantine-breakpoint-md) {
+    grid-template-columns: 1fr;
   }
 }
 
 .pagerLink {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px 16px;
-  min-width: 180px;
-  color: var(--ink);
+  gap: 4px;
+  padding: 14px 18px;
+  border: 1px solid var(--mv-line);
+  border-radius: 12px;
+  background: rgb(31 29 57 / 50%);
+  color: var(--mv-ink);
   text-decoration: none;
+  transition: border-color 0.15s;
 
   &:hover {
-    border-color: var(--muted);
+    border-color: var(--mv-lilac);
   }
 
   &[data-next] {
+    grid-column: 2;
     text-align: right;
-    margin-left: auto;
     align-items: flex-end;
+
+    @media (max-width: $mantine-breakpoint-md) {
+      grid-column: auto;
+    }
   }
 
   & small {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--faint);
-    letter-spacing: 0.08em;
+    font: 500 11px/1 var(--mv-mono);
+    letter-spacing: 0.1em;
     text-transform: uppercase;
+    color: var(--mv-faint);
   }
 
   & b {
+    color: var(--mv-lilac);
     font-weight: 600;
-    color: var(--accent-ink);
-  }
-
-  @media (max-width: 480px) {
-    min-width: 0;
-
-    &[data-next] {
-      margin-left: 0;
-    }
   }
 }

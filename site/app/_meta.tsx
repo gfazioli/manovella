@@ -1,21 +1,12 @@
 /**
- * The docs header's buttons, as the old guide's top bar had them; on a phone the burger's sheet
- * lists them too. `newWindow` as they opened before: Discord in a new tab, the others in place.
+ * The header's links, on every page. `optional` ones leave a narrow desktop first; under the
+ * shell's breakpoint all of them move into the burger's sheet.
  */
 export default {
   index: { display: 'hidden' },
-  home: { type: 'page', title: '← Home', href: '/' },
-  github: {
-    type: 'page',
-    title: 'GitHub ↗',
-    href: 'https://github.com/gfazioli/manovella',
-    newWindow: false,
-  },
-  discord: { type: 'page', title: 'Discord ↗', href: 'https://discord.gg/rdWu5yFCR6' },
-  sponsor: {
-    type: 'page',
-    title: '♥ Sponsor',
-    href: 'https://github.com/sponsors/gfazioli',
-    newWindow: false,
-  },
+  features: { type: 'page', title: 'Features', href: '/#apart' },
+  studio: { type: 'page', title: 'Studio', href: '/#studio' },
+  catalogue: { type: 'page', title: 'Catalogue', href: '/#catalogue' },
+  docs: { type: 'page', title: 'Docs', href: '/docs' },
+  releases: { type: 'page', title: 'Release notes', href: '/docs/releases' },
 };

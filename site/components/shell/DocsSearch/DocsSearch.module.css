@@ -1,9 +1,109 @@
-.action {
-  align-items: flex-start;
+/* The docs search: Mantine's Spotlight over Pagefind */
+.content {
+  border: 1px solid var(--mv-hair-strong);
+  border-radius: 16px;
+  background: #191730;
+  box-shadow:
+    0 40px 100px -20px #000,
+    0 0 0 1px rgb(137 52 250 / 25%),
+    0 30px 90px -40px rgb(137 52 250 / 90%);
+  overflow: hidden;
 }
 
-.icon {
-  flex-shrink: 0;
-  margin-top: rem(2px);
-  color: var(--mantine-color-dimmed);
+.search {
+  height: 56px;
+  border: 0;
+  border-bottom: 1px solid var(--mv-hair);
+  border-radius: 0;
+  background: none;
+  color: var(--mv-ink);
+  font: 400 17px var(--mv-sans);
+}
+
+.list {
+  padding: 8px;
+}
+
+.group {
+  & > [class*='actionsGroupLabel'],
+  &::before {
+    font: 500 11px/1 var(--mv-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--mv-faint);
+    padding: 10px 10px 6px;
+  }
+}
+
+.action {
+  position: relative;
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+  text-align: left;
+
+  &[data-selected] {
+    background: var(--mv-accent-soft);
+  }
+
+  &[data-selected]::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 10px;
+    bottom: 10px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--mv-lilac);
+  }
+}
+
+.title {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--mv-ink);
+}
+
+.excerpt {
+  display: -webkit-box;
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--mv-muted);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+
+  & mark {
+    background: rgb(137 52 250 / 40%);
+    color: var(--mv-ink);
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+}
+
+.empty {
+  padding: 24px 16px;
+  color: var(--mv-muted);
+  font-size: 14.5px;
+}
+
+.footer {
+  display: flex;
+  gap: 16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--mv-hair);
+  font-size: 12.5px;
+  color: var(--mv-faint);
+
+  & span {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+}
+
+.by {
+  margin-left: auto;
 }

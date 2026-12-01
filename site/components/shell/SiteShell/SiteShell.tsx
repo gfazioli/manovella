@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSelectedLayoutSegment } from 'next/navigation';
 import { IconBrandDiscord, IconBrandGithub } from '@tabler/icons-react';
 import {
   ActionIcon,
@@ -15,9 +15,10 @@ import {
   useMantineTheme,
 } from '@mantine/core';
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
-import config from '@/config';
+import config, { VERSION } from '@/config';
+import { DOCS_SEGMENT } from '@/lib/docs/routes';
 import { isMenu, type DocsNode, type TopNavEntry } from '@/lib/docs/types';
-import { MantineNavBar, NAVBAR_ID } from '../../MantineNavBar/MantineNavBar';
+import { HeaderIcons, MantineNavBar, NAVBAR_ID } from '../../MantineNavBar/MantineNavBar';
 import { SidebarToggle } from '../SidebarToggle/SidebarToggle';
 import { SidebarTree } from '../SidebarTree/SidebarTree';
 import classes from './SiteShell.module.css';
@@ -25,12 +26,14 @@ import classes from './SiteShell.module.css';
 export interface SiteShellProps {
   tree: DocsNode[];
   nav: TopNavEntry[];
-  /** The footer under every docs page */
+  /** The footer under docs pages */
   docsFooter: React.ReactNode;
+  /** The footer under every other page (the home, the 404) */
+  siteFooter: React.ReactNode;
   children: React.ReactNode;
 }
 
-/** The header links, stacked, at the top of the mobile navigation. */
+/** The header links, stacked, at the top of the mobile navigation, then the icons the bar drops. */
 function MobileNav({ nav }: { nav: TopNavEntry[] }) {
   return (
     <>
@@ -59,26 +62,29 @@ function MobileNav({ nav }: { nav: TopNavEntry[] }) {
               />,
             ]
       )}
+      <HeaderIcons className={classes.mobileIcons} />
     </>
   );
 }
 
 /**
- * The docs frame, on Mantine's `AppShell`, drawn by the docs layout (`app/docs/layout.tsx`) and
- * mounted from one docs page to the next, so only the page changes:
- * - the header;
- * - the docs sidebar (on a phone, behind the header's menu button), which a button (in the header,
- *   or at the foot of the sidebar: `config.docs.sidebar.toggle`) or ⌘B / Ctrl+B collapses on
- *   desktop, for as long as the docs are open;
- * - the publisher's line under every page.
- *
- * The home page is its own page, outside the frame, with its own header and footer.
+ * The page frame, on Mantine's `AppShell`, mounted once in the root layout and kept while the page
+ * changes under it, between docs pages and between the home and the docs:
+ * - the header on every page;
+ * - the docs sidebar on docs pages (on a phone, behind the header's menu button, on every page,
+ *   under the header's links), which a button at its foot or ⌘B / Ctrl+B collapses on desktop,
+ *   for as long as the docs are open;
+ * - the publisher's line under docs pages, the site footer under every other page.
  *
  * The table of contents is not an `AppShell.Aside`: it lives in the docs page, as a sticky column,
  * so the footer can run the whole width right of the sidebar, as on mantine.dev.
  */
-export function SiteShell({ tree, nav, docsFooter, children }: SiteShellProps) {
+export function SiteShell({ tree, nav, docsFooter, siteFooter, children }: SiteShellProps) {
   const pathname = usePathname();
+  // A docs page is one the docs route rendered, not any `/docs` path: the 404 page is prerendered
+  // once, outside the docs, and served for every missing path, so its HTML has no sidebar, and a
+  // first render with one (from the pathname) did not match it (React error #418).
+  const isDocs = useSelectedLayoutSegment() === DOCS_SEGMENT;
 
   const [opened, { toggle, close }] = useDisclosure(false);
   useEffect(() => {
@@ -144,13 +150,15 @@ export function SiteShell({ tree, nav, docsFooter, children }: SiteShellProps) {
     focus();
     return () => cancelAnimationFrame(frame);
   }, [sidebarCollapsed]);
-  useHotkeys([['mod+B', toggleSidebar]]);
+  useHotkeys(isDocs ? [['mod+B', toggleSidebar]] : []);
+
+  const desktopCollapsed = !isDocs || sidebarCollapsed;
 
   // Hidden (outside the docs, collapsed, the phone's closed sheet) the sidebar is still in the page,
   // and Next prefetched its links: no prefetching then.
   const theme = useMantineTheme();
   const isDesktop = useMediaQuery(`(min-width: ${theme.breakpoints.md})`);
-  const sidebarVisible = isDesktop ? !sidebarCollapsed : opened;
+  const sidebarVisible = isDesktop ? !desktopCollapsed : opened;
 
   // Below the breakpoint the open navigation lies over the page. The page under it is `inert`
   // while it does, so the keyboard cannot reach what nobody can see, and Escape closes it, as it
@@ -195,7 +203,7 @@ export function SiteShell({ tree, nav, docsFooter, children }: SiteShellProps) {
       navbar={{
         width: 280,
         breakpoint: 'md',
-        collapsed: { mobile: !opened, desktop: sidebarCollapsed },
+        collapsed: { mobile: !opened, desktop: desktopCollapsed },
       }}
       classNames={{ root: classes.root, header: classes.header, navbar: classes.navbar }}
     >
@@ -217,16 +225,20 @@ export function SiteShell({ tree, nav, docsFooter, children }: SiteShellProps) {
       <AppShell.Header data-toggle={togglePlacement} data-collapsed={sidebarCollapsed || undefined}>
         <MantineNavBar
           nav={nav}
-          tree={tree}
+          isDocs={isDocs}
           burgerOpened={opened}
           onBurgerClick={toggleNavigation}
-          sidebar={{ collapsed: sidebarCollapsed, onToggle: toggleSidebar, placement: 'header' }}
+          sidebar={
+            isDocs
+              ? { collapsed: sidebarCollapsed, onToggle: toggleSidebar, placement: 'header' }
+              : undefined
+          }
         />
       </AppShell.Header>
 
       <AppShell.Navbar
         id={NAVBAR_ID}
-        data-desktop-collapsed={sidebarCollapsed || undefined}
+        data-desktop-collapsed={desktopCollapsed || undefined}
         data-mobile-collapsed={!opened || undefined}
         // A link that stays on the page (a `#` anchor, say a sponsors section) changes no
         // pathname, and left the phone's full-width navbar open over the place it scrolled to.
@@ -240,7 +252,7 @@ export function SiteShell({ tree, nav, docsFooter, children }: SiteShellProps) {
           <Box hiddenFrom="md" className={classes.mobileNav}>
             <MobileNav nav={nav} />
           </Box>
-          <div className={classes.tree}>
+          <div className={classes.tree} data-docs={isDocs || undefined}>
             <SidebarTree
               tree={tree}
               defaultMenuCollapseLevel={config.docs.sidebar.defaultMenuCollapseLevel}
@@ -249,53 +261,48 @@ export function SiteShell({ tree, nav, docsFooter, children }: SiteShellProps) {
           </div>
         </AppShell.Section>
         <AppShell.Section className={classes.navbarFooter}>
-          <Group justify="space-between">
-            <Group gap={4}>
-              <Tooltip label="GitHub">
-                <ActionIcon
-                  component="a"
-                  href={config.links.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant="subtle"
-                  color="gray"
-                  size="sm"
-                  aria-label="GitHub repository"
-                >
-                  <IconBrandGithub size={16} stroke={1.5} />
-                </ActionIcon>
-              </Tooltip>
-              <Tooltip label="Discord">
-                <ActionIcon
-                  component="a"
-                  href={config.links.discord}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant="subtle"
-                  color="gray"
-                  size="sm"
-                  aria-label={config.links.discordLabel}
-                >
-                  <IconBrandDiscord size={16} stroke={1.5} />
-                </ActionIcon>
-              </Tooltip>
-            </Group>
-            <Group gap={4}>
-              {togglePlacement === 'sidebar' && (
-                <SidebarToggle
-                  collapsed={sidebarCollapsed}
-                  onToggle={toggleSidebar}
-                  placement="sidebar"
-                />
-              )}
-            </Group>
+          <Group gap={4} wrap="nowrap">
+            <Tooltip label="GitHub">
+              <ActionIcon
+                component="a"
+                href={config.links.github}
+                variant="subtle"
+                color="gray"
+                size={36}
+                aria-label="Manovella on GitHub"
+              >
+                <IconBrandGithub size={19} stroke={1.5} />
+              </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Discord">
+              <ActionIcon
+                component="a"
+                href={config.links.discord}
+                target="_blank"
+                rel="noopener noreferrer"
+                variant="subtle"
+                color="gray"
+                size={36}
+                aria-label={config.links.discordLabel}
+              >
+                <IconBrandDiscord size={19} stroke={1.5} />
+              </ActionIcon>
+            </Tooltip>
+            {VERSION && <span className={classes.version}>v{VERSION}</span>}
+            {isDocs && togglePlacement === 'sidebar' && (
+              <SidebarToggle
+                collapsed={sidebarCollapsed}
+                onToggle={toggleSidebar}
+                placement="sidebar"
+              />
+            )}
           </Group>
         </AppShell.Section>
       </AppShell.Navbar>
 
       <AppShell.Main id="main-content" className={classes.main} inert={sheetOpen || undefined}>
         {children}
-        {docsFooter}
+        {isDocs ? docsFooter : siteFooter}
       </AppShell.Main>
     </AppShell>
   );

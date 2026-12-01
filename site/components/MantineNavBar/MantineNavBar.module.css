@@ -1,52 +1,128 @@
+/* The header: one bar for the home and the docs */
 .inner {
-  backdrop-filter: blur(10px);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
 }
 
-/* The brand, as at the top of the old guide's sidebar: the mark, the name, the version */
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: none;
-  color: var(--mantine-color-text);
+  margin-right: auto;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  color: var(--mv-ink);
   text-decoration: none;
 
   & img {
     display: block;
   }
+}
 
-  & b {
-    font-weight: 700;
-    letter-spacing: -0.2px;
-    font-size: 17px;
+.links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+
+  & a {
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 15px;
+    color: var(--mv-muted);
+    text-decoration: none;
+    transition:
+      color 0.15s,
+      background-color 0.15s;
+  }
+
+  & a:hover {
+    color: var(--mv-ink);
+    background: rgb(243 240 245 / 6%);
+  }
+
+  & a[aria-current] {
+    color: var(--mv-ink);
+    background: var(--mv-accent-soft);
   }
 }
 
-.crumbs {
-  font-family: var(--mono);
-  font-size: 13px;
-  color: var(--muted);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding-left: 14px;
-  border-left: 1px solid var(--border);
+.icons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
-  & b {
-    color: var(--ink);
-    font-weight: 600;
+.ic {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--mv-muted);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    border-color 0.15s;
+
+  &:hover {
+    color: var(--mv-ink);
+    background: rgb(243 240 245 / 6%);
+  }
+
+  & svg {
+    width: 19px;
+    height: 19px;
+    flex: none;
   }
 }
 
+.n {
+  font: 500 12.5px/1 var(--mv-mono);
+  color: var(--mv-ink);
+}
+
+.heart {
+  color: var(--mv-pink);
+}
+
+.coffee:hover {
+  color: var(--mv-coffee);
+}
+
+.burger {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .links a[data-optional] {
+    display: none;
+  }
+}
+
+/* Under the shell's breakpoint the links and the last three icons move into the burger's sheet */
 @media (max-width: $mantine-breakpoint-md) {
-  .crumbs {
+  .inner {
+    padding: 0 12px 0 16px;
+  }
+
+  .links,
+  .icons {
     display: none;
   }
-}
 
-@media (max-width: $mantine-breakpoint-xs) {
-  .brand b {
-    display: none;
+  .burger {
+    display: inline-flex;
   }
 }

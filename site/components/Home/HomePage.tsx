@@ -1,17 +1,14 @@
 import { Catalogue } from './Catalogue';
+import { ClosingCall } from './ClosingCall';
 import { Faq } from './Faq';
 import { faqJsonLd } from './faq-items';
 import { Features } from './Features';
 import { Hero } from './Hero';
 import { HomeEffects } from './HomeEffects';
-import { HomeFooter } from './HomeFooter';
-import { HomeNav } from './HomeNav';
 import { HowItIsMade } from './HowItIsMade';
 import { Install } from './Install';
 import { LaunchFilm } from './LaunchFilm';
-import { LivePlayer } from './LivePlayer';
 import { Studio } from './Studio';
-import { Symbols } from './Symbols';
 import './home.css';
 
 const SOFTWARE = {
@@ -41,32 +38,24 @@ function JsonLd({ data }: { data: object }) {
 }
 
 /**
- * The home page, section by section: each a component of its own, the live player and the FAQ's
- * data apart, so its look can change without touching what it does. Its own page: the bar, the
- * sections, the footer, all under `.home` (home.css).
+ * The home page, section by section, each a component of its own (the live player and the FAQ's
+ * data apart), drawn by home.css under `.home`. No `<main>` of its own: the frame's
+ * `AppShell.Main` is every page's, and its footer (`HomeFooter`) follows.
  */
 export function HomePage() {
   return (
     <div className="home">
       <JsonLd data={SOFTWARE} />
       <JsonLd data={faqJsonLd()} />
-      <Symbols />
-      <a className="skip" href="#main">
-        Skip to content
-      </a>
-      <HomeNav />
-      <main id="main">
-        <Hero />
-        <LaunchFilm />
-        <LivePlayer />
-        <Features />
-        <Studio />
-        <Catalogue />
-        <HowItIsMade />
-        <Install />
-        <Faq />
-      </main>
-      <HomeFooter />
+      <Hero />
+      <LaunchFilm />
+      <Features />
+      <Studio />
+      <Catalogue />
+      <HowItIsMade />
+      <Install />
+      <Faq />
+      <ClosingCall />
       <dialog className="zoom-dlg" id="zoom" aria-label="Picture, full size">
         <form method="dialog">
           <button className="zoom-close" aria-label="Close">

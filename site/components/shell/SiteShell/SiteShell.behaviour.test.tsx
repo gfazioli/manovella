@@ -4,8 +4,14 @@ import { fireEvent, render, screen, userEvent, within } from '@/test-utils';
 import type { DocsNode, TopNavEntry } from '@/lib/docs/types';
 import { SiteShell } from './SiteShell';
 
+// The header's star count asks GitHub: never from a test
+jest.mock('@/lib/stars', () => ({ useStars: () => undefined }));
+
+const mockSegment = jest.fn<string | null, []>(() => 'docs');
+
 jest.mock('next/navigation', () => ({
   usePathname: () => '/docs',
+  useSelectedLayoutSegment: () => mockSegment(),
   useRouter: () => ({ push: jest.fn() }),
 }));
 
@@ -50,7 +56,12 @@ const nav: TopNavEntry[] = [
 ];
 
 const shell = () => (
-  <SiteShell tree={tree} nav={nav} docsFooter={<footer>Docs footer</footer>}>
+  <SiteShell
+    tree={tree}
+    nav={nav}
+    docsFooter={<footer>Docs footer</footer>}
+    siteFooter={<footer>Site footer</footer>}
+  >
     <p>Page</p>
   </SiteShell>
 );
@@ -68,6 +79,7 @@ beforeEach(() => {
   desktop = false;
   widthListeners.clear();
   window.matchMedia = matchMedia as unknown as typeof window.matchMedia;
+  mockSegment.mockReturnValue('docs');
   sidebarConfig.toggle = 'header';
   window.localStorage.clear();
 });
@@ -92,7 +104,9 @@ describe('SiteShell', () => {
     expect(navbar).not.toHaveAttribute('data-mobile-collapsed');
 
     // `hidden`: jsdom never ends Collapse's transition, so the group stays display: none here
-    await userEvent.click(within(navbar).getByRole('link', { name: 'Sponsor', hidden: true }));
+    await userEvent.click(
+      within(navbar).getAllByRole('link', { name: 'Sponsor', hidden: true })[0]
+    );
     expect(navbar).toHaveAttribute('data-mobile-collapsed');
   });
 
