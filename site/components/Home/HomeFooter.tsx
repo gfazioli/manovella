@@ -10,6 +10,7 @@ import {
   IconX,
 } from '@/components/Icons/Icons';
 import config from '@/config';
+import './footer.css';
 
 /** The sponsor wall: a new sponsor goes here */
 const SPONSORS = ['kastov', 'guimazza'];

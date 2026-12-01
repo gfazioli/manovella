@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import Link from 'next/link';
 import { usePathname, useSelectedLayoutSegment } from 'next/navigation';
 import { IconBrandDiscord, IconBrandGithub } from '@tabler/icons-react';
 import {
@@ -53,13 +54,18 @@ function MobileNav({ nav }: { nav: TopNavEntry[] }) {
               </NavLink>,
             ]
           : [
-              <NavLink
-                key={entry.key}
-                label={entry.title}
-                href={entry.href}
-                target={entry.newWindow ? '_blank' : undefined}
-                rel={entry.newWindow ? 'noopener noreferrer' : undefined}
-              />,
+              entry.newWindow ? (
+                <NavLink
+                  key={entry.key}
+                  label={entry.title}
+                  href={entry.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              ) : (
+                // A page of the site moves in place, as the header's own link does
+                <NavLink key={entry.key} label={entry.title} component={Link} href={entry.href} />
+              ),
             ]
       )}
       <HeaderIcons className={classes.mobileIcons} />

@@ -1,5 +1,6 @@
 .next
 out
 public
-# The home as the hand-written site drew it, a placeholder until its new design lands
+# The home and its footer, the approved prototype's CSS as written (minified rules, its own order)
 components/Home/home.css
+components/Home/footer.css

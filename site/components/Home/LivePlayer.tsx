@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { ProductHunt } from './ProductHunt';
 
 /** The demo films the player loads, from the engine's own files (scripts/engine.mjs copies them). */
 const SRC: Record<string, string> = {
@@ -556,6 +557,7 @@ export function LivePlayer() {
         <b>Copilot CLI</b>
         <b>Gemini CLI</b>
         <span className="os">macOS · Linux · Windows</span>
+        <ProductHunt />
       </div>
     </section>
   );
