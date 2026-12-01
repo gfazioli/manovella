@@ -84,7 +84,11 @@ export function LivePlayer() {
     }
     let cur = FILMS[tabs.find((x) => x.getAttribute('aria-selected') === 'true')!.dataset.film!];
     // what the visitor (or the default) asks for: the player's, not a film's
-    let want = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // A data saver waits for the play button: nothing loads, nothing is asked to play, until then
+    const saveData = Boolean(
+      (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+    );
+    let want = !saveData && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     let inView = false;
     let dragging = false;
     let last = 0;
@@ -392,9 +396,6 @@ export function LivePlayer() {
 
     // The chosen film loads after the page has (in idle time: never in the way of the LCP), and
     // only as the stage comes within 100 px of the viewport; with a data saver, at the play button.
-    const saveData = Boolean(
-      (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
-    );
     const near = new IntersectionObserver(
       ([e]) => {
         if (e.isIntersecting) {
