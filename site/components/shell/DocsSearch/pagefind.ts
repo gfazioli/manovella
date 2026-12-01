@@ -24,6 +24,7 @@ interface PagefindModule {
   search: (
     query: string
   ) => Promise<{ results: { id: string; data: () => Promise<PagefindResultData> }[] }>;
+  destroy?: () => Promise<void>;
 }
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
@@ -41,6 +42,16 @@ export function loadPagefind(): Promise<PagefindModule> {
     pagefind = undefined;
   });
   return pagefind;
+}
+
+/**
+ * Forgets a Pagefind whose search failed: one that could not read its index (the network gone, a
+ * dev server before the first build) keeps that error, so the next search starts it again.
+ */
+export function resetPagefind() {
+  const loaded = pagefind;
+  pagefind = undefined;
+  loaded?.then((module) => module.destroy?.()).catch(() => {});
 }
 
 /**

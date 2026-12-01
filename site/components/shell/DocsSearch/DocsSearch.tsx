@@ -7,7 +7,7 @@ import { Group, Kbd, Loader, Mark, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { Spotlight } from '@mantine/spotlight';
 import { normalizeRoute } from '@/lib/docs/routes';
-import { loadPagefind, toRouterUrl, type PagefindResultData } from './pagefind';
+import { loadPagefind, resetPagefind, toRouterUrl, type PagefindResultData } from './pagefind';
 import { selectFirstOnEnter } from './select-first-on-enter';
 import classes from './DocsSearch.module.css';
 
@@ -72,6 +72,7 @@ export function DocsSearch() {
         }
       })
       .catch(() => {
+        resetPagefind();
         if (current) {
           setState({ status: 'unavailable' });
         }
