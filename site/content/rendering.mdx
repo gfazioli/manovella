@@ -1,0 +1,97 @@
+---
+title: "Rendering"
+description: "How Manovella renders: formats, a 4:4:4 master, motion-blur quality, the checks on a film in motion, cool defaults, and delivery to a platform's limits."
+eyebrow: Reference
+---
+
+# Rendering
+
+<Lead>Outputs, aspects, covers and chapters, the quality of the blur, the checks that read a film while it moves, the heat defaults (utility QoS, a third of the cores and an 80 °C governor) and delivery to a platform’s limits.</Lead>
+
+## Outputs \{#outputs\}
+
+- **Files**: the output’s extension picks the format. `.mp4` (H.264, or HEVC with `HEVC=1`), `.mov` (ProRes 422 HQ), `.webm`, `.gif`.
+- **A 4:4:4 master**: `CHROMA=444` (or `PROMO_META.chroma = 444`) ends an `.mp4` as H.264 High 4:4:4 Predictive, so thin coloured text and one-pixel UI strokes are not softened by 4:2:0; the finished-file check then expects it. `.mp4` and H.264 only. It is a master to keep or to edit from, never the file to publish: AVFoundation and Chrome on an Apple Silicon Mac played it, while hardware decoders and the platforms’ players are documented as taking 4:2:0 only, so the delivered file stays 4:2:0.
+- **Transparent**: a page that leaves its background clear (the look `transparent`, `#look=transparent`, kept off the Studio’s sheet) rendered with `ALPHA=1` comes out with its alpha, as `.mov` (ProRes 4444) or `.webm` (VP9 with alpha), to lay over footage in an editor. `.mp4` and `.gif` carry no alpha and are refused. Tried on single-scene pages: a timeline film also needs an `under` that draws the transparent backdrop, or its cuts fill with an opaque colour.
+- **Aspects**: 16:9, 1:1, 4:5 or 9:16. A second aspect is a second layout, composed for its own frame, never a crop of the first.
+- **Size and speed**: 60 fps and 1080 pixels on the short side by default: 1920 × 1080, or 1080 × 1920 upright.
+- **Covers**: a still per aspect (`render.mjs stills stills 0` is frame 0).
+- **Chapters**: a timeline of scenes carries a film of any length; chapters land in the mp4 and in a list for a YouTube description. A film that declares chapters needs three or more, the first at 0, each at least 10 seconds.
+
+## Quality \{#quality\}
+
+Sixteen subframes a frame are the motion blur. Each also gets a different subpixel offset on a 4×4 grid, so the blend is a 16-sample antialias as well: Chrome snaps text to whole pixels, and without it text in a slow move stepped a pixel every few frames. Rasters go through `FILM.draw`, which mipmaps what Chrome does not. On a real 28 s release film the worst slow-move flicker fell 37–76 %, at the same render time.
+
+A frame that moves fast (a push, a whip) gets 48 subframes instead: at 16 its moments showed as copies about 12 px apart. A quick pass measures every frame’s speed first; on a 56 s reel 8.5 % of the frames were fast, a render about a fifth longer. The **shutter** (`SHUTTER`, 360° by default) sets how much of each frame the sixteen cover: 180° is a film camera’s, crisper, at the same cost.
+
+## Checks \{#checks\}
+
+A still shows one moment, and a film can pass every still and hold one picture for ten seconds. So the checks before a render read the film while it moves, and each fails with a number. A check that does not apply to a film (a loop check on a film that is not a loop, clicks on a film without a cursor) is left out, with the reason.
+
+| Check | Fails when |
+| --- | --- |
+| `motioncheck.mjs` | The film holds one picture for more than 1.5 s without the page having planned it (a title card left to be read is declared), or a planned move, or a cut half way, does not show as a spike in the frames’ speed. A loop’s last and first frames are joined across the seam. It writes `motion.png`, the speed curve with holds and moves marked. |
+| `render.mjs seekcheck` | A frame drawn on a fresh page differs from the same frame drawn right after the one before it: the page carries state between frames. Up to twelve distinct frames, the settled moments first, each 100 dB PSNR or more (`seekcheck 30` for more frames). |
+| `render.mjs loopcheck` | A loop’s last frame is not its first: the PSNR must be infinite. |
+| `layoutcheck.mjs` | A headline leaves the safe area (5 % of the short side), overlaps another, would read under 9 pt on a phone showing the film 390 pt wide, has too little contrast with what is behind it, or is up for less than 0.3 s a word plus 0.5 s; a headline or other text crosses a mark the page keeps clear (the logo, the product), judged every 1/30 s; the product is under 170 px wide at 1080p. On a 9:16 page, a headline in the bands where Reels and Shorts draw their own interface: a failure where both cover it (at 1080 × 1920 the top 269 px, the bottom 672 px, 48 px on the left and 65 px on the right), a warning where one does. |
+| `clickcheck.mjs` | A click would not be seen: the clicked point still moving on screen, or the cursor not at rest before the press and through it. |
+| `render.mjs beats` | The page’s beats miss the track’s by more than 35 ms. When nothing could be measured (no track, a track with no beat) it says so with another exit code, never a pass. |
+
+`layoutcheck.mjs` judges the settled moments and the busiest frame between each two, and `render.mjs sheet` puts those busiest frames on the contact sheet too: a headline crossing the logo happens mid-move, where no settled still looks. `contact.mjs --phone` lays the sheet out at a phone’s width, 390 pt, to look at a vertical cut as a phone shows it. One pass measures every frame’s speed and the checks share it.
+
+During the render, a page that loses a WebGL context (Chrome keeps 16 a page, and a lost one draws nothing) fails the capture instead of delivering an empty backdrop, and each cut keeps its chunks in a folder of its own, so a square cut never deletes the master’s. Before the first frame, the soundtrack: a file without sound or an `AUDIO_AT` past its end stops the render, a track shorter than the film or a silent stretch is said. After the last, the file: its size, frames, length, colour tags and sound are read back, and a file that does not match fails the render.
+
+## WebGL and 3D \{#webgl\}
+
+The shader looks, eight of the cuts and a [3D shot](/docs/3d) are drawn with WebGL. `render.mjs` says in its first line what draws a page’s WebGL, a GPU or Chrome’s software renderer, and `GL=software` asks for the software one, to see what a machine without a GPU draws. The pictures differ a little between the two (51 dB on the 3D demo), so every part of one film is rendered on one kind of machine, and a render resumed on the other is refused. Each WebGL look is one of Chrome’s 16 contexts; the shader cuts share one, and so do all the 3D shots of a page.
+
+## Length \{#length\}
+
+- `PREVIEW=1` drafts the whole film at a sixteenth of the work.
+- `FROM` and `TO` render one chapter or one transition.
+- `RESUME=1` picks up a stopped render from its chunks, refusing when the page, its scripts or the settings changed.
+- `KEEP=1` keeps the chunks, so another format is an encode, not a render.
+
+## Heat \{#heat\}
+
+A render keeps the chip busy for minutes, and a run of test renders once took it to 91 °C. The renderer runs cool by default; these measurements chose the defaults: 8 s of `reel.html` (1080p60, 16 subframes) on an M5 Pro, with other work on the machine.
+
+<PlainTable>
+
+| Workers | QoS class | Governor | Time | Peak | Held |
+| --- | --- | --- | --- | --- | --- |
+| 12 | default | 86 °C | 77 s | 87.9 °C | 16 s |
+| 6 | default | 86 °C | 117 s | 86.7 °C | 4 s |
+| 12 | default | 80 °C | 250 s | 85.5 °C | 198 s |
+| 12 | utility | 80 °C | 248 s | 81.8 °C | 76 s |
+| **6** | **utility** | **80 °C** | **231 s** | **80.0 °C** | **0 s** |
+| 12 | background | 86 °C | 1039 s | 80.1 °C\* | 0 s |
+
+</PlainTable>
+
+\* another session’s work on the machine; its own load held about 60 °C.
+
+- **The defaults are the bold row**: a third of the cores (`WORKERS`), the `utility` QoS class (`QOS`), the governor at 80 °C (`TEMP_MAX`). At the same ceiling full speed is slower *and* hotter: it heats past the ceiling before the governor can hold it, then spends most of the render cooling (198 s of 250).
+- **A long film takes longer, not hotter.** At the defaults this reel renders at about 29× real time; a film without WebGL fields or dither, faster. Draft with `PREVIEW=1`; leave a very long master to `QOS=background`, the coolest, at a third of the speed.
+- **Faster, knowingly**: `QOS=default WORKERS=12 TEMP_MAX=86` is the old behaviour, for a short film when you ask for speed. One render at a time, always.
+- **The governor reads the chip, not the render**, so heat from other work holds the render too. It needs `swiftc` (Xcode’s command-line tools) to build `thermo.swift` once; without it, macOS’s own thermal state, which only acts at “serious”.
+- **Spotlight**: the scratch folders end in `.noindex`, because chunks written and deleted by the thousand kept Spotlight’s indexers busy after a render.
+- **On Linux and Windows** a render runs at below-normal priority, which Chrome and ffmpeg inherit, instead of a QoS class. Linux’s governor reads the CPU’s sensor (hwmon’s coretemp or k10temp, else a thermal zone); Windows has none to read, so no governor there. The renderer drives Google Chrome, else Edge on Windows or Chromium on Linux (`MANOVELLA_CHROME` names any), and a machine without a GPU draws the shader looks and cuts in software: slower, the same frames.
+
+## Delivery \{#delivery\}
+
+The finished films leave the work folder for a folder of their own, and the work folder goes to the Trash (the Recycle Bin on Windows; `gio` or trash-cli on Linux) once its source is safe in the product’s kit. See [Making a film](/docs/films#delivery). `deliver.mjs` puts each cover through ImageOptim when it is installed, with an SSIM against the original: a real release film’s posters went from 1.0 MB to 0.13 MB at SSIM 0.9995.
+
+### To a platform’s limits \{#platform\}
+
+`deliver.mjs … --for x` holds a video or a GIF to X’s limits before it is delivered, and `deliver.mjs check <file> --for x` does the same for a file not delivered yet. Each limit is measured on the finished file and printed with its number, and one not met stops the delivery with nothing copied, naming what would meet it.
+
+| For X | The limits |
+| --- | --- |
+| A video | 32 × 32 to 1920 × 1200 (1200 × 1900 upright), a shape from 1:2.39 to 2.39:1, 40 fps at most, 25 Mbps, 140 s, 512 MB: X’s ordinary upload for an account without a paid plan, as its help pages list it (read 2026-11-28). And what this kit holds a video to beside them: H.264 High, `yuv420p`, AAC, faststart, −14 LUFS within 1, a true peak at or under −2 dBTP. |
+| A GIF | 15 MB, 1280 × 1080, 350 frames and 300 million pixels in all (`GIF_W`, `GIF_FPS` and a range bring one under). |
+
+- **A render is 60 fps by default, so a 60 fps film cannot be posted to X as it is.** What fails on frame rate, loudness or true peak alone is repaired on the delivered copy (or with `check <file> --for x --fix <out>`): the frame rate written at 30 fps, the audio re-encoded to −14 LUFS, subtitles and chapters carried over, the picture otherwise copied. The copy is measured against every limit again and put in place only once it passes.
+- **The render’s own file is never touched**, and a repaired copy does not count as the render’s safe copy when the work folder goes to the Trash.
+- **A size, shape, bitrate or length over the limit takes a new render**, and a file Manovella never makes (two audio streams, non-square pixels) is refused by name, not repaired.
+- **X is the one platform today.** The targets are a table in `deliver.mjs`: another platform is one more entry. X’s Media Studio, another upload with other limits, is not covered.

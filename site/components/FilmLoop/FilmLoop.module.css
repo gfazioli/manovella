@@ -1,0 +1,98 @@
+/* A rendered loop: the poster the page serves, the film over it once it plays, and its pause
+   button. On the home and in the guide. */
+.loop {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0c0a1c;
+
+  & img,
+  & video {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  & video {
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  &[data-shown] video {
+    opacity: 1;
+  }
+
+  &:hover .toggle,
+  &[data-state='paused'] .toggle {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & video {
+      transition: none;
+    }
+  }
+}
+
+.toggle {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(12, 10, 28, 0.72);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s;
+
+  & svg {
+    fill: currentColor;
+  }
+
+  /* a 44 px target */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    opacity: 1;
+  }
+}
+
+/* In the guide: the frame of its stills, and their caption */
+.figure {
+  margin: 0 0 12px;
+
+  & .loop {
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+}
+
+.caption {
+  font-size: 13px;
+  color: var(--faint);
+  margin: 10px 2px 30px;
+
+  & p {
+    margin: 0;
+    font-size: inherit;
+    color: inherit;
+  }
+}

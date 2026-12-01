@@ -1,0 +1,40 @@
+---
+title: "Formats"
+description: "The twelve Manovella film formats, from a one-object morph to a data story, with what each fits and why three storyboards are three formats."
+eyebrow: Catalogue
+---
+
+# Formats
+
+<Lead>The twelve formats a film can take, the first decision of a film and the one to vary, each with what it fits.</Lead>
+
+The first decision of a film, and the one to vary: three storyboards are three formats, not three pacings of one idea. `reel.html` runs six of them on a timeline, with the stills `render.mjs sheet` takes at every scene settled and every transition half done:
+
+<Shot src="/img/reel.jpg" width={1600} height={1000} alt="The reel, scene by scene: six formats and the transitions between them">
+  The reel, scene by scene.
+</Shot>
+
+| Format | Fits |
+| --- | --- |
+| One-object morph | an app with a strong shape language |
+| Kinetic type | a launch, a teaser, a manifesto |
+| Browser walkthrough | a web product, a site |
+| Bento | a product with many small features |
+| Terminal | a CLI, a developer tool |
+| Devices in 3D | cross-platform, “works everywhere” |
+| Product in 3D | hardware, packaging, a hero object |
+| Zoom-through | a story of depth: each scene inside a detail of the last |
+| Data story | monitoring, analytics, a quota |
+| Before / after | a speed-up, a redesign |
+| Tutorial | onboarding, a long film |
+| What’s new | a release ([release films](/docs/release-films)) |
+
+**Product in 3D** is for a physical product or a hero object: the product’s own model, turned and orbited inside the film like everything else in it. It is never a substitute for the real UI, which is still rebuilt as vector. [3D](/docs/3d) says how it is made. `space.html` is its template, here on the kit’s sample model:
+
+<Shot src="/img/space.jpg" width={1600} height={671} alt="A product in 3D: the title card, a turn, an orbit, the model’s own animation, two more looks">
+  A product in 3D, on three looks.
+</Shot>
+
+In the Studio, pick up to three, or leave it to Claude, which chooses three different ones for the product and unlike its previous films. Hovering a format plays its scenes in your colour and look. Beside the formats, the [Device](/docs/studio#device) card sets what the product is shown in, whatever the format.
+
+Three templates ship with the engine: `promo.html`, a loop with one object travelling through the product’s surfaces, a real cursor and 3D in WebGL; `reel.html`, a long film on a timeline with six scenes, six formats, five transitions and a look per chapter; and `space.html`, a product in 3D. A film starts from a copy of one of them, never from an empty page. A timeline of scenes carries a film of any length, and chapters land in the mp4 and in a list for a YouTube description.

@@ -1,0 +1,106 @@
+/* Shared by every page: the faces, Manovella's palette, and a rendered loop's rules. The faces
+   are the kit's own files, copied into public/fonts/ with their licences by scripts/engine.mjs.
+   The Mantine side of the look (its colours, faces, radii) is theme.ts. */
+
+/* Geist swaps in on the home, where a late face moves nothing. The docs use the same file under a
+   name of its own, optional: a face that arrives after the first paint is kept for the next page
+   instead of swapped in, since no fallback wraps its lines alike (a swap moved a docs page by a
+   line, CLS 0.16 in production). Two faces of one name and the same descriptors do not override
+   each other, hence the second name. */
+@font-face {
+  font-family: Geist;
+  src: url('/fonts/geist/geist-100-900-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Guide';
+  src: url('/fonts/geist/geist-100-900-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: optional;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/geistmono/geistmono-100-900-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --navy: #1f1d39;
+  --violet-deep: #37027e;
+  --accent: #8934fa;
+  --ink: #f3f0f5;
+  /* borders and quiet decoration */
+  --grey: #7b6d91;
+  /* secondary text: --grey is under 4.5:1 on the navy */
+  --muted: #b5a9c8;
+  /* the light a landing card catches, and focus */
+  --lilac: #c9a6ff;
+  --sans: Geist, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sans-guide: 'Geist Guide', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* The guide's surfaces, as Mantine's dark palette names them too (theme.ts) */
+  --surface: #1a1832;
+  --surface-2: #2a2750;
+  --border: #3a3558;
+  --border-strong: #554d75;
+  --faint: #9a8eb3;
+  --accent-ink: #be98ff;
+  --accent-soft: rgb(137, 52, 250, 0.2);
+  --shadow: 0 1px 0 rgb(255, 255, 255, 0.03), 0 18px 44px rgb(8, 5, 24, 0.55);
+}
+
+html {
+  background-color: var(--navy);
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--lilac);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--mantine-font-family-headings);
+}
+
+kbd {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1;
+  display: inline-block;
+  min-width: 1.4em;
+  text-align: center;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 1.5px 0 var(--border-strong);
+}

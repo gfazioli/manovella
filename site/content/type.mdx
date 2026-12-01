@@ -1,0 +1,34 @@
+---
+title: "Type"
+description: "Manovella type: fifteen sets built from twenty open-licensed families, any family installed on the Mac, and how a film loads and draws its faces."
+eyebrow: Catalogue
+---
+
+# Type
+
+<Lead>Twenty open-licensed families in fifteen sets of display, text and mono faces, or any family installed on your Mac, by its name.</Lead>
+
+Twenty families live in the kit (`template/fonts/`, open-licensed, latin and latin-ext), in fifteen sets of a display face, a text face and a mono, each a register of its own. Or use any family installed on the Mac, by its name.
+
+<Shot src="/img/type.jpg" width={1600} height={1000} alt="The fifteen type sets, each as a specimen">
+  The fifteen type sets.
+</Shot>
+
+The sets, named for their display face: SF, Geist, Inter Tight, Familjen Grotesk, Space Grotesk, Fraunces, Instrument Serif, Bodoni Moda, Newsreader, Young Serif, Bricolage Grotesque, Syne, Archivo, Unbounded and Big Shoulders. In the Studio, each set is a specimen in its own faces, and the headline is set large on the stage.
+
+## Roles \{#roles\}
+
+- **display** sets every headline, **text** the sublines and captions, **mono** a terminal. The product’s UI keeps its own face.
+- **The brand’s own faces** stay when no set is chosen.
+- A family from the kit is copied into the film’s `src/fonts/`. **A family installed on the Mac renders only where it is installed**: keep it out of a kit in a public repository.
+
+## In a page \{#use\}
+
+```js
+await TYPE.load('Fraunces', faces, 'fonts/')   // before frame 0
+// then the family in TYPE.draw
+```
+
+## Another family \{#more\}
+
+`scripts/fonts.mjs add "<Family>"` adds a family to the kit from Google Fonts with its licence; `check` and `list` read the kit. This is the one script that goes to the network to fetch something at your request (see [Privacy](/docs/privacy)).

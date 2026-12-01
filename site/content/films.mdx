@@ -1,0 +1,92 @@
+---
+title: "Making a film"
+description: "How a Manovella film is made: asking, three storyboards in numbers, stills and their checks, a reviewer who did not build it, the masters, delivery and cleanup."
+eyebrow: Guide
+---
+
+# Making a film
+
+<Lead>From a request to a delivered film: three storyboards written in numbers, stills and their checks, a reviewer who did not build the film, a draft, the masters, review rounds, other formats, delivery and cleanup.</Lead>
+
+## Asking \{#asking\}
+
+You ask in words, in any language, and nothing renders on its own. Each request below is one message: the skill fills whatever it does not say with a default, asks what it cannot guess, and waits for you three times, at the storyboards, at the contact sheet and at the delivery.
+
+<AsksTable>
+
+| Ask | You get |
+| --- | --- |
+| *Make a 15-second promo loop of https://acme.app: premium, dark, no music.* | Three storyboards on three formats, one recommended, then a wait for your pick. |
+| *A 60-second film of Acme from its repo, one chapter per feature, 16:9 for YouTube.* | A film on a timeline, chapter marks in the mp4, the chapter list for the description. |
+| *A 9:16 teaser of acme.app for social, 10 s, kinetic type on the site’s own headline.* | A vertical loop made of the site’s own words. |
+| *A 6-second GIF loop for the README: the terminal typing `acme init`, 960 px wide.* | A terminal film, encoded as a GIF. |
+| *Like last time’s promo, but on the grid look with the brand’s orange as the only colour.* | The product’s kit reused, the look changed. |
+
+</AsksTable>
+
+Behind a request, Claude asks for the website or repository to base the film on (the brand, strings and screens come from its source), the duration, the format, the output, the accent, the look, the sound and where it goes. A promo is made in two versions by default, 16:9 and 9:16, each composed for its own frame; Claude asks only when you name a single aspect. The same questions are the Studio’s ten steps.
+
+Where your agent has an effort or reasoning setting (Claude Code’s `/effort`, Codex’s `model_reasoning_effort`): medium for the brief, the storyboards and the stills, high for the build. The highest setting costs about three times as much and is reported not to be better for visuals (not measured here): a film gets better at the stills, the checks and the review, which are steps of their own below.
+
+## Three storyboards \{#storyboards\}
+
+Before any code, Claude shows three storyboards as tables on the music’s beat grid (time, beat, what happens), each on a different [format](/docs/formats): three storyboards are three formats, not three pacings of one idea. It recommends one, and you pick or tweak it: *Storyboard B, with A’s ending.* For a product that already has a film kit, the style is settled and a release film gets one storyboard.
+
+A word like “snappy” or “a short hold” is read differently each time; a number can be checked. So the brief is said back, and every storyboard written, in numbers:
+
+- **The clock**: the duration in seconds and in frames, the frame rate, the size in pixels and, with a track, its BPM and the frames per beat (60 fps at 120 BPM: 30 frames, half a second).
+- **The motion**: each kind of move’s spring as its frequency and damping, with the seconds it takes to settle; the pace and the shutter in degrees.
+- **The type**: each headline’s words, its size in pixels against the phone minimum, and its time on screen against 0.3 s a word plus 0.5 s.
+- **Banned**, a list for this film: the engine’s own bans, what you ruled out, and what the product’s previous film used: its format and its family of cuts, and for a promo its look.
+- **Done**, the [checks](/docs/rendering#checks) this film must pass, each with its number, and each storyboard row naming the check that proves it.
+
+## Stills and the contact sheet \{#stills\}
+
+Next, one still per scene, the settled moment plus one mid-morph where a morph carries the scene, as a captioned contact sheet. Claude looks at every frame first (cramped, off-grid, illegible at that zoom, an empty hold, a ripple off the cursor’s tip) and runs the checks that read the film while it moves ([Rendering](/docs/rendering#checks) lists each with its limit): `clickcheck.mjs`, which fails a click the viewer would not see; `layoutcheck.mjs` on a page whose headlines `TYPE.draw` draws: the safe area, overlaps, a size that still reads on a phone, contrast, the time a headline is up against the time it takes to read, the marks the page keeps clear, the product’s size and, on a 9:16 film, the bands a feed draws its own interface in; and `motioncheck.mjs`: no hold nobody planned, every planned move a move. The sheet includes the busiest frame between each two settled moments, where a crossing happens, and a vertical cut is looked at as a phone shows it (`contact.mjs --phone`). Two looks or two takes are compared on one image with `contact.mjs --compare`. Then the film is [reviewed](#reviewer), and Claude shows you the sheet with a line per scene, and the looks sheet too while the look is still open, and waits for a go. *Show me the looks sheet on the first real frame* puts every preset on one sheet, to choose by eye.
+
+## A reviewer who did not build it \{#reviewer\}
+
+Whoever built a film has stopped seeing it. After Claude’s own checks pass and before you are asked for the go, someone who did not build the film reviews it against the brief.
+
+- **What the reviewer gets**: the brief as it was said back, with its banned and done lists, the storyboard you picked, the contact sheet (and the phone sheet for a vertical cut), the motion graph, a `PREVIEW` draft of the film’s own cut with its sound, frames pulled from it, and the checks’ output. Not the page’s source, and not the builder’s notes or conclusions.
+- **Who it is**: in Claude Code a fresh subagent; in Codex a fresh read-only session; in another agent a new session started in the work folder; where none can run, you, with the same files and the same question.
+- **What comes back**: a list of findings, each with its time or its still, the line of the brief it goes against and the change it would make; then each row of the storyboard, met or not.
+- **The builder fixes or argues**: each finding is fixed, with the stills and the checks run again, or answered in one line with why it stays. You see the findings and the answers with the contact sheet.
+
+## A draft \{#draft\}
+
+*A fast draft of the whole film first.* `PREVIEW=1` renders it at a sixteenth of the work, about 16 times faster.
+
+## The masters \{#masters\}
+
+On your go, the film renders, one render at a time, [cool by default](/docs/rendering#heat). The output’s extension picks the format: `.mp4` (H.264, or HEVC), `.mov` (ProRes 422 HQ), `.webm` or `.gif`, in every aspect asked for, with a cover per aspect and, for a long film, chapter marks. Afterwards the file is read back (size, frames, length, sound) and a file that does not match fails the render instead of passing for a finished film. A loop is checked too: `loopcheck` compares the first frame with the last, and its PSNR must be infinite; `seekcheck` draws sampled frames cold and after the frame before, and they must be the same. Then Claude pulls three to five frames from the finished file, and one at every click time, and looks at them: a clean render log proves nothing about the picture.
+
+## Review rounds \{#rounds\}
+
+- *The headline lands on the click, not before, and a slower camera in the second scene.*
+- *Render 12–20 s at full quality, I want to see that transition.* One range (`FROM`, `TO`).
+- *Put a metronome under it, so I can hear whether the cuts land.* `AUDIO=click`.
+- *Put this track under it.* `AUDIO=track.mp3`, brought to −14 LUFS (`AUDIO_LUFS` changes it, `AUDIO_NORM=0` keeps the track as it is).
+- *Cut it on the track’s beat.* See [Sound](/docs/sound#beat).
+- *Crisper motion, like a film camera.* `SHUTTER=180` (or `PROMO_META.shutter`): the sixteen subframes cover half of each frame instead of all of it.
+
+## Other formats of the same film \{#formats\}
+
+- *Also as .webm for the site, and a 960 px GIF.* With `KEEP=1` on the master, an encode in seconds rather than a new render.
+- *A ProRes copy for an editor.* A `.mov`, ProRes 422 HQ.
+- *A master that keeps the thin coloured text.* `CHROMA=444`: an `.mp4` in 4:4:4, to keep or edit from; the file you publish stays 4:2:0 ([Rendering](/docs/rendering#outputs)).
+- *A lighter mp4 under 8 MB for the newsletter.* Re-encoded from the master, not rendered smaller.
+
+## Delivery and cleanup \{#delivery\}
+
+While a film is made, everything lives in `~/Downloads/<name>-work/` (`~/Downloads` is the work folder unless [Settings](/docs/settings#studio-settings) says otherwise): the source in `src/`, stills, sheets, drafts, the renders. A second folder holds only what gets used.
+
+| Folder | Holds | Lifetime |
+| --- | --- | --- |
+| `~/Downloads/<name>-work/` | the source in `src/` (page, engine, fonts, tools, `node_modules`), stills, sheets, looks, drafts, the renders | until the film is out |
+| `<name>/` | each format and aspect of the film, a cover per aspect, a chapter list for a long film; it sits where your instructions keep finished media, else in the work folder, or at `<Brand>/video/<name>/` in the music library with *Deliver finished films into it too* ticked under [Music library](/docs/settings#music-library) in Settings | yours, to use |
+
+- *Deliver it.* `deliver.mjs` clones the finished files into the second folder and nothing else. It never overwrites, refuses a draft, probes every video (size, fps, frames, colour tags) and writes the chapter list a YouTube description wants. When `/Applications/ImageOptim.app` is installed, each cover goes through it, compared with the original by SSIM.
+- *It goes on X.* `deliver.mjs --for x` measures the finished file against X’s upload limits, each printed with its number, and stops when one is not met. A 60 fps film is over X’s 40: it is delivered as a 30 fps copy, its loudness and true peak brought in where they miss, and the render itself is untouched ([Rendering](/docs/rendering#platform)).
+- *The film is out: throw the work folder away.* `deliver.mjs trash` does a dry run first, listing anything that exists nowhere else; then, on your OK, the work folder goes to the Trash. It refuses until every source file in it is in the product’s kit (committed and on a remote branch) and every render was delivered.
+- *Commit the kit to the repo, then clean up.* The source goes into the product’s `scripts/film/`, pushed, and only then the work folder.

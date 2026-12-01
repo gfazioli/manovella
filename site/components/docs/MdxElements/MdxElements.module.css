@@ -1,0 +1,66 @@
+/* The guide's text, as its hand-written pages set it (the old guide/style.css) */
+.title {
+  margin: 30px 0 10px;
+  text-wrap: balance;
+  /* A deep link lands below the fixed header */
+  scroll-margin-top: calc(var(--app-shell-header-height, 0px) + var(--mantine-spacing-md));
+
+  &[data-order='1'] {
+    margin: 0 0 14px;
+    letter-spacing: -0.03em;
+  }
+
+  &[data-order='2'] {
+    margin: 46px 0 14px;
+    padding-top: 8px;
+    letter-spacing: -0.02em;
+  }
+}
+
+.titleLink {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--mantine-color-dimmed);
+    text-underline-offset: rem(4px);
+  }
+}
+
+.paragraph {
+  margin: 0 0 16px;
+  max-width: 65ch;
+  line-height: 1.65;
+}
+
+.list {
+  margin: 0 0 16px;
+  max-width: 65ch;
+  line-height: 1.65;
+
+  & li {
+    margin: 6px 0;
+  }
+
+  & .list {
+    margin-block: rem(4px);
+  }
+}
+
+.link {
+  color: var(--accent-ink);
+  text-underline-offset: 3px;
+}
+
+/* Inline code: a violet chip */
+.code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  background: var(--accent-soft);
+  border: 1px solid rgb(137, 52, 250, 0.28);
+  padding: 1.5px 6px;
+  border-radius: 6px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,75 @@
+---
+title: "By hand"
+description: "Run Manovella by hand: a quick start, what the engine contains, and its scripts: render, the checks, beats, voice, words, effects, mix, Blender and deliver."
+eyebrow: Reference
+---
+
+# By hand
+
+<Lead>The quick start without Claude, the files of the engine and the scripts: render, the checks, beats, voice, words, sound effects, mix, Blender and deliver.</Lead>
+
+Everything Claude does goes through scripts you can run yourself, from the skill’s folder: `~/.claude/plugins/cache/manovella/manovella/<version>/skills/site-promo-film`, the newest version (another agent keeps it elsewhere: see [Getting started](/docs#window)). The skills’ `SKILL.md` files are the method (how to ask, storyboard, source the brand, direct, verify), kept short: the contract and the steps, each with the check that proves it. What a step needs only sometimes (a catalogue, an option’s detail, what was measured) is in `references/`, read when that step names it. This page is the tooling.
+
+## Quick start \{#quick-start\}
+
+```sh
+W=~/Downloads/acme-promo-work && mkdir -p $W/src
+cp template/{reel.html,film.js,fx.js,parts.js,type.js} scripts/{render.mjs,contact.mjs,deliver.mjs,clickcheck.mjs,layoutcheck.mjs,thermo.swift} $W/src/
+cd $W/src && npm i playwright-core
+PAGE=reel.html node render.mjs sheet sheet && node contact.mjs sheet sheet.png 4   # stills to review
+PAGE=reel.html PREVIEW=1 node render.mjs video ../draft.mp4                       # a draft, ~16x faster
+PAGE=reel.html node render.mjs video ../acme-promo.mp4                            # the master
+PAGE=reel.html node render.mjs stills stills 0                                    # its cover
+node deliver.mjs ~/Downloads/acme-promo ../acme-promo.mp4 stills/t00.00.png=acme-promo-poster.png
+DRY=1 node deliver.mjs trash $W --kit <repo>/scripts/film                         # once the film is out
+```
+
+## What is in it \{#what-is-in-it\}
+
+| File | What it is |
+| --- | --- |
+| `template/promo.html` | A loop: one object travelling through the product’s surfaces, a real cursor, 3D in WebGL. |
+| `template/reel.html` | A long film on a timeline: six scenes, six formats, five transitions, a look per chapter. |
+| `template/film.js` | The stage (subpixel jitter), rasters that hold still, springs and cameras, the timeline, transitions, effects. |
+| `template/fx.js` | The looks: backdrops, fields, pictures, light, texture, glass, click ripples, palettes, chapter sequences. |
+| `template/type.js` | Headlines: thirteen styles of arrival, an emphasis, a pace, `TYPE.load` for a family’s faces. |
+| `template/parts.js` | Vector parts: a macOS window, a browser, a terminal, an iPhone, an iPad, a MacBook, an iMac, keycaps, a switch, a ring. |
+| `template/fonts/` | Twenty open-licensed families with their licences, and `fonts.json`. |
+| `template/space.html` | A product in 3D, an 8 s loop of the kit’s sample model: the page a 3D film starts from ([3D](/docs/3d)). |
+| `template/space.js` | A 3D shot in a film, on three.js: a model, a camera on springs, a light rig that follows the look, a glTF animation set by time, a Blender-rendered sequence drawn by `t`. |
+| `template/three/`, `template/models/` | three.js 0.187 as one script (647 KB) with its MIT licence, and the Acme Pod, the kit’s sample model. Copied into a film only when it has 3D. |
+| `../release-film/template/release.html` | A “what’s new” film: the change happening in place, on a version card. |
+| `studio/` | The Studio: server, wizard, `stage.html`, `schema.json`, `studio.json`, its self-tests. |
+| `references/` | What `SKILL.md`’s steps name and an agent reads on demand: the files one by one, the Studio, the brief’s fields, formats, transitions, voice, music, looks, the build’s traps, 3D, the render, the delivery. |
+
+## The scripts \{#scripts\}
+
+| Script | What it does |
+| --- | --- |
+| `render.mjs` | `stills`, `sheet`, `looks`, `loopcheck`, `seekcheck`, `speeds`, `video`, `beats`: formats, chapters, resumable chunks, the heat governor, the beat check. |
+| `beats.mjs` | A soundtrack’s tempo, beats, bars and sections, from its samples; the bpm and `AUDIO_AT` that put the film on its beat. |
+| `voice.mjs` | A story told by a voice model instead of `say`, on PyTorch off a Mac ([Sound](/docs/sound#voice-elsewhere)); `--setup` once on each machine, `--audition` to compare takes. |
+| `narrate.mjs` | A tutorial’s story into a voice, a clock and subtitles: `narration.wav`, `narration.js`, `captions.srt` and `.vtt`. |
+| `words.mjs` | Word-level timing for a voice-over: Whisper hears each recording, so an action can land on the word that names it; `voice.mjs --setup words` fetches the model, or its first run does ([Sound](/docs/sound#words)). |
+| `sfx.mjs` | Sound effects made in code, optional: clicks, cuts and typed letters from the page’s own clock, each one frame after its picture event; `mix.mjs --sfx` lays them in. |
+| `mix.mjs` | A voice and a music track into one soundtrack: the music measured under the voice, up between lines. |
+| `deliver.mjs` | The finished films into a folder of their own, and the work folder to the Trash once its source is safe. `--for x`: X’s limits for a video or a GIF, each measured on the file ([Rendering](/docs/rendering#platform)). |
+| `blender.mjs` | Blender, headless, run from the skill’s own `scripts/`: a model made ready for the page (`prepare`), a hero shot rendered as frames with alpha (`render`), cool like `render.mjs`; `where`, `embed`, `sample`, `--selftest` ([3D](/docs/3d)). |
+| `contact.mjs` | A captioned contact sheet of a folder of stills; `--phone` shows each still 390 pt wide, as a phone does; `--compare A=<dir> B=<dir> [C=<dir>] out.png` puts two or three folders side by side, a row per file name they share, one size per call. |
+| `clickcheck.mjs` | Is every click seen: the camera still, the cursor at rest before the press and through it. |
+| `layoutcheck.mjs` | The headlines `TYPE.draw` draws, against the safe area (on a 9:16 page, Reels’ and Shorts’ own interface bands too), each other, their size on a phone (9 pt at least), the time they are up and what surrounds them; the marks a page keeps clear; the product’s size. At each moment worth a still and the busiest frame between two; exit 1 on a failure, 2 when nothing could be checked (its header lists what it cannot judge). |
+| `motioncheck.mjs` | Does the film move when it should: an unplanned hold over 1.5 s fails, a planned move that does not spike fails; `--draft` adds advisory freeze detection on a draft; the speed curve as `motion.png`. |
+| `fonts.mjs` | Another family for the kit, from Google Fonts with its licence; `check`, `list`. |
+| `thermo.swift` | The chip’s temperature without sudo, for the governor. |
+
+### Sound, from the command line
+
+```sh
+node beats.mjs track.mp3                                       # the track's tempo, bars and sections
+node voice.mjs --setup chatterbox orpheus kokoro               # once on each machine
+node voice.mjs story.json                                      # a voice model tells the story
+node mix.mjs --voice narration.wav --music track.mp3 --out mix.wav
+node deliver.mjs ~/Downloads/acme-promo ../acme-promo.mp4      # the finished film, into its own folder
+```
+
+Each script documents its options at the top of its file, and `deliver.mjs`, `beats.mjs`, `mix.mjs`, `sfx.mjs`, `words.mjs` and `blender.mjs` drive their own checks with `--selftest`. `studio/selftest.mjs`, from a folder with `playwright-core`, drives the Studio through all ten steps in headless Chrome without opening a visible window or touching your prefs.

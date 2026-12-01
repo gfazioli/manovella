@@ -1,0 +1,96 @@
+.inner {
+  backdrop-filter: blur(10px);
+}
+
+/* The brand, as at the top of the old guide's sidebar: the mark, the name, the version */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  color: var(--mantine-color-text);
+  text-decoration: none;
+
+  & img {
+    display: block;
+  }
+
+  & b {
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    font-size: 17px;
+  }
+}
+
+.version {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--border-strong);
+  padding: 2px 7px;
+  border-radius: 20px;
+}
+
+.crumbs {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
+
+  & b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+}
+
+/* The guide's outlined buttons */
+.button {
+  flex: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+  font-size: 13px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  text-decoration: none;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+
+  &:hover {
+    color: var(--ink);
+    border-color: var(--muted);
+  }
+}
+
+@media (max-width: $mantine-breakpoint-md) {
+  .crumbs {
+    display: none;
+  }
+}
+
+/* Discord and Sponsor: a phone has no room, and the burger's sheet carries them */
+@media (max-width: 700px) {
+  .button[data-extra] {
+    display: none;
+  }
+}
+
+@media (max-width: $mantine-breakpoint-xs) {
+  .brand b,
+  .version {
+    display: none;
+  }
+
+  .button {
+    padding: 6px 9px;
+  }
+}
