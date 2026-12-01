@@ -99,6 +99,8 @@ function TreeNode({ node, route, level, collapseLevel, prefetch }: TreeNodeProps
       prefetch={prefetch ? undefined : false}
       label={node.title}
       active={node.route === route}
+      // Mantine's `active` is a look; the old guide also told assistive technology
+      aria-current={node.route === route ? 'page' : undefined}
       variant="light"
       className={classes.link}
     />
