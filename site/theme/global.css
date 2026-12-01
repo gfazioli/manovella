@@ -2,23 +2,23 @@
    The faces are Geist and Geist Mono, through next/font (app/layout.tsx): `--font-geist`,
    `--font-geist-mono`. */
 :root {
-  /* ground and surfaces, Mantine's dark scale 9 (deepest) to 0 (ink) */
-  --mv-pit: #07060f; /* the footer's floor */
-  --mv-sunken: #0c0a1c; /* the stage, code, wells */
-  --mv-night: #121024; /* the page */
-  --mv-navy: #1f1d39; /* cards */
-  --mv-raise: #2a2750; /* hover, a chosen segment */
-  --mv-line: #3a3558; /* borders */
-  --mv-ink: #f3f0f5;
-  --mv-soft: #d8cfe6;
-  --mv-muted: #b5a9c8;
-  --mv-faint: #9a8eb3;
-  --mv-grey: #7b6d91; /* decoration only: 3.9:1, never text that must be read */
-  /* light */
-  --mv-accent: #8934fa;
-  --mv-accent-press: #7624e6;
-  --mv-lilac: #c9a6ff;
-  --mv-violet-deep: #37027e;
+  /* ground and surfaces, theme.ts's dark scale 9 (deepest) to 0 (ink): one palette */
+  --mv-pit: var(--mantine-color-dark-9); /* the footer's floor */
+  --mv-sunken: var(--mantine-color-dark-8); /* the stage, code, wells */
+  --mv-night: var(--mantine-color-dark-7); /* the page */
+  --mv-navy: var(--mantine-color-dark-6); /* cards */
+  --mv-raise: var(--mantine-color-dark-5); /* hover, a chosen segment */
+  --mv-line: var(--mantine-color-dark-4); /* borders */
+  --mv-ink: var(--mantine-color-dark-0);
+  --mv-soft: var(--mantine-color-dark-1);
+  --mv-muted: var(--mantine-color-dark-2);
+  --mv-faint: #9a8eb3; /* labels */
+  --mv-grey: var(--mantine-color-dark-3); /* decoration only: 3.9:1, never text that must be read */
+  /* light: theme.ts's manovella scale */
+  --mv-accent: var(--mantine-color-manovella-6);
+  --mv-accent-press: var(--mantine-color-manovella-7);
+  --mv-lilac: var(--mantine-color-manovella-3);
+  --mv-violet-deep: var(--mantine-color-manovella-9);
   --mv-accent-soft: rgb(137 52 250 / 18%);
   --mv-accent-line: rgb(137 52 250 / 42%);
   --mv-hair: rgb(201 166 255 / 14%);
@@ -154,7 +154,8 @@
 }
 
 html {
-  background: var(--mv-night);
+  /* the page's ground before Mantine's variables load: theme.ts's dark 7 */
+  background: #121024;
   color-scheme: dark;
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;

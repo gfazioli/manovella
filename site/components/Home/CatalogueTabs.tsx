@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import type { CatalogueTab } from './catalogue-data';
+import { tablistKeys } from './tablist-keys';
 
 /** A numeral that rolls up from 0 the first time the counters come on screen (600 ms) */
 function useRollUp(target: number, run: boolean) {
@@ -95,23 +96,12 @@ export function CatalogueTabs({
     return () => io.disconnect();
   }, []);
 
-  const keys = tabs.map((t) => t.key);
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    const i = keys.indexOf(chosen);
-    const to = (
-      { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: keys.length - 1 } as Record<
-        string,
-        number
-      >
-    )[event.key];
-    if (to === undefined) {
-      return;
-    }
-    event.preventDefault();
-    const key = keys[(to + keys.length) % keys.length];
-    setChosen(key);
-    document.getElementById(`count-${key}`)?.focus();
-  };
+  const onKeyDown = tablistKeys(
+    tabs.map((t) => t.key),
+    chosen,
+    setChosen,
+    (key) => `count-${key}`
+  );
 
   return (
     <>

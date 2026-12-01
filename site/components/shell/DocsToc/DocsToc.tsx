@@ -11,14 +11,14 @@ import classes from './DocsToc.module.css';
  * `data-toc-entry` (with `data-toc-depth` and `data-toc-value`), which is how the release notes
  * add one entry per release.
  */
-const SELECTOR =
+export const SELECTOR =
   '[data-docs-article] :is(h2, h3, h4)[id], [data-docs-article] [data-toc-entry][id]';
 
-function depthOf(element: HTMLElement) {
+export function depthOf(element: HTMLElement) {
   return Number(element.dataset.tocDepth ?? element.tagName.slice(1));
 }
 
-function valueOf(element: HTMLElement) {
+export function valueOf(element: HTMLElement) {
   return element.dataset.tocValue ?? element.textContent ?? '';
 }
 

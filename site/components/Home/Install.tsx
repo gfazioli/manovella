@@ -6,6 +6,7 @@ import { IconTerm } from '@/components/Icons/Icons';
 import { Chapter } from './Chapter';
 import { CLAUDE_INSTALL } from './install-commands';
 import { InstallLine } from './InstallLine';
+import { tablistKeys } from './tablist-keys';
 
 /** A tab per agent; all four are in the served HTML, the others hidden */
 const AGENTS = [
@@ -36,23 +37,12 @@ const AGENTS = [
 /** Install and requirements: the commands by agent, then what to ask, then what it needs. */
 export function Install() {
   const [agent, setAgent] = useState('claude');
-  const keys = AGENTS.map((a) => a.key);
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    const i = keys.indexOf(agent);
-    const to = (
-      { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: keys.length - 1 } as Record<
-        string,
-        number
-      >
-    )[event.key];
-    if (to === undefined) {
-      return;
-    }
-    event.preventDefault();
-    const key = keys[(to + keys.length) % keys.length];
-    setAgent(key);
-    document.getElementById(`agent-${key}`)?.focus();
-  };
+  const onKeyDown = tablistKeys(
+    AGENTS.map((a) => a.key),
+    agent,
+    setAgent,
+    (key) => `agent-${key}`
+  );
 
   return (
     <section className="sec wrap" id="install" aria-labelledby="install-h">
