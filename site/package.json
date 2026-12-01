@@ -53,7 +53,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/engine.mjs && next dev",
-    "build": "node scripts/engine.mjs && NEXT_PUBLIC_STATIC_EXPORT=1 next build && pagefind --site out --output-path out/_pagefind",
+    "build": "node scripts/engine.mjs && NEXT_PUBLIC_STATIC_EXPORT=1 next build && pagefind --site out --output-path out/_pagefind && cp -R out/_pagefind/. public/_pagefind/",
     "serve": "node scripts/serve.mjs",
     "analyze": "ANALYZE=true NEXT_PUBLIC_STATIC_EXPORT=1 next build",
     "format:test": "oxfmt --check \"**/*.{ts,tsx,css}\"",

@@ -22,6 +22,9 @@ export interface MantineNavBarProps {
   sidebar?: SidebarToggleProps;
 }
 
+/** The docs navbar's id, which the menu button controls (SiteShell) */
+export const NAVBAR_ID = 'docs-navbar';
+
 /** The header links a phone has no room for: the burger's sheet carries them. */
 const EXTRA = new Set(['discord', 'sponsor']);
 
@@ -62,6 +65,8 @@ export function MantineNavBar({
           hiddenFrom="md"
           size="sm"
           aria-label={burgerOpened ? 'Close navigation' : 'Open navigation'}
+          aria-expanded={burgerOpened}
+          aria-controls={NAVBAR_ID}
         />
         {sidebar && <SidebarToggle {...sidebar} />}
         <Link href="/" className={classes.brand} title="Back to the Manovella home page">
