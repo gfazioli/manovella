@@ -62,6 +62,12 @@
   }
 }
 
+/* A page with no headings has nothing to fold: hidden from the first paint, as MobileToc's
+   SELECTOR would find none. */
+:global([data-docs-article]):not(:has(:is(h2, h3, h4)[id], [data-toc-entry][id])) .mobileToc {
+  display: none;
+}
+
 /* ---- a still in its frame; a click opens it full size (PictureViewer) */
 .shot {
   margin: 0 0 24px;

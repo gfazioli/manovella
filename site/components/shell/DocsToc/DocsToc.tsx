@@ -9,7 +9,8 @@ import classes from './DocsToc.module.css';
 /**
  * The headings the table of contents lists: `h2`–`h4` of the article, plus any element marked
  * `data-toc-entry` (with `data-toc-depth` and `data-toc-value`), which is how the release notes
- * add one entry per release.
+ * add one entry per release. guide.module.css repeats it, to hide the folded contents of a page
+ * that has none: change both together.
  */
 export const SELECTOR =
   '[data-docs-article] :is(h2, h3, h4)[id], [data-docs-article] [data-toc-entry][id]';
