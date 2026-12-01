@@ -1,31 +1,77 @@
-import Link from 'next/link';
+'use client';
 
-/** The launch film: the poster links to YouTube, and a plain click puts YouTube's player in its place (LaunchFilmPlayer). */
+import Link from 'next/link';
+import { useRef } from 'react';
+import { Chapter } from './Chapter';
+
+const VIDEO = 'https://www.youtube.com/watch?v=sasFqM4CEtg';
+
+/**
+ * Made with Manovella: the launch film beside its words. The poster is a link to the video, so it
+ * plays with no script; a plain click puts YouTube's player in its place, from
+ * youtube-nocookie.com, the only time the page loads anything from YouTube (docs/privacy). A click
+ * meant for a new tab or window stays the link's.
+ */
 export function LaunchFilm() {
+  const link = useRef<HTMLAnchorElement>(null);
+  const play = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    const film = link.current!;
+    const player = document.createElement('iframe');
+    player.src = `https://www.youtube-nocookie.com/embed/${new URL(VIDEO).searchParams.get('v')}?autoplay=1&rel=0&playsinline=1`;
+    player.title = 'Manovella: the launch film, from YouTube';
+    player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    player.allowFullscreen = true;
+    player.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube refuses an embed that names no site
+    player.className = 'film film-player';
+    film.replaceWith(player);
+    player.focus();
+  };
+
   return (
-    <section id="film" className="band" aria-labelledby="film-h">
-      <h2 id="film-h" data-reveal="rise">
-        Made with Manovella
-      </h2>
-      <p className="sub" data-reveal="rise">
-        The launch film, one minute long, made with the plugin itself: every frame drawn by the
-        engine and rendered on a Mac, the voice made on that Mac, the scenes timed to the music’s
-        bars.
-      </p>
-      <figure className="film" data-reveal="lift">
-        {/* A link to the video, so it plays with no script; site.js swaps in YouTube's player on a plain click. */}
+    <section className="sec wrap" id="film" aria-labelledby="film-h">
+      <Chapter n="01">Made with Manovella</Chapter>
+      <div className="made">
+        <div data-reveal>
+          <h2 className="t" id="film-h">
+            Made with Manovella
+          </h2>
+          <p className="sub">
+            The launch film, one minute long, made with the plugin itself: every frame drawn by the
+            engine and rendered on a Mac, the voice made on that Mac, the scenes timed to the
+            music’s bars.
+          </p>
+          <p className="small">
+            The voice is Orpheus, run on the Mac; the music was generated with Google Gemini, and
+            every track carries Google’s inaudible SynthID watermark. The player comes from YouTube
+            and loads only when you press play (
+            <Link className="link" href="/docs/privacy#youtube">
+              privacy
+            </Link>
+            ), or{' '}
+            <a className="link" href={VIDEO} target="_blank" rel="noopener noreferrer">
+              watch it on YouTube
+            </a>
+            .
+          </p>
+        </div>
         <a
-          className="film-open"
-          id="film-open"
-          href="https://www.youtube.com/watch?v=sasFqM4CEtg"
+          ref={link}
+          className="film"
+          data-reveal="lift"
+          href={VIDEO}
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Play the launch film, 0:59, from YouTube"
+          onClick={play}
         >
           <img
-            src="/film-poster.jpg"
+            src="/film-poster-800.jpg"
             srcSet="/film-poster-800.jpg 800w, /film-poster.jpg 1600w"
-            sizes="(min-width: 1120px) 1024px, 92vw"
+            sizes="(min-width: 992px) 680px, 92vw"
             width={1600}
             height={900}
             loading="lazy"
@@ -34,27 +80,14 @@ export function LaunchFilm() {
           />
           <span className="film-play" aria-hidden="true">
             <svg viewBox="0 0 24 24" width={30} height={30}>
-              <path d="M8 5v14l11-7z" fill="currentColor" />
+              <path d="M8 5v14l11-7z" />
             </svg>
           </span>
           <span className="film-len" aria-hidden="true">
             0:59
           </span>
         </a>
-      </figure>
-      <p className="note" data-reveal="rise">
-        The voice is Orpheus, run on the Mac; the music was generated with Google Gemini, and every
-        track carries Google’s inaudible SynthID watermark. The player comes from YouTube and loads
-        only when you press play (<Link href="/docs/privacy#youtube">privacy</Link>), or{' '}
-        <a
-          href="https://www.youtube.com/watch?v=sasFqM4CEtg"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          watch it on YouTube
-        </a>
-        .
-      </p>
+      </div>
     </section>
   );
 }

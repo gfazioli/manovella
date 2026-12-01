@@ -2,23 +2,17 @@
 
 import { useEffect } from 'react';
 
-/** The Product Hunt launch's post id: the badge under the hero shows once it is set. */
-const PRODUCT_HUNT_POST_ID = '';
-
 const afterPaint = (fn: () => void) => requestAnimationFrame(() => setTimeout(fn, 0));
 
 /**
- * What the home's script does to the page once it is there (the old site.js), each part taken
- * away again when the page goes:
- * - the scroll reveals (`data-reveal`, `data-scope`, `data-stagger`; home.css, "scroll reveals"):
- *   the served page is at rest, a scope is armed only when measured entirely off screen after
- *   the first paint, revealed once as it comes in, or at once when the keyboard lands in it;
- * - the bar's brand, which arrives once the hero's logo has gone under the bar;
- * - the launch film: a plain click on its poster puts YouTube's player in its place, from
- *   youtube-nocookie.com, the only time the page loads anything from YouTube (docs/privacy); a
- *   click meant for a new tab or window stays the link's;
- * - the GitHub stars, shown only when the public API answers; nothing is kept in the browser;
- * - the Product Hunt badge, once the post id is set;
+ * What the home's script does to the page once it is there, each part taken away again when the
+ * page goes (it is reached by client-side navigation too):
+ * - the scroll reveals (`data-reveal`, `data-scope`, `data-stagger`; home.css): the served page is
+ *   at rest, a scope is armed only when measured entirely off screen after the first paint, then
+ *   revealed once as it comes in, or at once when the keyboard lands in it; never under reduced
+ *   motion;
+ * - a tile's light follows the pointer (pointer devices only);
+ * - the law figures loop only while on screen;
  * - pictures full size in a dialog (`a.zoom`); without the script the link opens the file.
  */
 export function HomeEffects() {
@@ -27,8 +21,11 @@ export function HomeEffects() {
     const on = { signal: gone.signal };
     const observers: IntersectionObserver[] = [];
 
+    const io = 'IntersectionObserver' in window;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     // ---- scroll reveals: this only moves scopes between rest, armed and revealed
-    if ('IntersectionObserver' in window) {
+    if (io && !calm) {
       // A [data-stagger] scope's items land one after another, the way the row is read.
       for (const scope of document.querySelectorAll('.home [data-stagger]')) {
         [...scope.querySelectorAll<HTMLElement>(':scope > [data-reveal]')].forEach((el, i) =>
@@ -91,92 +88,37 @@ export function HomeEffects() {
       });
     }
 
-    // ---- the bar's brand arrives once the hero's logo has gone under the bar. The state sits on
-    // the bar, not on <html>: a change there would restyle the whole document.
-    const logo = document.querySelector('.home .hero .logo');
-    const nav = document.querySelector('.home .nav');
-    if (logo && nav && 'IntersectionObserver' in window) {
-      afterPaint(() => {
-        if (
-          !gone.signal.aborted &&
-          logo.getBoundingClientRect().bottom > 64 &&
-          !nav.hasAttribute('data-past')
-        ) {
-          nav.setAttribute('data-armed', '');
+    // ---- a tile's light follows the pointer
+    if (matchMedia('(hover: hover)').matches) {
+      for (const grid of document.querySelectorAll<HTMLElement>('.home .laws, .home .bento')) {
+        grid.addEventListener(
+          'pointermove',
+          (e) => {
+            const tile = (e.target as Element).closest<HTMLElement>('.tile');
+            if (!tile) {
+              return;
+            }
+            const r = tile.getBoundingClientRect();
+            tile.style.setProperty('--mx', `${e.clientX - r.left}px`);
+            tile.style.setProperty('--my', `${e.clientY - r.top}px`);
+          },
+          { passive: true, signal: gone.signal }
+        );
+      }
+    }
+
+    // ---- the law figures loop only while on screen
+    if (io) {
+      const figures = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          e.target.toggleAttribute('data-anim-off', !e.isIntersecting);
         }
       });
-      const past = new IntersectionObserver(
-        ([e]) =>
-          nav.toggleAttribute('data-past', !e.isIntersecting && e.boundingClientRect.top < 64),
-        { rootMargin: '-64px 0px 0px 0px' }
-      );
-      past.observe(logo);
-      observers.push(past);
-    }
-
-    // ---- the launch film
-    const film = document.getElementById('film-open') as HTMLAnchorElement | null;
-    film?.addEventListener(
-      'click',
-      (e) => {
-        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
-          return;
-        }
-        e.preventDefault();
-        const player = document.createElement('iframe');
-        player.src = `https://www.youtube-nocookie.com/embed/${new URL(film.href).searchParams.get('v')}?autoplay=1&rel=0&playsinline=1`;
-        player.title = 'Manovella: the launch film, from YouTube';
-        player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-        player.allowFullscreen = true;
-        player.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube refuses an embed that names no site
-        film.replaceWith(player);
-        player.focus();
-      },
-      on
-    );
-
-    // ---- GitHub stars, once the page has loaded
-    const stars = async () => {
-      let n: unknown;
-      try {
-        const r = await fetch('https://api.github.com/repos/gfazioli/manovella', {
-          signal: gone.signal,
-        });
-        if (!r.ok) {
-          return;
-        }
-        n = (await r.json()).stargazers_count;
-      } catch {
-        return;
+      for (const el of document.querySelectorAll('.home [data-anim]')) {
+        el.setAttribute('data-anim-off', '');
+        figures.observe(el);
       }
-      if (typeof n !== 'number') {
-        return;
-      }
-      const label =
-        n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(n);
-      for (const el of document.querySelectorAll<HTMLElement>('.home [data-stars]')) {
-        el.textContent = label;
-        el.hidden = false;
-      }
-      for (const el of document.querySelectorAll<HTMLElement>('.home [data-stars-item]')) {
-        el.hidden = false;
-      }
-      document
-        .querySelector('.home .nav-gh')
-        ?.setAttribute('aria-label', `Manovella on GitHub, ${label} stars`);
-    };
-    if (document.readyState === 'complete') {
-      stars();
-    } else {
-      addEventListener('load', stars, on);
-    }
-
-    // ---- Product Hunt
-    const ph = document.getElementById('ph');
-    if (ph && PRODUCT_HUNT_POST_ID) {
-      ph.querySelector('img')!.src =
-        `https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=${encodeURIComponent(PRODUCT_HUNT_POST_ID)}&theme=dark`;
-      ph.hidden = false;
+      observers.push(figures);
     }
 
     // ---- pictures, full size
@@ -191,7 +133,7 @@ export function HomeEffects() {
             return;
           }
           e.preventDefault();
-          const img = a.querySelector('img')!;
+          const img = a.querySelector<HTMLImageElement>('img.on') ?? a.querySelector('img')!;
           big.width = +img.getAttribute('width')!;
           big.height = +img.getAttribute('height')!;
           big.alt = img.alt;

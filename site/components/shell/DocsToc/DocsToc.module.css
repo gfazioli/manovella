@@ -1,17 +1,75 @@
+/* The contents: a label, the headings on a rail, the current one lit on it */
 .root {
-  padding-block: var(--mantine-spacing-lg);
+  font-size: 13.5px;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font: 500 11px/1 var(--mv-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mv-faint);
+}
+
+.list {
+  border-left: 1px solid var(--mv-line);
 }
 
 .control {
-  line-height: 1.4;
-  padding-block: rem(5px);
-}
-
-.top {
-  padding-inline: 0;
+  display: block;
+  margin-left: -1px;
+  padding: 6px 0 6px 14px;
+  padding-left: calc(14px + var(--depth-offset, 0) * 14px);
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  color: var(--mv-muted);
+  font-size: 13.5px;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: color 0.15s;
 
   &:hover {
-    background-color: transparent;
-    color: var(--mantine-color-text);
+    color: var(--mv-ink);
+    background: none;
+  }
+
+  &[data-active] {
+    color: var(--mv-lilac);
+    border-left-color: var(--mv-lilac);
+    font-weight: 500;
+    background: none;
+  }
+}
+
+.extra {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--mv-hair);
+  font-size: 13px;
+  color: var(--mv-faint);
+
+  & a,
+  & button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  & a:hover,
+  & button:hover {
+    color: var(--mv-ink);
   }
 }

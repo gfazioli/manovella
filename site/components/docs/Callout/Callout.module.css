@@ -1,32 +1,71 @@
+/* A callout: the type's colour at 9% for the ground, 40% for the border, whole for the bar */
 .root {
-  border-inline-start: rem(3px) solid var(--callout-color, var(--mantine-primary-color-filled));
-}
+  --tone: var(--mv-accent);
+  --tone-ink: var(--mv-lilac);
 
-.title {
-  color: var(--callout-color, var(--mantine-primary-color-filled));
-}
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0 0 22px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  border-left: 3px solid var(--tone);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
 
-.icon {
-  color: var(--callout-color, var(--mantine-primary-color-filled));
-}
+  &[data-tone='note'] {
+    background: var(--mv-accent-soft);
+  }
 
-/* An emoji or a custom icon in place of the type's icon */
-.emoji {
-  display: inline-flex;
-  font-size: var(--mantine-font-size-lg);
-  line-height: 1;
+  &[data-tone='tip'] {
+    --tone: var(--mv-ok);
+    --tone-ink: var(--mv-ok);
+  }
 
-  & svg {
-    width: rem(20px);
-    height: rem(20px);
+  &[data-tone='important'] {
+    --tone: var(--mv-pink);
+    --tone-ink: var(--mv-pink);
+  }
+
+  &[data-tone='warning'] {
+    --tone: var(--mv-warn);
+    --tone-ink: var(--mv-warn);
+  }
+
+  &[data-tone='error'] {
+    --tone: var(--mv-danger);
+    --tone-ink: var(--mv-danger);
   }
 }
 
-/* The body's paragraphs sit tight inside the alert */
-.root :global(p) {
-  margin-block: 0;
+.icon {
+  grid-row: 1 / 3;
+  margin-top: 2px;
+  color: var(--tone-ink);
+
+  & svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
 }
 
-.root :global(p + p) {
-  margin-top: var(--mantine-spacing-xs);
+.title {
+  font: 600 13px/1.5 var(--mv-sans);
+  color: var(--tone-ink);
+}
+
+.body {
+  grid-column: 2;
+
+  & p {
+    max-width: none;
+    margin: 0;
+    font-size: 15px;
+    color: var(--mv-soft);
+  }
+
+  & p + p {
+    margin-top: 10px;
+  }
 }

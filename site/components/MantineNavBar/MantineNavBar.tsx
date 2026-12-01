@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Badge, Burger, Button, Group } from '@mantine/core';
-import { VERSION } from '@/config';
+import config from '@/config';
 import { normalizeRoute } from '@/lib/docs/routes';
-import { isMenu, type DocsNode, type TopNavEntry } from '@/lib/docs/types';
+import { isMenu, type TopNavEntry } from '@/lib/docs/types';
+import { useStars } from '@/lib/stars';
+import { IconCoffee, IconDiscord, IconGithub, IconHeart, IconMenu } from '../Icons/Icons';
 import { SearchTrigger } from '../shell/SearchTrigger/SearchTrigger';
 import { SidebarToggle, type SidebarToggleProps } from '../shell/SidebarToggle/SidebarToggle';
 import classes from './MantineNavBar.module.css';
@@ -13,105 +14,114 @@ import classes from './MantineNavBar.module.css';
 export interface MantineNavBarProps {
   /** The header links, from `app/_meta.tsx` */
   nav: TopNavEntry[];
-  /** The docs tree, for the current page's name in the crumbs */
-  tree: DocsNode[];
-  /** The mobile menu button, which opens the sidebar */
+  /** On a docs page: the Docs link is the current one, and the sidebar has a toggle */
+  isDocs: boolean;
+  /** The menu button below the shell's breakpoint, which opens the navbar */
   burgerOpened: boolean;
-  onBurgerClick: () => void;
-  /** The desktop sidebar toggle, on docs routes when the site keeps it in the header */
+  onBurgerClick: (event?: React.MouseEvent<HTMLButtonElement>) => void;
+  /** The desktop sidebar toggle, on docs routes, shown while the sidebar is collapsed */
   sidebar?: SidebarToggleProps;
 }
 
 /** The docs navbar's id, which the menu button controls (SiteShell) */
 export const NAVBAR_ID = 'docs-navbar';
 
-/** The header links a phone has no room for: the burger's sheet carries them. */
-const EXTRA = new Set(['discord', 'sponsor']);
+/** The links a narrow desktop drops first */
+const OPTIONAL = new Set(['catalogue', 'releases']);
 
-function titleOf(tree: DocsNode[], route: string): React.ReactNode {
-  for (const node of tree) {
-    if (node.kind === 'page' && node.route === route) {
-      return node.title;
-    }
-    if (node.kind === 'folder') {
-      const found = titleOf(node.children, route);
-      if (found) {
-        return found;
-      }
-    }
+/** Discord, Sponsor and Buy me a coffee: in the bar on a desktop, in the burger's sheet on a phone */
+export function HeaderIcons({ className }: { className?: string }) {
+  return (
+    <div className={className}>
+      <a
+        className={`${classes.ic} ${classes.discord}`}
+        href={config.links.discord}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={config.links.discordLabel}
+      >
+        <IconDiscord />
+      </a>
+      <Link className={`${classes.ic} ${classes.heart}`} href="/#sponsor" aria-label="Sponsor">
+        <IconHeart />
+      </Link>
+      <a
+        className={`${classes.ic} ${classes.coffee}`}
+        href={config.links.coffee}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Buy me a coffee"
+      >
+        <IconCoffee />
+      </a>
+    </div>
+  );
+}
+
+/** Which header link names the page: Release notes on its page, Docs on any other docs page */
+function current(key: string, route: string, isDocs: boolean) {
+  if (key === 'releases') {
+    return route === '/docs/releases';
   }
-  return undefined;
+  return key === 'docs' && isDocs && route !== '/docs/releases';
 }
 
 /**
- * The docs header, on `AppShell.Header`: the brand with the plugin's version, the crumbs, search,
- * and the guide's buttons (Home, GitHub, Discord, Sponsor, from `app/_meta.tsx`).
+ * The header, the same bar on every page (`AppShell.Header`, 60 px): the brand, the site's links,
+ * search, GitHub with its stars, Discord, Sponsor, Buy me a coffee; below the shell's breakpoint,
+ * the brand, search, GitHub and the menu button.
  */
 export function MantineNavBar({
   nav,
-  tree,
+  isDocs,
   burgerOpened,
   onBurgerClick,
   sidebar,
 }: MantineNavBarProps) {
-  const title = titleOf(tree, normalizeRoute(usePathname()));
+  const route = normalizeRoute(usePathname());
+  const stars = useStars();
 
   return (
-    <Group h={60} px="md" justify="space-between" wrap="nowrap" className={classes.inner}>
-      <Group gap="sm" wrap="nowrap" miw={0}>
-        <Burger
-          opened={burgerOpened}
-          onClick={onBurgerClick}
-          hiddenFrom="md"
-          size="sm"
-          aria-label={burgerOpened ? 'Close navigation' : 'Open navigation'}
-          aria-expanded={burgerOpened}
-          aria-controls={NAVBAR_ID}
-        />
-        {sidebar && <SidebarToggle {...sidebar} />}
-        <Link href="/" className={classes.brand} title="Back to the Manovella home page">
-          <img src="/logo-mark.svg" width={28} height={28} alt="" />
-          <b>Manovella</b>
-          {VERSION && (
-            <Badge
-              variant="outline"
-              color="dark.4"
-              c="dimmed"
-              ff="monospace"
-              tt="none"
-              visibleFrom="xs"
-            >
-              v{VERSION}
-            </Badge>
-          )}
-        </Link>
-        {title && (
-          <span className={classes.crumbs}>
-            Docs / <b>{title}</b>
-          </span>
-        )}
-      </Group>
-
-      <Group gap={8} wrap="nowrap">
-        <SearchTrigger />
+    <div className={classes.inner}>
+      {sidebar && <SidebarToggle {...sidebar} />}
+      <Link href="/" className={classes.brand}>
+        <img src="/logo-mark.svg" width={28} height={28} alt="" />
+        <span>Manovella</span>
+      </Link>
+      <nav className={classes.links} aria-label="Primary">
         {nav.map((entry) =>
           isMenu(entry) ? null : (
-            <Button
+            <Link
               key={entry.key}
-              component={Link}
               href={entry.href}
-              target={entry.newWindow ? '_blank' : undefined}
-              rel={entry.newWindow ? 'noopener noreferrer' : undefined}
-              variant="default"
-              size="xs"
-              fw={400}
-              visibleFrom={EXTRA.has(entry.key) ? 'sm' : undefined}
+              data-optional={OPTIONAL.has(entry.key) || undefined}
+              aria-current={current(entry.key, route, isDocs) ? 'page' : undefined}
             >
               {entry.title}
-            </Button>
+            </Link>
           )
         )}
-      </Group>
-    </Group>
+      </nav>
+      <SearchTrigger />
+      <a
+        className={classes.ic}
+        href={config.links.github}
+        aria-label={stars ? `Manovella on GitHub, ${stars} stars` : 'Manovella on GitHub'}
+      >
+        <IconGithub />
+        {stars && <span className={classes.n}>{stars}</span>}
+      </a>
+      <HeaderIcons className={classes.icons} />
+      <button
+        type="button"
+        className={`${classes.ic} ${classes.burger}`}
+        onClick={onBurgerClick}
+        aria-label={burgerOpened ? 'Close navigation' : 'Open navigation'}
+        aria-expanded={burgerOpened}
+        aria-controls={NAVBAR_ID}
+      >
+        <IconMenu />
+      </button>
+    </div>
   );
 }

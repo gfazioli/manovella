@@ -23,6 +23,8 @@ export interface FilmLoopProps {
   /** A caption: the loop is then a figure of the guide */
   children?: React.ReactNode;
   className?: string;
+  /** A small label over the loop's corner (the home's tile) */
+  label?: string;
 }
 
 const prefersCalm = () =>
@@ -45,6 +47,7 @@ export function FilmLoop({
   sources,
   children,
   className,
+  label,
 }: FilmLoopProps) {
   const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -166,6 +169,7 @@ export function FilmLoop({
           />
         ))}
       </video>
+      {label && <span className="cap">{label}</span>}
       {want !== null && !failed && (
         <button
           type="button"

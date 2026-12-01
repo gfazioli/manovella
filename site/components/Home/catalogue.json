@@ -1,8 +1,0 @@
-[
-  { "count": 23, "what": "looks", "img": "/img/looks.jpg", "width": 1600, "height": 1000, "alt": "The twenty-three looks", "text": "backdrops, brand light, grain, glass, from flat to WebGL fields" },
-  { "count": 12, "what": "formats", "img": "/img/reel.jpg", "width": 1600, "height": 1000, "alt": "The reel, scene by scene", "text": "the first decision of a film" },
-  { "count": 24, "what": "cuts", "img": "/img/transitions.jpg", "width": 1600, "height": 1000, "alt": "Every transition, half done", "text": "by what they do to the frame" },
-  { "count": 15, "what": "type sets", "img": "/img/type.jpg", "width": 1600, "height": 1000, "alt": "The fifteen type sets", "text": "open-licensed, in the kit" },
-  { "count": 13, "what": "headline styles", "img": "/img/text.jpg", "width": 1600, "height": 1000, "alt": "Thirteen ways for a headline to arrive", "text": "how a claim arrives, with a mark on one word" },
-  { "count": 8, "what": "devices", "img": "/img/parts.jpg", "width": 1600, "height": 1000, "alt": "The parts a product is shown in: windows, a browser, a terminal, a MacBook, an iMac, an iPhone, an iPad", "text": "a Mac window, a MacBook, an iMac, an iPhone, an iPad, a browser, a terminal, the UI alone" }
-]

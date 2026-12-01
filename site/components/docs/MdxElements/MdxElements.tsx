@@ -46,7 +46,7 @@ function heading(order: HeadingOrder) {
  * it.
  */
 function MdxLink({ href = '', children, ...others }: React.ComponentPropsWithoutRef<'a'>) {
-  const link = { underline: 'hover', className: classes.link, href, ...others } as const;
+  const link = { underline: 'never', className: classes.link, href, ...others } as const;
   // A web address opens in a new tab; a page of the site moves in place, and so does a mail link
   // (it opens the mail app: in a new tab it left an empty one behind, as Nextra's did not).
   if (/^(https?:)?\/\//.test(href)) {

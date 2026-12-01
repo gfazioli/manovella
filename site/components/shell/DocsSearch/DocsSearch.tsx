@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { IconFileText, IconHash, IconSearch } from '@tabler/icons-react';
-import { Group, Kbd, Loader, Mark, Stack, Text } from '@mantine/core';
+import { Loader, Mark } from '@mantine/core';
+import { IconSearch } from '@/components/Icons/Icons';
 import { useDebouncedValue } from '@mantine/hooks';
 import { Spotlight } from '@mantine/spotlight';
 import { normalizeRoute } from '@/lib/docs/routes';
@@ -48,7 +48,12 @@ type State =
  * The docs search: Mantine's `Spotlight` (⌘K or `/`) over the Pagefind index.
  * Each page is a group; its matching sections are the actions, with the matched words marked.
  */
-export function DocsSearch() {
+export interface DocsSearchProps {
+  /** Each docs page's sidebar group, by route (`lib/docs/search-groups.ts`) */
+  groups: Record<string, string>;
+}
+
+export function DocsSearch({ groups }: DocsSearchProps) {
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [debounced] = useDebouncedValue(query.trim(), 200);
@@ -94,24 +99,59 @@ export function DocsSearch() {
     }
   };
 
+  // The results by the sidebar's groups (Guide, Catalogue, Reference), in the order they came
+  const byGroup = new Map<string, { url: string; title: string; excerpt: string }[]>();
+  if (state.status === 'done') {
+    for (const page of state.results) {
+      const route = normalizeRoute(toRouterUrl(page.url));
+      const group = groups[route] ?? 'Docs';
+      const title = page.meta.title ?? page.url;
+      // The page's own heading comes back as a section too: the page's entry covers it.
+      const sections = page.sub_results.filter(
+        (sub) => sub.url !== page.url && sub.title !== page.meta.title
+      );
+      const list = byGroup.get(group) ?? [];
+      list.push({ url: page.url, title, excerpt: page.excerpt });
+      for (const section of sections.slice(0, 3)) {
+        list.push({
+          url: section.url,
+          title: `${title} · ${section.title}`,
+          excerpt: section.excerpt,
+        });
+      }
+      byGroup.set(group, list);
+    }
+  }
+
   return (
     <Spotlight.Root
       query={query}
       onQueryChange={setQuery}
       shortcut={['mod + K', '/']}
       scrollable
-      maxHeight={480}
-      size="lg"
+      maxHeight="52vh"
+      size={640}
+      yOffset="12vh"
+      overlayProps={{ backgroundOpacity: 0.72, color: '#07060F', blur: 6 }}
+      classNames={{
+        content: classes.content,
+        search: classes.search,
+        actionsList: classes.list,
+        actionsGroup: classes.group,
+        action: classes.action,
+        empty: classes.empty,
+      }}
     >
       <Spotlight.Search
-        placeholder="Search documentation..."
+        placeholder="Search the docs"
+        aria-label="Search the docs"
         onKeyDown={selectFirstOnEnter}
         leftSection={
-          state.status === 'loading' ? <Loader size={18} /> : <IconSearch size={18} stroke={1.5} />
+          state.status === 'loading' ? <Loader size={18} /> : <IconSearch width={18} height={18} />
         }
-        rightSection={<Kbd size="xs">ESC</Kbd>}
+        rightSection={<kbd>esc</kbd>}
         rightSectionPointerEvents="none"
-        rightSectionWidth={60}
+        rightSectionWidth={56}
       />
       <Spotlight.ActionsList>
         {state.status === 'unavailable' && (
@@ -122,51 +162,29 @@ export function DocsSearch() {
         {state.status === 'done' && state.results.length === 0 && (
           <Spotlight.Empty>Nothing found for “{debounced}”</Spotlight.Empty>
         )}
-        {state.status === 'done' &&
-          state.results.map((page) => {
-            // The page's own heading comes back as a section too: the page action covers it.
-            const sections = page.sub_results.filter(
-              (sub) => sub.url !== page.url && sub.title !== page.meta.title
-            );
-            return (
-              <Spotlight.ActionsGroup key={page.url} label={page.meta.title ?? page.url}>
-                <Spotlight.Action onClick={() => go(page.url)} className={classes.action}>
-                  <Group gap="sm" wrap="nowrap" align="flex-start">
-                    <IconFileText size={18} stroke={1.5} className={classes.icon} />
-                    <Stack gap={2} miw={0}>
-                      <Text size="sm" fw={600}>
-                        {page.meta.title}
-                      </Text>
-                      <Text size="xs" c="dimmed" lineClamp={2}>
-                        <Excerpt html={page.excerpt} />
-                      </Text>
-                    </Stack>
-                  </Group>
-                </Spotlight.Action>
-                {sections.slice(0, 3).map((section) => (
-                  <Spotlight.Action
-                    key={section.url}
-                    onClick={() => go(section.url)}
-                    className={classes.action}
-                    pl="xl"
-                  >
-                    <Group gap="sm" wrap="nowrap" align="flex-start">
-                      <IconHash size={16} stroke={1.5} className={classes.icon} />
-                      <Stack gap={2} miw={0}>
-                        <Text size="sm" fw={500}>
-                          {section.title}
-                        </Text>
-                        <Text size="xs" c="dimmed" lineClamp={2}>
-                          <Excerpt html={section.excerpt} />
-                        </Text>
-                      </Stack>
-                    </Group>
-                  </Spotlight.Action>
-                ))}
-              </Spotlight.ActionsGroup>
-            );
-          })}
+        {[...byGroup].map(([group, items]) => (
+          <Spotlight.ActionsGroup key={group} label={group}>
+            {items.map((item) => (
+              <Spotlight.Action key={item.url} onClick={() => go(item.url)}>
+                <b className={classes.title}>{item.title}</b>
+                <small className={classes.excerpt}>
+                  <Excerpt html={item.excerpt} />
+                </small>
+              </Spotlight.Action>
+            ))}
+          </Spotlight.ActionsGroup>
+        ))}
       </Spotlight.ActionsList>
+      <Spotlight.Footer className={classes.footer}>
+        <span>
+          <kbd>↑</kbd>
+          <kbd>↓</kbd> to move
+        </span>
+        <span>
+          <kbd>↵</kbd> to open
+        </span>
+        <span className={classes.by}>Search by Pagefind</span>
+      </Spotlight.Footer>
     </Spotlight.Root>
   );
 }

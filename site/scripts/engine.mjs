@@ -3,17 +3,18 @@
  * What the site takes from the plugin, and the checks it holds it to. Run by `yarn dev`, `yarn
  * build` and `yarn test` before Next; Node built-ins only.
  *
- * Copied into `public/` (git-ignored, written afresh each run), each file straight from the plugin
- * in this repository, never duplicated into the site:
- * - `fonts/…`: the faces `theme/global.css` names, from the kit's `template/`, licence beside;
+ * Copied (git-ignored, written afresh each run), each file straight from the plugin in this
+ * repository, never duplicated into the site:
+ * - `fonts/…`: Geist and Geist Mono, from the kit's `template/`, which `app/layout.tsx` hands to
+ *   `next/font`; their licences into `public/fonts/`, served beside the site;
  * - `demo/…`: what the home's live player loads: the kit's `promo.html` and the site's own films
  *   in `site/demo/`, each with the scripts, model and faces it names from the kit, licences beside;
  * - `img/…`: every engine still a page or the home names (`/img/<file>`), from the kit's `docs/`.
  *
- * Fails the run when:
- * - the home's catalogue counts (`components/Home/catalogue.json`) disagree with the engine's
- *   `studio/schema.json`: a look, format, cut, type set, headline style or device added there;
- * - a guide table's key cell (its first column) is over 48 characters a line: a key does not wrap
+ * The home's catalogue counts are read from the engine's `studio/schema.json` at build time
+ * (`components/Home/catalogue-data.ts`), so they cannot disagree with it.
+ *
+ * Fails the run when a guide table's key cell (its first column) is over 48 characters a line: a key does not wrap
  *   (`components/guide/TableKind.tsx`), so a sentence there pushes the other columns out of the
  *   page. A sentence goes in an `<AsksTable>`, or in the next column.
  */
@@ -27,6 +28,7 @@ const TEMPLATE = join(SKILL, 'template');
 const DOCS = join(SKILL, 'docs');
 const PUBLIC = join(SITE, 'public');
 const GENERATED = ['fonts', 'demo', 'img'];
+const FACES = ['fonts/geist/geist-100-900-latin.woff2', 'fonts/geistmono/geistmono-100-900-latin.woff2'];
 
 const FONT_URL = /url\(['"]?\/?(fonts\/[^)'"]+)/g;
 // A face a page names in its script (TYPE.load's faces, relative to fonts/, or a path from fonts/).
@@ -69,10 +71,12 @@ function engineFiles() {
   for (const dir of GENERATED) {
     rmSync(join(PUBLIC, dir), { recursive: true, force: true });
   }
+  rmSync(join(SITE, 'fonts'), { recursive: true, force: true });
 
-  // The faces the site's stylesheet names
-  for (const file of uses(read(join(SITE, 'theme/global.css')), FONT_URL)) {
-    bring(file, PUBLIC);
+  // The site's faces, for next/font, and their licences, served
+  for (const face of FACES) {
+    bring(face, SITE);
+    copy(join(TEMPLATE, dirname(face), 'OFL.txt'), join(PUBLIC, dirname(face), 'OFL.txt'));
   }
 
   // The live demos: the engine's own page, and the site's films in demo/, with what they load
@@ -110,31 +114,6 @@ function engineFiles() {
     copy(join(DOCS, still), join(PUBLIC, 'img', still));
   }
   return { faces: needs.size, stills: stills.size };
-}
-
-// The home's catalogue counts are the engine's.
-function checkCounts() {
-  const schema = JSON.parse(read(join(SKILL, 'studio/schema.json')));
-  const want = {
-    looks: schema.looks.length,
-    formats: schema.formats.length,
-    cuts: schema.motion.transitions.length,
-    'type sets': schema.typesets.length,
-    'headline styles': schema.motion.text.length,
-    devices: schema.frames.length,
-  };
-  const catalogue = JSON.parse(read(join(SITE, 'components/Home/catalogue.json')));
-  for (const [what, n] of Object.entries(want)) {
-    const entry = catalogue.find((item) => item.what === what);
-    if (!entry) {
-      throw new Error(`components/Home/catalogue.json has no "${what}": the engine has ${n}`);
-    }
-    if (entry.count !== n) {
-      throw new Error(
-        `components/Home/catalogue.json says ${entry.count} ${what}, the engine has ${n} (studio/schema.json)`
-      );
-    }
-  }
 }
 
 // A key cell holds at most 48 characters a line, as it reads (no Markdown, no tags).
@@ -187,7 +166,6 @@ function checkKeys() {
 }
 
 try {
-  checkCounts();
   checkKeys();
   const { faces, stills } = engineFiles();
   console.log(`engine.mjs: ${stills} stills, ${faces} demo files, checks passed`);

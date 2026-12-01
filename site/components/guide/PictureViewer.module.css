@@ -1,5 +1,5 @@
 .viewer {
-  background: color-mix(in srgb, var(--navy) 92%, black);
+  background: color-mix(in srgb, var(--mv-night) 92%, black);
 }
 
 /* The title names the dialog for assistive technology; the bar is what a reader sees */
@@ -22,14 +22,14 @@
   align-items: center;
   gap: 14px;
   padding: 12px 18px;
-  border-bottom: 1px solid var(--border);
-  font-family: var(--mono);
+  border-bottom: 1px solid var(--mv-hair);
+  font-family: var(--mv-mono);
   font-size: 12.5px;
-  color: var(--muted);
+  color: var(--mv-muted);
 }
 
 .count {
-  color: var(--faint);
+  color: var(--mv-faint);
 }
 
 .caption {
@@ -41,19 +41,19 @@
 }
 
 .button {
-  font-family: var(--mono);
+  font-family: var(--mv-mono);
   font-size: 12.5px;
-  color: var(--muted);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  color: var(--mv-muted);
+  background: var(--mv-navy);
+  border: 1px solid var(--mv-hair);
   border-radius: 7px;
   padding: 5px 10px;
   cursor: pointer;
 
   &:hover,
   &:focus-visible {
-    color: var(--ink);
-    border-color: var(--border-strong);
+    color: var(--mv-ink);
+    border-color: var(--mv-line);
   }
 }
 
@@ -70,7 +70,7 @@
     width: auto;
     height: auto;
     border-radius: 10px;
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--mv-line);
   }
 
   [data-zoomed] & {

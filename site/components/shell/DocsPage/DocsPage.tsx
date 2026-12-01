@@ -1,4 +1,3 @@
-import { Anchor, Box, Breadcrumbs, Text } from '@mantine/core';
 import { Link } from '@/components/Link/Link';
 import config from '@/config';
 import type { DocsPage as DocsPageData } from '@/lib/docs/types';
@@ -18,14 +17,14 @@ function PageNavigation({ previous, next }: { previous: Neighbour; next: Neighbo
     <nav className={classes.pager} aria-label="Pagination">
       {previous && (
         <Link href={previous.route} className={classes.pagerLink}>
-          <small>Previous</small>
-          <b>← {previous.title}</b>
+          <small>← Previous</small>
+          <b>{previous.title}</b>
         </Link>
       )}
       {next && (
         <Link href={next.route} className={classes.pagerLink} data-next>
-          <small>Next</small>
-          <b>{next.title} →</b>
+          <small>Next →</small>
+          <b>{next.title}</b>
         </Link>
       )}
     </nav>
@@ -34,61 +33,51 @@ function PageNavigation({ previous, next }: { previous: Neighbour; next: Neighbo
 
 export interface DocsPageProps {
   page: DocsPageData;
-  /** The small capitals above the title: the page's group (front matter `eyebrow`) */
-  eyebrow?: string;
+  /** The page's group, as the sidebar labels it (front matter `eyebrow`): the crumbs' middle */
+  group?: string;
   previous?: Neighbour;
   next?: Neighbour;
   children: React.ReactNode;
 }
 
 /**
- * One docs page: breadcrumbs (nested pages), the article, the previous / next links, and the
- * table of contents in a sticky column on the right, as on mantine.dev. The article is what
- * Pagefind indexes (`data-pagefind-body`) and what the table of contents reads
- * (`data-docs-article`).
+ * One docs page: the crumbs (Docs / its group / the page), the article, the previous / next links,
+ * and the table of contents in a sticky column on the right (under 1100 px, a folded list under
+ * the lead, `MobileToc`). The article is what Pagefind indexes (`data-pagefind-body`) and what the
+ * table of contents reads (`data-docs-article`).
  */
-export function DocsPage({ page, eyebrow, previous, next, children }: DocsPageProps) {
+export function DocsPage({ page, group, previous, next, children }: DocsPageProps) {
   const { theme } = page;
-  const crumbs = theme.breadcrumb === false ? [] : page.parents;
   const withToc = theme.toc !== false && theme.layout !== 'full';
   const editUrl = config.docs.editUrlBase ? `${config.docs.editUrlBase}${page.file}` : undefined;
 
   return (
-    <Box className={classes.root} data-layout={theme.layout ?? 'default'} data-toc={withToc}>
-      <Box className={classes.content}>
-        {crumbs.length > 0 && (
-          <Breadcrumbs mb="md" separatorMargin={6} className={classes.breadcrumbs}>
-            {crumbs.map((crumb, index) =>
-              crumb.route ? (
-                <Anchor key={index} component={Link} href={crumb.route} size="sm">
-                  {crumb.title}
-                </Anchor>
-              ) : (
-                <Text key={index} size="sm" c="dimmed">
-                  {crumb.title}
-                </Text>
-              )
-            )}
-            <Text size="sm" fw={500}>
-              {page.title}
-            </Text>
-          </Breadcrumbs>
-        )}
-
-        {eyebrow && <p className={classes.eyebrow}>{eyebrow}</p>}
+    <div className={classes.root} data-layout={theme.layout ?? 'default'} data-toc={withToc}>
+      <div className={classes.content}>
+        <nav className={classes.crumbs} aria-label="Breadcrumb">
+          <Link href="/docs">Docs</Link>
+          <span aria-hidden="true">/</span>
+          {group && (
+            <>
+              <span>{group}</span>
+              <span aria-hidden="true">/</span>
+            </>
+          )}
+          <b aria-current="page">{page.title}</b>
+        </nav>
         <article data-docs-article data-pagefind-body>
           {children}
         </article>
 
         {theme.pagination !== false && <PageNavigation previous={previous} next={next} />}
         <PictureViewer key={page.route} />
-      </Box>
+      </div>
 
       {withToc && (
-        <Box component="aside" className={classes.aside} visibleFrom="lg">
+        <aside className={classes.aside}>
           <DocsToc key={page.route} editUrl={editUrl} />
-        </Box>
+        </aside>
       )}
-    </Box>
+    </div>
   );
 }

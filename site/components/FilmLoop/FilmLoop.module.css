@@ -47,7 +47,7 @@
   border: 0;
   border-radius: 50%;
   background: rgb(12, 10, 28, 0.72);
-  color: var(--ink);
+  color: var(--mv-ink);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -76,7 +76,7 @@
 
 /* In the guide (a figure with the stills' caption, guide.module.css): the stills' frame */
 .figure .loop {
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--mv-line);
   border-radius: 12px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--mv-shadow-card);
 }

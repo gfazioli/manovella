@@ -1535,21 +1535,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mantine/code-highlight@npm:9.8.3":
-  version: 9.8.3
-  resolution: "@mantine/code-highlight@npm:9.8.3"
-  dependencies:
-    clsx: "npm:^2.1.1"
-    diff: "npm:^9.0.0"
-  peerDependencies:
-    "@mantine/core": 9.8.3
-    "@mantine/hooks": 9.8.3
-    react: ^19.2.0
-    react-dom: ^19.2.0
-  checksum: 10c0/0f72aa269c55a23be8e9f2e84d08179f2c196fbe3a4e3cdc3a7882cdae783b63831c45e562a22521998927169e0a01817515c86111fc3df8de602c618d150cc2
-  languageName: node
-  linkType: hard
-
 "@mantine/core@npm:9.8.3":
   version: 9.8.3
   resolution: "@mantine/core@npm:9.8.3"
@@ -3862,13 +3847,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"diff@npm:^9.0.0":
-  version: 9.0.0
-  resolution: "diff@npm:9.0.0"
-  checksum: 10c0/a971cc88f66071a33bd3942db2f51b57d484e9856265ae45cf44fb28ab2fde91f132d9c26d8be0fb6082d2be94d29e1295c1adb251b7461935d6a2dd304cd161
-  languageName: node
-  linkType: hard
-
 "dir-glob@npm:^3.0.1":
   version: 3.0.1
   resolution: "dir-glob@npm:3.0.1"
@@ -5856,7 +5834,6 @@ __metadata:
   resolution: "manovella-site@workspace:."
   dependencies:
     "@babel/core": "npm:^7.29.16"
-    "@mantine/code-highlight": "npm:9.8.3"
     "@mantine/core": "npm:9.8.3"
     "@mantine/hooks": "npm:9.8.3"
     "@mantine/spotlight": "npm:9.8.3"

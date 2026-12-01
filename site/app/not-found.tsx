@@ -9,7 +9,7 @@ export const metadata = {
 /** The 404 page, on Mantine's `EmptyState`. */
 export default function NotFound() {
   return (
-    <Center component="main" mih="100vh" py={80} px="md">
+    <Center flex={1} py={80} px="md">
       <EmptyState
         size="lg"
         icon={<IconFileUnknown size={36} stroke={1.5} />}

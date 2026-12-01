@@ -57,7 +57,7 @@ export function LivePlayer() {
     const say = $('engine-say');
     const msg = $('stage-msg');
     const tabs = [...player.querySelectorAll<HTMLElement>('[role=tab]')];
-    const notes = [...document.querySelectorAll<HTMLElement>('#engine .note[data-film]')];
+    const notes = [...document.querySelectorAll<HTMLElement>('#engine .notes [data-film]')];
     const gone = new AbortController();
     const on = { signal: gone.signal };
     const observers: (IntersectionObserver | ResizeObserver)[] = [];
@@ -89,8 +89,29 @@ export function LivePlayer() {
     let last = 0;
     let raf = 0;
 
-    const fmt = (v: number) => `${v.toFixed(1)} s`;
-    let said = ''; // the scrubber's spoken value, written only when it changes
+    const ruler = $('ruler');
+    const nums = $('ruler-nums');
+    const codeT = $('code-t');
+    const frameOut = $('frame');
+    const FPS = 60;
+    // The ruler's second marks, the film's length
+    let marked = 0;
+    function marks(dur: number) {
+      const n = Math.round(dur);
+      if (n === marked) {
+        return;
+      }
+      marked = n;
+      nums.replaceChildren(
+        ...Array.from({ length: n + 1 }, (_, i) => {
+          const span = document.createElement('span');
+          span.textContent = `${i}s`;
+          return span;
+        })
+      );
+      ruler.style.setProperty('--secs', String(n));
+    }
+    let said = ''; // the readouts, written only when they change (a hundredth of a second)
     function render() {
       const f = cur;
       if (f.win) {
@@ -101,12 +122,18 @@ export function LivePlayer() {
         }
       }
       scrub.value = String(f.t);
-      scrub.style.setProperty('--p', `${(f.t / f.dur) * 100}%`);
-      const text = `${fmt(f.t)} of ${fmt(f.dur)}`;
+      ruler.style.setProperty('--p', `${(f.t / f.dur) * 100}%`);
+      const text = f.t.toFixed(2);
       if (text !== said) {
         said = text;
-        time.textContent = fmt(f.t);
-        scrub.setAttribute('aria-valuetext', text);
+        time.replaceChildren(
+          'seek(',
+          Object.assign(document.createElement('b'), { textContent: text }),
+          ')'
+        );
+        codeT.textContent = text;
+        frameOut.textContent = `frame ${Math.floor(f.t * FPS)} / ${Math.round(f.dur * FPS)}`;
+        scrub.setAttribute('aria-valuetext', `${f.t.toFixed(1)} s of ${f.dur.toFixed(1)} s`);
       }
     }
     const running = () => cur.win && want && inView && !document.hidden && !dragging;
@@ -149,6 +176,7 @@ export function LivePlayer() {
       player.toggleAttribute('data-loading', f.state === 'loading');
       live.dataset.state = f.state;
       live.firstElementChild!.textContent = WORD[f.state];
+      marks(f.dur);
       render();
       update();
     }
@@ -361,7 +389,11 @@ export function LivePlayer() {
     observers.push(seen);
     document.addEventListener('visibilitychange', update, on);
 
-    // The chosen film loads once the page has, and only as the stage comes near the viewport.
+    // The chosen film loads after the page has (in idle time: never in the way of the LCP), and
+    // only as the stage comes within 100 px of the viewport; with a data saver, at the play button.
+    const saveData = Boolean(
+      (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData
+    );
     const near = new IntersectionObserver(
       ([e]) => {
         if (e.isIntersecting) {
@@ -372,15 +404,22 @@ export function LivePlayer() {
       { rootMargin: '100px 0px' }
     );
     observers.push(near);
-    const start = () => near.observe(stage);
-    if (document.readyState === 'complete') {
-      start();
-    } else {
-      addEventListener('load', start, on);
+    let idle = 0;
+    const start = () => {
+      const later = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1));
+      idle = later(() => near.observe(stage), { timeout: 1200 });
+    };
+    if (!saveData) {
+      if (document.readyState === 'complete') {
+        start();
+      } else {
+        addEventListener('load', start, on);
+      }
     }
     bar();
 
     return () => {
+      window.cancelIdleCallback?.(idle);
       gone.abort();
       for (const observer of observers) {
         observer.disconnect();
@@ -390,17 +429,9 @@ export function LivePlayer() {
   }, []);
 
   return (
-    <section id="engine" className="band" aria-labelledby="engine-h">
-      <h2 id="engine-h" data-reveal="rise">
-        The engine, live
-      </h2>
-      <p className="sub" data-reveal="rise">
-        This is the real engine, running in your browser. Every frame is a function of time,{' '}
-        <code>seek(t)</code>: drag the scrubber and the film is drawn at that instant, from scratch.
-        Two films to try: an interface rebuilt as vector, and a product in 3D.
-      </p>
-      <div className="player" id="player" data-reveal="lift">
-        <div className="tabs-row">
+    <section className="wrap stage-sec" id="engine" aria-labelledby="engine-h">
+      <div className="player" id="player">
+        <div className="p-top">
           <div className="tabs" role="tablist" aria-label="Demo film">
             <button
               type="button"
@@ -426,17 +457,23 @@ export function LivePlayer() {
               3D product
             </button>
           </div>
+          <span className="p-code" aria-hidden="true">
+            every frame = seek(<b id="code-t">5.20</b>)
+          </span>
           <span className="live" id="live" data-state="idle" aria-hidden="true">
-            <span></span>
+            <span />
           </span>
         </div>
         <div id="engine-panel" role="tabpanel" aria-labelledby="tab-ui">
-          <div className="stage" id="stage">
+          <div className="screen" id="stage">
             <img
               className="on"
               src="/hero-poster.jpg"
+              srcSet="/hero-poster-800.jpg 800w, /hero-poster.jpg 1600w"
+              sizes="(min-width: 1296px) 1200px, 100vw"
               width={1600}
               height={900}
+              fetchPriority="high"
               data-film="ui"
               data-t="5.2"
               alt='A frame of the demo film: a dashboard card turned in perspective beside the headline "One object, every surface."'
@@ -451,42 +488,74 @@ export function LivePlayer() {
               hidden
               alt="A frame of the 3D demo film: the Acme Pod, a small white and navy device with a metal dial, beside its name"
             />
-            <p className="stage-msg" id="stage-msg" hidden>
+            <p className="screen-msg" id="stage-msg" hidden>
               3D did not start in this browser. <a href="#pod-film">Watch it rendered</a>.
             </p>
           </div>
-          <div className="bar">
+          <div className="p-bar">
             <button type="button" className="play" id="play" aria-label="Play">
               <svg viewBox="0 0 24 24" width={20} height={20} aria-hidden="true">
                 <path className="i-play" d="M8 5v14l11-7z" />
                 <path className="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z" />
               </svg>
             </button>
-            <input
-              type="range"
-              id="scrub"
-              min={0}
-              max={8}
-              step={0.01}
-              aria-label="Film time in seconds"
-              disabled
-            />
-            <output className="time" id="time" htmlFor="scrub"></output>
+            <div className="ruler" id="ruler">
+              <div className="ruler-fill" />
+              <div className="ruler-nums" id="ruler-nums" aria-hidden="true" />
+              <input
+                type="range"
+                id="scrub"
+                min={0}
+                max={8}
+                step={0.01}
+                defaultValue={5.2}
+                aria-label="Film time in seconds"
+                disabled
+              />
+            </div>
+            <div className="p-time">
+              <output id="time" htmlFor="scrub">
+                seek(<b>5.20</b>)
+              </output>
+              <span id="frame">frame 312 / 480</span>
+            </div>
           </div>
         </div>
-        <span className="sr" id="engine-say" role="status"></span>
+        <span className="sr" id="engine-say" role="status" />
       </div>
-      <div className="notes" data-reveal="rise">
-        <p className="note" data-film="ui">
-          An 8 s loop at 60 fps. Here it plays at screen speed; the renderer asks the same function
-          for sixteen subframes per frame and blends them, which is where the motion blur comes
-          from.
-        </p>
-        <p className="note off" data-film="pod">
-          The Acme Pod, a sample product: its model drawn by three.js inside the same{' '}
-          <code>seek(t)</code>, an 8 s loop. three.js and the model load only when this tab is
-          picked. No motion blur at screen speed: <a href="#pod-film">the rendered film</a> has it.
-        </p>
+      <div className="stage-cap">
+        <div>
+          <h2 id="engine-h">The engine, live</h2>
+          <p>
+            This is the real engine, running in your browser. Every frame is a function of time,{' '}
+            <code>seek(t)</code>: drag the scrubber and the film is drawn at that instant, from
+            scratch. Two films to try: an interface rebuilt as vector, and a product in 3D.
+          </p>
+        </div>
+        <div className="notes">
+          <p className="note" data-film="ui">
+            An 8 s loop at 60 fps. Here it plays at screen speed; the renderer asks the same
+            function for sixteen subframes per frame and blends them, which is where the motion blur
+            comes from.
+          </p>
+          <p className="note off" data-film="pod">
+            The Acme Pod, a sample product: its model drawn by three.js inside the same{' '}
+            <code>seek(t)</code>, an 8 s loop. three.js and the model load only when this tab is
+            picked. No motion blur at screen speed:{' '}
+            <a className="link" href="#pod-film">
+              the rendered film
+            </a>{' '}
+            has it.
+          </p>
+        </div>
+      </div>
+      <div className="agents" data-reveal>
+        <span>Free and MIT-licensed · renders on your machine</span>
+        <b>Claude Code</b>
+        <b>Codex CLI</b>
+        <b>Copilot CLI</b>
+        <b>Gemini CLI</b>
+        <span className="os">macOS · Linux · Windows</span>
       </div>
     </section>
   );

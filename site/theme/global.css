@@ -1,61 +1,161 @@
-/* Shared by every page: the faces, Manovella's palette, and a rendered loop's rules. The faces
-   are the kit's own files, copied into public/fonts/ with their licences by scripts/engine.mjs.
-   The Mantine side of the look (its colours, faces, radii) is theme.ts. */
-
-/* Geist swaps in on the home, where a late face moves nothing. The docs use the same file under a
-   name of its own, optional: a face that arrives after the first paint is kept for the next page
-   instead of swapped in, since no fallback wraps its lines alike (a swap moved a docs page by a
-   line, CLS 0.16 in production). Two faces of one name and the same descriptors do not override
-   each other, hence the second name. */
-@font-face {
-  font-family: Geist;
-  src: url('/fonts/geist/geist-100-900-latin.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Geist Guide';
-  src: url('/fonts/geist/geist-100-900-latin.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: optional;
-}
-
-@font-face {
-  font-family: 'Geist Mono';
-  src: url('/fonts/geistmono/geistmono-100-900-latin.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
-}
-
+/* The site's own tokens, beside Mantine's (theme.ts holds the same palette for its components).
+   The faces are Geist and Geist Mono, through next/font (app/layout.tsx): `--font-geist`,
+   `--font-geist-mono`. */
 :root {
-  color-scheme: dark;
-  /* The palette is theme.ts's, one place: these names alias Mantine's colours. */
-  --navy: var(--mantine-color-dark-7);
-  --surface: var(--mantine-color-dark-8);
-  --surface-2: var(--mantine-color-dark-6);
-  --border: var(--mantine-color-dark-5);
-  --border-strong: var(--mantine-color-dark-4);
-  --faint: var(--mantine-color-dark-3);
-  /* secondary text: --grey is under 4.5:1 on the navy */
-  --muted: var(--mantine-color-dark-2);
-  --ink: var(--mantine-color-dark-0);
-  --accent: var(--mantine-color-manovella-6);
-  --accent-ink: var(--mantine-color-manovella-3);
-  --accent-soft: alpha(var(--mantine-color-manovella-6), 0.2);
-  /* the light a landing card catches, and focus */
-  --lilac: var(--mantine-color-manovella-2);
-  --violet-deep: var(--mantine-color-manovella-9);
-  /* borders and quiet decoration, on the home */
-  --grey: #7b6d91;
-  --sans: Geist, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --sans-guide: 'Geist Guide', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --shadow: 0 1px 0 rgb(255 255 255 / 3%), 0 18px 44px rgb(8 5 24 / 55%);
+  /* ground and surfaces, Mantine's dark scale 9 (deepest) to 0 (ink) */
+  --mv-pit: #07060f; /* the footer's floor */
+  --mv-sunken: #0c0a1c; /* the stage, code, wells */
+  --mv-night: #121024; /* the page */
+  --mv-navy: #1f1d39; /* cards */
+  --mv-raise: #2a2750; /* hover, a chosen segment */
+  --mv-line: #3a3558; /* borders */
+  --mv-ink: #f3f0f5;
+  --mv-soft: #d8cfe6;
+  --mv-muted: #b5a9c8;
+  --mv-faint: #9a8eb3;
+  --mv-grey: #7b6d91; /* decoration only: 3.9:1, never text that must be read */
+  /* light */
+  --mv-accent: #8934fa;
+  --mv-accent-press: #7624e6;
+  --mv-lilac: #c9a6ff;
+  --mv-violet-deep: #37027e;
+  --mv-accent-soft: rgb(137 52 250 / 18%);
+  --mv-accent-line: rgb(137 52 250 / 42%);
+  --mv-hair: rgb(201 166 255 / 14%);
+  --mv-hair-strong: rgb(201 166 255 / 28%);
+  --mv-pink: #ff6fb5;
+  --mv-coffee: #fd0;
+  --mv-ok: #5be0a8;
+  --mv-warn: #ffc069;
+  --mv-danger: #ff7a85;
+  --mv-sans: var(--font-geist), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mv-mono: var(--font-geist-mono), ui-monospace, sfmono-regular, menlo, monospace;
+  --mv-gutter: clamp(20px, 5vw, 48px);
+  --mv-max: 1200px;
+  --mv-header: 60px;
+  --mv-shadow-card: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 18px 44px -18px rgb(4 3 14 / 70%);
+  --mv-shadow-stage:
+    0 1px 0 rgb(255 255 255 / 6%) inset, 0 50px 120px -40px rgb(137 52 250 / 55%),
+    0 30px 60px -30px rgb(4 3 14 / 90%);
+
+  /* The site's two springs: the author's other sites' generated block, copied; never edit by
+     hand. f 1.4 Hz, zeta 0.5: a card landing (overshoots 16.3%, settles in 1255 ms). */
+  --mv-spring-duration: 1255ms;
+  --mv-spring: linear(
+    0,
+    0.0244 2.08%,
+    0.0898 4.17%,
+    0.1845 6.25%,
+    0.2982 8.33%,
+    0.4216 10.42%,
+    0.5468 12.5%,
+    0.6676 14.58%,
+    0.7792 16.67%,
+    0.8783 18.75%,
+    0.9628 20.83%,
+    1.0316 22.92%,
+    1.0848 25%,
+    1.1231 27.08%,
+    1.1477 29.17%,
+    1.1603 31.25%,
+    1.1628 33.33%,
+    1.1571 35.42%,
+    1.1452 37.5%,
+    1.1289 39.58%,
+    1.1098 41.67%,
+    1.0896 43.75%,
+    1.0692 45.83%,
+    1.0498 47.92%,
+    1.032 50%,
+    1.0164 52.08%,
+    1.0032 54.17%,
+    0.9926 56.25%,
+    0.9845 58.33%,
+    0.9788 60.42%,
+    0.9753 62.5%,
+    0.9736 64.58%,
+    0.9736 66.67%,
+    0.9748 68.75%,
+    0.9769 70.83%,
+    0.9797 72.92%,
+    0.9828 75%,
+    0.9862 77.08%,
+    0.9895 79.17%,
+    0.9926 81.25%,
+    0.9954 83.33%,
+    0.9979 85.42%,
+    0.9999 87.5%,
+    1.0015 89.58%,
+    1.0028 91.67%,
+    1.0036 93.75%,
+    1.0041 95.83%,
+    1.0043 97.92%,
+    1
+  );
+
+  /* f 1.8 Hz, zeta 0.75: a heading rising (overshoots 2.8%, settles in 651 ms) */
+  --mv-spring-soft-duration: 651ms;
+  --mv-spring-soft: linear(
+    0,
+    0.0109 2.08%,
+    0.0403 4.17%,
+    0.0838 6.25%,
+    0.1375 8.33%,
+    0.1983 10.42%,
+    0.2634 12.5%,
+    0.3306 14.58%,
+    0.398 16.67%,
+    0.4642 18.75%,
+    0.528 20.83%,
+    0.5886 22.92%,
+    0.6454 25%,
+    0.698 27.08%,
+    0.746 29.17%,
+    0.7896 31.25%,
+    0.8286 33.33%,
+    0.8631 35.42%,
+    0.8935 37.5%,
+    0.9198 39.58%,
+    0.9424 41.67%,
+    0.9616 43.75%,
+    0.9776 45.83%,
+    0.9908 47.92%,
+    1.0015 50%,
+    1.01 52.08%,
+    1.0165 54.17%,
+    1.0213 56.25%,
+    1.0247 58.33%,
+    1.0269 60.42%,
+    1.028 62.5%,
+    1.0284 64.58%,
+    1.028 66.67%,
+    1.0272 68.75%,
+    1.026 70.83%,
+    1.0244 72.92%,
+    1.0227 75%,
+    1.0208 77.08%,
+    1.0189 79.17%,
+    1.017 81.25%,
+    1.0151 83.33%,
+    1.0133 85.42%,
+    1.0116 87.5%,
+    1.01 89.58%,
+    1.0085 91.67%,
+    1.0072 93.75%,
+    1.0059 95.83%,
+    1.0048 97.92%,
+    1
+  );
+
+  /* Mantine's light variant in the dark scheme: the lilac on a wash of the accent */
+  --mantine-color-manovella-light-color: #c9a6ff;
+  --mantine-color-manovella-light: rgb(137 52 250 / 18%);
+  --mantine-color-placeholder: #9a8eb3;
 }
 
 html {
-  background-color: var(--navy);
+  background: var(--mv-night);
+  color-scheme: dark;
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
 }
@@ -68,29 +168,30 @@ html {
 
 body {
   background-color: transparent;
-  -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: var(--accent-soft);
+  background: rgb(137 52 250 / 45%);
 }
 
 :focus-visible {
-  outline: 2px solid var(--lilac);
-  outline-offset: 2px;
+  outline: 2px solid var(--mv-lilac);
+  outline-offset: 3px;
 }
 
 kbd {
-  font-family: var(--mono);
-  font-size: 12.5px;
+  font-family: var(--mv-mono);
+  font-size: 11px;
   line-height: 1;
-  display: inline-block;
-  min-width: 1.4em;
-  text-align: center;
-  padding: 4px 7px;
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 1.5px 0 var(--border-strong);
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--mv-navy);
+  border: 1px solid var(--mv-line);
+  box-shadow: 0 1px 0 var(--mv-line);
+  color: var(--mv-muted);
+}
+
+/* An element a link names lands below the fixed header */
+[id] {
+  scroll-margin-top: 84px;
 }

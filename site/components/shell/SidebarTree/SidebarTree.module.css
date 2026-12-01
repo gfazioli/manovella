@@ -1,20 +1,42 @@
 .link {
-  border-radius: var(--mantine-radius-md);
-  padding-block: rem(6px);
-  font-size: var(--mantine-font-size-sm);
-  color: var(--mantine-color-dimmed);
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--mv-muted);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 
-  &:hover {
-    color: var(--mantine-color-text);
+  & [class*='label'] {
+    font-size: 14.5px;
+    line-height: 1.3;
   }
 
+  &:hover {
+    color: var(--mv-ink);
+    background-color: rgb(243 240 245 / 5%);
+  }
+
+  /* The current page: ink on the accent's wash, and the playhead at the sidebar's edge */
   &[data-active] {
-    color: var(--mantine-primary-color-light-color);
-    background-color: var(--mantine-primary-color-light);
-    font-weight: 500;
+    color: var(--mv-ink);
+    background-color: var(--mv-accent-soft);
+    font-weight: 600;
 
     &:hover {
-      background-color: var(--mantine-primary-color-light-hover);
+      background-color: var(--mv-accent-soft);
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: -12px;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: var(--mv-lilac);
+      box-shadow: 0 0 12px var(--mv-accent);
     }
   }
 }
@@ -43,9 +65,14 @@
 }
 
 .label {
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 700;
+  margin: 18px 0 0;
+  padding: 8px 12px;
+  font: 500 11px/1 var(--mv-mono);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--mantine-color-text);
+  color: var(--mv-faint);
+}
+
+nav > .label:first-child {
+  margin-top: 0;
 }

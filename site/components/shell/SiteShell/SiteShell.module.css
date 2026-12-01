@@ -1,45 +1,73 @@
-/* The docs take the guide's face, Geist under a name of its own that a late load does not swap
-   in (theme/global.css) */
-.root {
-  --mantine-font-family: var(--sans-guide);
-  --mantine-font-family-headings: var(--sans-guide);
-  font-family: var(--sans-guide);
-}
-
-/* and the guide's hairlines for the frame's borders: Mantine sets this one per colour scheme, so
-   the rule names the scheme too */
+/* The frame's hairlines: Mantine sets this one per colour scheme, so the rule names the scheme too */
 :global([data-mantine-color-scheme]) .root {
-  --app-shell-border-color: var(--border);
+  --app-shell-border-color: var(--mv-hair);
 }
 
+/* One bar on every page: the ground at 94%, frosted, a hairline under it. Its lower edge fills
+   as the page is scrolled (the page's own playhead), where scroll timelines exist: no script. */
 .header {
-  background-color: alpha(var(--mantine-color-body), 0.85);
+  background-color: rgb(18 16 36 / 94%);
+  backdrop-filter: blur(14px) saturate(150%);
+
+  @supports (animation-timeline: scroll()) {
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: linear-gradient(90deg, var(--mv-accent), var(--mv-lilac));
+      transform-origin: 0 50%;
+      transform: scaleX(0);
+      animation: mv-progress linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+
+@keyframes mv-progress {
+  to {
+    transform: scaleX(1);
+  }
 }
 
 .mobileNav {
-  padding: var(--mantine-spacing-sm);
-  border-bottom: 1px solid var(--mantine-color-default-border);
+  padding: 12px;
+  border-bottom: 1px solid var(--mv-hair);
+}
+
+.mobileIcons {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
 }
 
 .tree {
-  padding: var(--mantine-spacing-sm);
+  padding: 18px 12px 24px;
 }
 
 .navbarFooter {
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-  border-top: 1px solid var(--mantine-color-default-border);
+  padding: 10px 12px;
+  border-top: 1px solid var(--mv-hair);
+}
+
+.version {
+  margin-left: auto;
+  font: 500 11px/1 var(--mv-mono);
+  color: var(--mv-faint);
 }
 
 /* The skip link: above the fixed header, and on screen only while it has focus */
 .skipLink {
   position: fixed;
-  top: var(--mantine-spacing-xs);
-  left: var(--mantine-spacing-xs);
+  top: 8px;
+  left: 8px;
   z-index: 1000;
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
-  border-radius: var(--mantine-radius-sm);
-  background-color: var(--mantine-color-body);
-  color: var(--mantine-color-text);
+  padding: 8px 14px;
+  border-radius: 8px;
+  background-color: var(--mv-accent);
+  color: #fff;
   font-weight: 600;
   transform: translateY(-200%);
 
@@ -54,17 +82,29 @@
   min-height: 100dvh;
 }
 
-/* The guide's sidebar: its own surface, a hairline at its edge.
+/* The docs sidebar, a wash of the sunken ground.
    AppShell only slides a collapsed navbar out of view: hiding it also takes its links out of the
    tab order. Visibility switches at the end of the slide when hiding, at once when showing. */
 .navbar {
-  background-color: var(--surface);
+  background-color: rgb(12 10 28 / 35%);
   transition-property: transform, top, height, visibility;
 }
 
-/* The same below the breakpoint: the phone's navbar, closed, slides off screen and its links
-   would still take the tab key. */
+/* Below the breakpoint it is a drawer over the page: 86% wide at most 320 px, on the page's
+   ground, a scrim over the rest. Closed, it slides off screen and its links would still take the
+   tab key. */
 @mixin smaller-than $mantine-breakpoint-md {
+  .navbar {
+    width: min(86%, 320px);
+    background-color: var(--mv-night);
+    transition-duration: 280ms;
+    transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .navbar:not([data-mobile-collapsed]) {
+    box-shadow: 0 0 0 100vmax rgb(7 6 15 / 66%);
+  }
+
   .navbar[data-mobile-collapsed] {
     visibility: hidden;
   }
