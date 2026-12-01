@@ -596,29 +596,29 @@
     "captions": {
       "type": "enum",
       "label": "Subtitles",
-      "default": "both",
+      "default": "file",
       "options": [
+        {
+          "value": "file",
+          "label": "As a file only",
+          "hint": ".srt + .vtt: on request, and in other languages"
+        },
+        {
+          "value": "burned",
+          "label": "In the film only",
+          "hint": "always on: for a feed watched muted"
+        },
         {
           "value": "both",
           "label": "In the film and as a file",
           "hint": "on the frame, and .srt + .vtt beside it"
         },
         {
-          "value": "burned",
-          "label": "In the film only",
-          "hint": "always on, wherever it plays"
-        },
-        {
-          "value": "file",
-          "label": "As a file only",
-          "hint": ".srt + .vtt: the player turns them on"
-        },
-        {
           "value": "none",
           "label": "No subtitles"
         }
       ],
-      "description": "Made from the same sentences the voice says, timed on it."
+      "description": "Made from the same sentences the voice says, timed on it. As files by default: YouTube or a player shows them when the viewer turns them on (burned-in ones never turn off, and double the player’s own), and a translation is one more file. Burned in only for a platform watched muted (Instagram, TikTok), as a version of its own."
     }
   },
   "recipes": [
@@ -786,7 +786,6 @@
         "fps": 30,
         "tone": "swiss",
         "voicePreset": "lesson",
-        "captions": "both",
         "motion": {
           "text": "rise",
           "transition": "fade",

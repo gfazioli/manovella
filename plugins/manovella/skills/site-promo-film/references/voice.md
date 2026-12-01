@@ -14,7 +14,7 @@ voice sets the clock**.
 model, Chatterbox for a tutorial and Orpheus "leah" for a promo that speaks (step 2). **For a film in
 Italian**: Qwen3's `vivian` (`"mlx": { "model": "qwen3" }` and the story's `"lang": "it-IT"`), heard first on
 one passage against Kokoro's `if_sara`, Chatterbox's multilingual model and Mistral's Voxtral (Kokoro came
-last), with a `"direction"` on a step where the line wants a colour of its own (below). Off an Apple Silicon
+last), with one `"direction"` for the whole story, kept to pace and mood (below). Off an Apple Silicon
 Mac Qwen3 does not run: on Linux and Windows Kokoro's `if_sara` (`"mlx": { "model": "kokoro", "voice": "if_sara" }`), on an
 Intel Mac (no voice model runs there) a Mac voice in Italian or recordings. A Mac voice
 (`voice: 'mac'`) is for any other language the models were not tried in, or for the user who asks for one
@@ -47,10 +47,14 @@ in words: for an English film, never propose one and never name one to download.
    `--setup kokoro` installs the packages it needs (about 160 MB); a Python made before it lacks them.
    Qwen3 (4.5 GB, Apache 2.0, MLX only) was heard in Italian (`vivian`, `serena`, `ryan`) and speaks ten
    languages, told by the story's `"lang"` (`"it-IT"`; none: it guesses from the text). It has no tone:
-   a step's **`"direction"`** says, in English words, how that line is read ("Amused, dry irony,
-   unhurried"; "Playfully imitating a mannered gentleman" for a quote), and `"direction"` in `"mlx"` is
-   every other step's. The same voice, another colour: what one narrator reading a quote in character
-   needs, never a second voice. A direction is part of the take: another one says the line again.
+   **`"direction"`** in `"mlx"` says, in English words, how the story is read ("Amused, dry irony,
+   unhurried"), and a step's own replaces it for that line. **Keep a direction to pace and mood**:
+   one that acts or imitates moves the voice far enough to sound like another speaker. Measured on
+   a 5:20 film in Italian (33 lines, `serena`), lines directed "Comic timing, savouring the
+   revenge", "gently mocking the pompous host", "theatrical", "like a self-important host" and
+   "tender" sat +37 %, +28 %, +18 %, +15 % and −21 % off the film's median pitch (231 Hz), and
+   were heard as another voice. So one narrator gets one direction in `"mlx"`, and a step's own is
+   heard against its neighbours. A direction is part of the take: another one says the line again.
    **`"design"`** in `"mlx"` describes the voice instead of naming one ("A warm Italian female narrator
    in her forties, clear and soft, gently ironic"; `--setup qwen3-design`, another 4.5 GB): the voice
    is made again from the words at every line, so a long story is heard through before it is kept.
@@ -119,11 +123,15 @@ in words: for an English film, never propose one and never name one to download.
    (a tutorial made from a release film's page): the beats the lesson does not have became `NEVER`, the changes
    the app already has `DONE`, and four blocks marked THE LESSON (the times, the camera, the keys,
    the cursor) are all the next tutorial rewrites. `clickcheck.mjs` holds as for a release film.
-4. **Subtitles**: `captions: 'both'` or `'burned'` → `over: (g, t) => FILM.captions(g, t,
-   NARRATION.cues)` on the timeline, in the brief's text face; `'both'` or `'file'` → the `.srt` and
-   `.vtt` are delivered beside the film, and the `.srt` goes into the mp4 as a track the player can
-   turn on: `ffmpeg -i film.mp4 -i captions.srt -map 0 -map 1 -c copy -c:s mov_text
-   -metadata:s:s:0 language=<the voice's> out.mp4`.
+4. **Subtitles**: `captions: 'file'`, the default, or `'both'` → the `.srt` and `.vtt` are
+   delivered beside the film, and the `.srt` goes into the mp4 as a track the player can turn on:
+   `ffmpeg -i film.mp4 -i captions.srt -map 0 -map 1 -c copy -c:s mov_text -metadata:s:s:0
+   language=<the voice's> out.mp4`. Files are the default because burned-in subtitles never turn
+   off and, on YouTube or a YouTube embed, double the player's own; files are shown on request,
+   and a translation is one more pair, `<name>.<lang>.srt` and `.vtt`. `'burned'` or `'both'`, only
+   when asked, for a platform watched muted (Instagram, TikTok) → `over: (g, t) => FILM.captions(g,
+   t, NARRATION.cues)` on the timeline, in the brief's text face; a film that goes to YouTube too
+   gets that cut as a version of its own.
 5. **Render** with `AUDIO=narration.wav AUDIO_LUFS=-16` (speech sits a little under music's -14);
    the beat check says the track has no beat, which is right. Music under a voice is mixed in
    before, by `mix.mjs` (*A film that speaks*, step 4), as far under as the brief's `musicMix`

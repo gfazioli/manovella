@@ -353,7 +353,8 @@ takes it from the voice's first letter (`i` Italian, `a` American English), or f
 no sampling temperature, so a tone changes nothing for it. Qwen3 (`"model": "qwen3"`, 4.5 GB, Apple Silicon
 only) is the voice for a film in Italian: its voice "vivian" unless `"voice"` names another of its nine ("serena" and "ryan" were heard in Italian too), heard first
 of every model on one Italian passage; it is told its language by the story's `"lang"` (`"it-IT"`), has no tone
-either, and takes instead a step's `"direction"` in words ("Amused, dry irony, unhurried"), or `"design"` in
+either, and takes instead a `"direction"` in words ("Amused, dry irony, unhurried"; one for the story, kept to
+pace and mood: one that acts or imitates can sound like another speaker), or `"design"` in
 `"mlx"` for a voice described rather than named (its VoiceDesign model, `--setup qwen3-design`). A story with `"mlx": { "model", "voice", "tempo", "level",
 "seed" }` is told by `voice.mjs`, which says each step, trims, paces and levels it (to -18 dB mean,
 the mean `say` has, with a limiter at -1 dB), then calls `narrate.mjs`; `narrate.mjs` alone stops on

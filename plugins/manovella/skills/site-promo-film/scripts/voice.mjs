@@ -62,12 +62,14 @@
 //                   "vivian" unless "voice" names another of its nine. THE ITALIAN VOICE: heard against
 //                   Kokoro's if_sara, Chatterbox's multilingual model and Mistral's Voxtral on one passage,
 //                   vivian came first with the voice designed below (Kokoro last). It speaks ten languages
-//                   (QWEN_LANG), told by "lang"; none: it guesses from the text. A step's "direction" says
-//                   how that line is read, in words ("Amused, dry irony, unhurried"): the same voice,
-//                   another colour, which is what a quote read in a mannered voice needs. A direction is
-//                   part of the take. It has a temperature but no tones measured, so a tone changes
-//                   nothing and is said to; it makes none of the [sounds]. The same seed gave the same
-//                   file to the byte twice; seeds vary a line's length by up to half (1.84 to 2.72 s).
+//                   (QWEN_LANG), told by "lang"; none: it guesses from the text. "direction" in "mlx" says
+//                   how the story is read, in words ("Amused, dry irony, unhurried"), and a step's own
+//                   replaces it for that line. Keep it to pace and mood: one that acts or imitates was
+//                   heard as another speaker, up to 37 % off the film's median pitch (references/voice.md),
+//                   so one narrator gets one direction, the story's. A direction is part of the take. It
+//                   has a temperature but no tones measured, so a tone changes nothing and is said to; it
+//                   makes none of the [sounds]. The same seed gave the same file to the byte twice; seeds
+//                   vary a line's length by up to half (1.84 to 2.72 s).
 //                   A number in digits may come out another (a year did): write it as it is said.
 //     "design"      in "mlx" with "qwen3": the voice described in words instead ("A warm Italian female
 //                   narrator in her forties, clear and soft, gently ironic"), said by

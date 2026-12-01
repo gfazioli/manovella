@@ -1543,8 +1543,12 @@
   }
   function aboutVoice() {
     const voiced = S.voice !== 'none', p = activePreset();
+    // subtitles as files (the default) leave the frame clean: a player shows them on request, never doubled over its own
+    const subs = S.captions === 'burned' || S.captions === 'both' ? 'The subtitles on the stage are where the film’s go: the stage’s own three lines stand in for the film’s'
+      : S.captions === 'file' ? 'No subtitles on the frame: they go beside the film as files, which YouTube or a player shows when the viewer turns them on, in other languages too'
+      : 'No subtitles on the frame';
     about(voiced ? `Told by ${voiceName()}` : 'No voice',
-      voiced ? `${S.captions === 'none' || S.captions === 'file' ? 'No subtitles on the frame' : 'The subtitles on the stage are where the film’s go'}: the stage’s own three lines stand in for the film’s, which Claude writes${S.voiceScript.trim() ? ' from yours' : ''} and shows you before anything is said.` : 'Nothing is said: the type and the pictures tell it. A voice can be added to any film, a promo included: a preset sets one at once.',
+      voiced ? `${subs}. Claude writes the film’s lines${S.voiceScript.trim() ? ' from yours' : ''} and shows them to you before anything is said.` : 'Nothing is said: the type and the pictures tell it. A voice can be added to any film, a promo included: a preset sets one at once.',
       voiced && p ? h('p', { class: 'note' }, `${p.label}: ${p.about}`) : null);
   }
 

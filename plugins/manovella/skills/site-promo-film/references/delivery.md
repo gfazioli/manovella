@@ -19,7 +19,7 @@ cleaned up without losing the film. So there are two folders:
   for frames ≠ fps × duration or tags that are not BT.709. A video with chapters gets
   `<name>-chapters.txt` beside it, the list a YouTube description wants.
 - **Subtitles** (`.srt`, `.vtt`) and other text files (`.txt`) are copied byte for byte, no optimising and
-  no probing; name them like the film (`<name>.srt`, `<name>-fr.vtt`).
+  no probing; name them like the film, a translation with its language (`<name>.srt`, `<name>.fr.vtt`).
 - **Covers** go through ImageOptim when `/Applications/ImageOptim.app` is installed (an optional
   step: without it the copy is delivered as rendered): the delivered copy is
   optimised, the work folder's stays as rendered, and each pair is compared: same size, SSIM
@@ -67,6 +67,9 @@ cleaned up without losing the film. So there are two folders:
     count, and a tag with a space counts two more for its implied quotes. YouTube says tags play a
     minimal role in discovery, so keep them few and true rather than many.
   - No `<` or `>` anywhere: YouTube refuses them as invalid characters.
+- **A film that speaks goes up with its subtitles as files**: `<name>.srt` in YouTube Studio's
+  *Subtitles* (upload a file, with timing), and one more file a language (`<name>.<lang>.srt`). The
+  picture carries none: burned-in subtitles never turn off and double the player's own.
 
 ## The work folder to the Trash
 
