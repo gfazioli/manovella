@@ -1,0 +1,200 @@
+/* The guide's own pieces, as its hand-written pages drew them (the old guide/style.css): the
+   lead, a still in its frame, the tables, the release notes. Colours from theme/global.css. */
+
+.lead {
+  font-size: 18px;
+  color: var(--muted);
+  margin: 0 0 34px;
+  max-width: 62ch;
+  line-height: 1.65;
+}
+
+/* ---- a still in its frame; a click opens it full size (PictureViewer) */
+.shot {
+  margin: 0 0 12px;
+}
+
+.frame {
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0c0a1c;
+  box-shadow: var(--shadow);
+
+  & img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  &[data-zoomable] {
+    cursor: zoom-in;
+  }
+
+  &[data-zoomable]:focus-visible {
+    outline: 2px solid var(--lilac);
+    outline-offset: 3px;
+  }
+}
+
+.caption {
+  font-size: 13px;
+  color: var(--faint);
+  margin: 10px 2px 30px;
+
+  & p {
+    margin: 0;
+    font-size: inherit;
+    color: inherit;
+    line-height: 1.6;
+  }
+}
+
+/* ---- tables: the first column is a key, kept on one line (TableKind.tsx) */
+.tableWrap {
+  overflow-x: auto;
+  margin: 0 0 22px;
+}
+
+.keys {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.65;
+
+  & th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
+    font-weight: 500;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border-strong);
+  }
+
+  & td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  & td:first-child {
+    width: 150px;
+    white-space: nowrap;
+  }
+
+  & tr:last-child td {
+    border-bottom: 0;
+  }
+
+  & code {
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 560px) {
+    & td:first-child {
+      white-space: normal;
+      width: auto;
+    }
+  }
+}
+
+.tableKind {
+  &[data-table='asks'] .keys td:first-child {
+    width: 45%;
+    white-space: normal;
+  }
+
+  &[data-table='plain'] .keys td:first-child {
+    width: auto;
+    white-space: normal;
+  }
+}
+
+/* ---- release notes */
+.rel {
+  margin: 0 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  scroll-margin-top: calc(var(--app-shell-header-height, 0px) + var(--mantine-spacing-md));
+
+  &[data-latest] {
+    border-color: var(--border-strong);
+
+    & > .relHead {
+      padding: 16px 18px 0;
+    }
+  }
+
+  & > summary {
+    cursor: pointer;
+    padding: 14px 18px;
+    list-style: none;
+    border-radius: 12px;
+    transition: background 0.15s ease;
+  }
+
+  & > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  & > summary:hover {
+    background: var(--surface-2);
+  }
+
+  & > summary .relHead::before {
+    content: '\25B8';
+    color: var(--faint);
+    margin-right: 4px;
+    transition: transform 0.15s ease;
+    display: inline-block;
+  }
+
+  &[open] > summary .relHead::before {
+    transform: rotate(90deg);
+  }
+}
+
+.relHead {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.relVer {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--accent-ink);
+}
+
+.relName {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.relDate {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.relBody {
+  padding: 2px 18px 6px;
+
+  & > *:first-child {
+    margin-top: 12px;
+  }
+
+  & p,
+  & li {
+    font-size: 15px;
+    line-height: 1.75;
+  }
+}

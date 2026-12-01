@@ -1,7 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "node scripts/site.mjs build _site",
-  "outputDirectory": "_site",
-  "trailingSlash": true
+  "installCommand": "cd site && yarn install --immutable",
+  "buildCommand": "cd site && yarn build",
+  "outputDirectory": "site/out",
+  "trailingSlash": true,
+  "redirects": [
+    { "source": "/guide", "destination": "/docs/", "statusCode": 301 },
+    { "source": "/guide/", "destination": "/docs/", "statusCode": 301 },
+    { "source": "/guide/index.html", "destination": "/docs/", "statusCode": 301 },
+    { "source": "/guide/:page.html", "destination": "/docs/:page/", "statusCode": 301 }
+  ]
 }
