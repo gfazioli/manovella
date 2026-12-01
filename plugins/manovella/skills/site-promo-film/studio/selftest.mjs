@@ -859,15 +859,12 @@ const rel = await wizard('release', async ({ page, idle }) => {
     `release: the same two cards, the formats' in its place and saying it holds no choice, the device's open to one (${await deckIds(page)}: ${await foldSum(page, 'formats')})`);
   await openFold(page, 'device'); await page.click('.dpanel .card:has(.lbl:text-is("iPad"))'); await page.mouse.move(700, 40); await idle();
   check(await foldSum(page, 'device') === 'iPad · the product’s own layout on it, tapped' && (await page.textContent('#steps li[data-step=format] .v')).trim() === 'What\'s new · iPad', `release: a release film chooses its device too (${await foldSum(page, 'device')})`);
-  for (let i = 0; i < 5; i++) { await page.click('#next'); await idle(); } // look, type, motion, music, voice
-  await openFold(page, 'preset'); await page.click('.presets .vcard:has(.vn:text-is("Recap")) .pick'); await idle(); // a voice, its subtitles left alone
-  for (let i = 0; i < 3; i++) { await page.click('#next'); await idle(); } // output, review, create
+  for (let i = 0; i < 8; i++) { await page.click('#next'); await idle(); } // look, type, motion, music, voice, output, review, create
 });
 check(rel.kind === 'release' && rel.release?.tag === 'v9.8.7' && rel.duration === 0, 'release: kind, tag, length from the changes');
 check(rel.frame === 'ipad' && JSON.stringify(rel.formats) === '["whatsnew"]', `release: its device in the brief, beside its one format (${rel.frame})`);
 check(/-9\.8\.7-whats-new$/.test(rel.name || ''), `release: named <product>-<version>-whats-new (${rel.name})`);
 check(rel.motion?.transition === 'window' && rel.motion?.shutter === 360 && rel.type === null && rel.backdrop === null, 'release: the recipe\'s cut, the brand\'s own type, no picture');
-check(rel.voice?.kind === 'model' && rel.voice?.captions === 'file', `release: a fresh brief that speaks, its subtitles never touched, has them as files, the default (${JSON.stringify(rel.voice?.captions)})`);
 
 // ---------------------------------------------------------------- a website, with the keyboard
 const web = await wizard('website', async ({ page, idle, shot }) => {
@@ -1164,6 +1161,17 @@ const model = await wizard('tutorial-model', async ({ page, idle }) => {
 });
 const MV = model.voice || {};
 check(MV.kind === 'model' && MV.model === 'chatterbox' && MV.speaker === null && MV.tempo === 0.88 && MV.tone === 'warm' && MV.human === 'clean' && MV.lang === 'en-US' && MV.name === null && MV.rate === null && MV.captions === 'file', `tutorial: left as it opens, the brief is a voice model's, read as the lesson voice always was, its subtitles as files (${JSON.stringify(MV)})`);
+
+// a promo given a voice, its subtitles never touched: a fresh brief's are files, the default (the release stays silent, checked below)
+const spoken = await wizard('promo-spoken', async ({ page, idle }) => {
+  await page.click('.card:has(.lbl:text-is("Promo loop"))'); await idle();
+  await page.click('#next'); await pickProduct(page);
+  await page.click('#steps li[data-step=voice] button'); await idle();
+  await openFold(page, 'preset'); await page.click('.presets .vcard:has(.vn:text-is("Promo")) .pick'); await idle();
+  await page.click('#steps li[data-step=review] button'); await idle(); await page.waitForTimeout(600);
+  await page.click('#next');
+});
+check(spoken.voice?.kind === 'model' && spoken.voice?.captions === 'file', `promo: a fresh brief that speaks has its subtitles as files (${JSON.stringify(spoken.voice?.captions)})`);
 
 // Sara chosen in the voice step: the brief names Kokoro, her voice, her language, and no tone
 const kokoro = await wizard('tutorial-kokoro', async ({ page, idle }) => {
