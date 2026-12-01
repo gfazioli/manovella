@@ -60,4 +60,11 @@ describe('SidebarTree', () => {
     rerender(<SidebarTree tree={tree} />);
     expect(document.querySelector('a[href="/docs"]')).toHaveAttribute('data-prefetch', 'undefined');
   });
+
+  it('tells assistive technology which page is the current one', () => {
+    render(<SidebarTree tree={tree} />);
+    const current = document.querySelectorAll('a[aria-current="page"]');
+    expect(current).toHaveLength(1);
+    expect(current[0]).toHaveAttribute('data-active');
+  });
 });
