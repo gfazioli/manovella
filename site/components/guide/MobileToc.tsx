@@ -14,6 +14,9 @@ interface Entry {
  * Under 1100 px the contents column goes, and the page's headings are a folded "On this page"
  * under the lead. The headings the column lists (`DocsToc`), read from the rendered page; kept out of the search
  * index.
+ *
+ * The fold is in the served HTML, closed, so hydration only fills its list and moves nothing.
+ * On a page with no headings CSS hides it (guide.module.css), on the same rule as `SELECTOR`.
  */
 export function MobileToc() {
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -26,9 +29,6 @@ export function MobileToc() {
       }))
     );
   }, []);
-  if (entries.length === 0) {
-    return null;
-  }
   return (
     <details className={classes.mobileToc} data-pagefind-ignore>
       <summary>On this page</summary>

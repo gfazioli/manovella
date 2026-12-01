@@ -22,8 +22,8 @@ import { theme } from '../theme';
 
 /*
  * The site's two faces, the kit's own variable files (copied by scripts/engine.mjs), self-hosted
- * by next/font: its size-adjusted fallback keeps the swap from moving the page. Geist is preloaded
- * (the h1 is the home's LCP candidate); the mono is not.
+ * by next/font: Geist's size-adjusted fallback keeps its swap from moving the page. Geist is
+ * preloaded (the h1 is the home's LCP candidate); the mono is not.
  */
 const geist = localFont({
   src: '../fonts/geist/geist-100-900-latin.woff2',
@@ -39,6 +39,9 @@ const geistMono = localFont({
   display: 'swap',
   variable: '--font-geist-mono',
   preload: false,
+  // No size-adjusted Arial: a proportional stand-in moved every mono label sideways at the swap.
+  // A monospace one has the face's own advance, so the swap moves nothing.
+  adjustFontFallback: false,
   fallback: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
 });
 
