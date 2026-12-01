@@ -95,5 +95,4 @@ export const IconFile = stroked(
     <path d="M14 3v5h5" />
   </>
 );
-export const IconExpand = stroked(<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />);
 export const IconPlay = filled('M8 5v14l11-7z');

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useSelectedLayoutSegment } from 'next/navigation';
-import { IconBrandDiscord, IconBrandGithub } from '@tabler/icons-react';
 import {
   ActionIcon,
   AppShell,
@@ -18,6 +17,7 @@ import {
 import { useDisclosure, useHotkeys, useMediaQuery } from '@mantine/hooks';
 import config, { VERSION } from '@/config';
 import { DOCS_SEGMENT } from '@/lib/docs/routes';
+import { IconDiscord, IconGithub } from '../../Icons/Icons';
 import { isMenu, type DocsNode, type TopNavEntry } from '@/lib/docs/types';
 import { HeaderIcons, MantineNavBar, NAVBAR_ID } from '../../MantineNavBar/MantineNavBar';
 import { SidebarToggle } from '../SidebarToggle/SidebarToggle';
@@ -277,7 +277,7 @@ export function SiteShell({ tree, nav, docsFooter, siteFooter, children }: SiteS
                 size={36}
                 aria-label="Manovella on GitHub"
               >
-                <IconBrandGithub size={19} stroke={1.5} />
+                <IconGithub width={19} height={19} />
               </ActionIcon>
             </Tooltip>
             <Tooltip label="Discord">
@@ -291,7 +291,7 @@ export function SiteShell({ tree, nav, docsFooter, siteFooter, children }: SiteS
                 size={36}
                 aria-label={config.links.discordLabel}
               >
-                <IconBrandDiscord size={19} stroke={1.5} />
+                <IconDiscord width={19} height={19} />
               </ActionIcon>
             </Tooltip>
             {VERSION && <span className={classes.version}>v{VERSION}</span>}

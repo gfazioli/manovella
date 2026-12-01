@@ -1,10 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { depthOf, SELECTOR, valueOf } from '@/components/shell/DocsToc/DocsToc';
 import classes from './guide.module.css';
-
-/** The same headings the contents column lists (`DocsToc`) */
-const SELECTOR = '[data-docs-article] :is(h2, h3)[id], [data-docs-article] [data-toc-entry][id]';
 
 interface Entry {
   id: string;
@@ -14,7 +12,7 @@ interface Entry {
 
 /**
  * Under 1100 px the contents column goes, and the page's headings are a folded "On this page"
- * under the lead. Read from the rendered page, as the column reads them; kept out of the search
+ * under the lead. The headings the column lists (`DocsToc`), read from the rendered page; kept out of the search
  * index.
  */
 export function MobileToc() {
@@ -23,8 +21,8 @@ export function MobileToc() {
     setEntries(
       [...document.querySelectorAll<HTMLElement>(SELECTOR)].map((el) => ({
         id: el.id,
-        value: el.dataset.tocValue ?? el.textContent ?? '',
-        depth: Number(el.dataset.tocDepth ?? el.tagName.slice(1)),
+        value: valueOf(el),
+        depth: depthOf(el),
       }))
     );
   }, []);

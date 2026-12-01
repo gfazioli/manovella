@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef } from 'react';
+import { useState } from 'react';
+import { IconPlay } from '@/components/Icons/Icons';
 import { Chapter } from './Chapter';
 
 const VIDEO = 'https://www.youtube.com/watch?v=sasFqM4CEtg';
@@ -13,22 +14,13 @@ const VIDEO = 'https://www.youtube.com/watch?v=sasFqM4CEtg';
  * meant for a new tab or window stays the link's.
  */
 export function LaunchFilm() {
-  const link = useRef<HTMLAnchorElement>(null);
+  const [playing, setPlaying] = useState(false);
   const play = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
     }
     event.preventDefault();
-    const film = link.current!;
-    const player = document.createElement('iframe');
-    player.src = `https://www.youtube-nocookie.com/embed/${new URL(VIDEO).searchParams.get('v')}?autoplay=1&rel=0&playsinline=1`;
-    player.title = 'Manovella: the launch film, from YouTube';
-    player.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    player.allowFullscreen = true;
-    player.referrerPolicy = 'strict-origin-when-cross-origin'; // YouTube refuses an embed that names no site
-    player.className = 'film film-player';
-    film.replaceWith(player);
-    player.focus();
+    setPlaying(true);
   };
 
   return (
@@ -58,35 +50,45 @@ export function LaunchFilm() {
             .
           </p>
         </div>
-        <a
-          ref={link}
-          className="film"
-          data-reveal="lift"
-          href={VIDEO}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Play the launch film, 0:59, from YouTube"
-          onClick={play}
-        >
-          <img
-            src="/film-poster-800.jpg"
-            srcSet="/film-poster-800.jpg 800w, /film-poster.jpg 1600w"
-            sizes="(min-width: 992px) 680px, 92vw"
-            width={1600}
-            height={900}
-            loading="lazy"
-            decoding="async"
-            alt='A frame of the launch film: the headline "Every choice moves on the real engine, in your colour, on your device." beside the Studio&apos;s Which look? step, with the aurora look chosen'
+        {playing ? (
+          <iframe
+            className="film film-player"
+            src={`https://www.youtube-nocookie.com/embed/${new URL(VIDEO).searchParams.get('v')}?autoplay=1&rel=0&playsinline=1`}
+            title="Manovella: the launch film, from YouTube"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            // YouTube refuses an embed that names no site
+            referrerPolicy="strict-origin-when-cross-origin"
+            ref={(frame) => frame?.focus()}
           />
-          <span className="film-play" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width={30} height={30}>
-              <path d="M8 5v14l11-7z" />
-            </svg>
-          </span>
-          <span className="film-len" aria-hidden="true">
-            0:59
-          </span>
-        </a>
+        ) : (
+          <a
+            className="film"
+            data-reveal="lift"
+            href={VIDEO}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Play the launch film, 0:59, from YouTube"
+            onClick={play}
+          >
+            <img
+              src="/film-poster-800.jpg"
+              srcSet="/film-poster-800.jpg 800w, /film-poster.jpg 1600w"
+              sizes="(min-width: 992px) 680px, 92vw"
+              width={1600}
+              height={900}
+              loading="lazy"
+              decoding="async"
+              alt='A frame of the launch film: the headline "Every choice moves on the real engine, in your colour, on your device." beside the Studio&apos;s Which look? step, with the aurora look chosen'
+            />
+            <span className="film-play" aria-hidden="true">
+              <IconPlay width={30} height={30} />
+            </span>
+            <span className="film-len" aria-hidden="true">
+              0:59
+            </span>
+          </a>
+        )}
       </div>
     </section>
   );
