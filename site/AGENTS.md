@@ -18,7 +18,7 @@ Yarn 4 runs no `pre…` script: each command names `scripts/engine.mjs` itself.
 - `app/`: the root layout (the faces, the theme, the frame), the home (`page.tsx`), every docs page
   (`docs/[[...slug]]`), the 404, the sitemap. `app/_meta.tsx` is the header's links.
 - `content/`: the guide, one `.mdx` a page, served at `/docs/<file>/` (`index` at `/docs/`);
-  `content/_meta.ts` orders the sidebar and the previous / next links, in its three groups. Legal
+  `content/_meta.tsx` orders the sidebar and the previous / next links, in its three groups. Legal
   and Privacy are pages without a place in the sidebar.
 - `components/Home/`: the home, a component a section, on the approved design (the Fable
   prototype): `Hero` with `LivePlayer` (the engine, live), `LaunchFilm`, `Features`, `Studio`,

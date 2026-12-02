@@ -64,15 +64,42 @@
   border-left: rem(1px) solid var(--mantine-color-default-border);
 }
 
+/* A group's label: mono caps in the soft ink, its icon in the lilac, a hairline that fades out */
 .label {
-  margin: 18px 0 0;
-  padding: 8px 12px;
-  font: 500 11px/1 var(--mv-mono);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 2px;
+  padding: 10px 12px 8px;
+  font: 600 11px/1 var(--mv-mono);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--mv-faint);
+  color: var(--mv-soft);
+
+  &::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    margin-left: 2px;
+    background: linear-gradient(90deg, var(--mv-hair-strong), transparent);
+  }
 }
 
-nav > .label:first-child {
+/* The icon comes from `_meta` bare: its size and line are set here, over Tabler's attributes */
+.labelIcon {
+  display: flex;
+  flex: none;
+  color: var(--mv-lilac);
+
+  & svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+    stroke-width: 1.75;
+  }
+}
+
+/* The first label sits under the tree's own padding */
+.group:first-child > .label {
   margin-top: 0;
 }

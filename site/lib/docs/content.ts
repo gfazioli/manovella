@@ -87,7 +87,7 @@ async function readFolder(
     const item = items.get(key);
 
     if (options.type === 'separator') {
-      nodes.push({ kind: 'separator', key, title: metaTitle });
+      nodes.push({ kind: 'separator', key, title: metaTitle, icon: options.icon });
       continue;
     }
     if (!item) {
