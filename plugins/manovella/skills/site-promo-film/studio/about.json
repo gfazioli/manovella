@@ -11,7 +11,7 @@
     { "title": "Legal notice", "icon": "doc", "url": "https://manovella.mov/guide/legal.html" },
     { "title": "Privacy policy", "icon": "hand", "url": "https://manovella.mov/guide/privacy.html" }
   ],
-  "sponsors": ["kastov", "guimazza"],
+  "sponsors": ["kastov", "guimazza", "stid"],
   "sponsorUrl": "https://github.com/sponsors/gfazioli",
   "donateUrl": "https://donate.stripe.com/fZu4gy4Tn3b1dgudGx0co00",
   "apps": [
