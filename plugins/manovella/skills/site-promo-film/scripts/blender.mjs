@@ -57,8 +57,8 @@
 //                                     model made a stage here casts no shadow on the ground; on Linux it
 //                                     needs a GPU and a display or EGL
 //
-// Cool, like render.mjs: a third of the cores (THREADS=n for another count), macOS's utility QoS
-// (QOS=background | default), below-normal priority elsewhere, and the same thermal governor: the die
+// Cool: a third of the cores (THREADS=n for another count), macOS's utility QoS
+// (QOS=background | default), below-normal priority elsewhere, and render.mjs's thermal governor: the die
 // is read every 2 s (thermo.swift beside this file) and above TEMP_MAX (80 °C; 0 turns it off) Blender
 // waits between frames until it is 8 °C cooler. One render at a time, as for a film.
 //

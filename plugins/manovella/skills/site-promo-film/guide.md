@@ -23,7 +23,7 @@ the user asking for a film: a film is made only when it is asked for.
   list for a long film, in a folder of its own in the work folder (`~/Downloads` unless Settings says otherwise), ready to move. Everything made
   along the way stays in a `-work` folder beside it, and goes to the Trash once the film is out.
 - The steps, each one waiting for the user: brief → three storyboards → a contact sheet of stills →
-  the render → the delivery. The render runs cool, so a 30 s film takes about 5–15 minutes.
+  the render → the delivery. The chip's heat paces the render, so a 30 s film takes about 5–15 minutes.
 
 ## 2 — Requests that work
 

@@ -279,13 +279,13 @@ export function Features() {
             <span className="fl" style={{ right: 14, top: 'calc(31.8% - 18px)' }}>
               80 °C: workers held
             </span>
-            <span className="cap">utility QoS · a third of the cores</span>
+            <span className="cap">workers set by the chip’s heat</span>
           </div>
           <h3>On your machine, and cool</h3>
           <p>
-            No upload, no render farm: every frame is drawn and encoded on your own machine. On a
-            Mac a render runs in the <code>utility</code> QoS class on a third of the cores, and a
-            governor holds the workers when the chip passes 80&nbsp;°C.
+            No upload, no render farm: every frame is drawn and encoded on your own machine. A
+            render starts on a third of the cores, adds workers while the chip stays cool and sheds
+            them as it nears 80&nbsp;°C, where a governor holds them all.
           </p>
         </article>
         <article className="tile s5 spread" data-reveal>
