@@ -49,7 +49,8 @@ Yarn 4 runs no `pre…` script: each command names `scripts/engine.mjs` itself.
   one release of `releases.mdx` (`latest` on the newest), each an entry of the table of contents.
 - A table's first column is a key, on one line, at most 48 characters (the build fails over it);
   `<AsksTable>` around a table whose first column is a sentence, `<PlainTable>` around one with no
-  key column.
+  key column, `<CompareTable>` around a comparison (Manovella's column, the second, stands out; its
+  verdicts are `<Yes />`, `<Part />`, `<No />`, coloured).
 - `/img/<file>` is a still of the engine, copied from the kit's `docs/`: never add one here.
 
 ## What the build does (`scripts/engine.mjs`, `next.config.mjs`)

@@ -3,9 +3,10 @@ import { Callout } from '@/components/docs';
 import { mdxElements } from '@/components/docs/MdxElements/MdxElements';
 import { FilmLoop } from '@/components/FilmLoop/FilmLoop';
 import { Lead } from '@/components/guide/Lead';
+import { No, Part, Yes } from '@/components/guide/Mark';
 import { Release } from '@/components/guide/Release';
 import { Shot } from '@/components/guide/Shot';
-import { AsksTable, PlainTable } from '@/components/guide/TableKind';
+import { AsksTable, CompareTable, PlainTable } from '@/components/guide/TableKind';
 
 /**
  * Required by `@next/mdx` in the App Router: the components every MDX page renders its HTML
@@ -21,7 +22,11 @@ export function useMDXComponents(components?: MDXComponents): MDXComponents {
     Release,
     Shot,
     AsksTable,
+    CompareTable,
     PlainTable,
+    Yes,
+    Part,
+    No,
     ...components,
   };
 }
