@@ -16,7 +16,7 @@
   height: 38px;
   padding: 0 8px 0 14px;
   border-bottom: 1px solid var(--mv-hair);
-  background: rgb(31 29 57 / 50%);
+  background: var(--mv-card);
   font: 500 11.5px/1 var(--mv-mono);
   color: var(--mv-faint);
 

@@ -91,7 +91,7 @@
   padding: 14px 18px;
   border: 1px solid var(--mv-line);
   border-radius: 12px;
-  background: rgb(31 29 57 / 50%);
+  background: var(--mv-card);
   color: var(--mv-ink);
   text-decoration: none;
   transition: border-color 0.15s;
