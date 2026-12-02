@@ -4,6 +4,7 @@ import { mdxElements } from '@/components/docs/MdxElements/MdxElements';
 import { FilmLoop } from '@/components/FilmLoop/FilmLoop';
 import { Lead } from '@/components/guide/Lead';
 import { No, Part, Yes } from '@/components/guide/Mark';
+import { Pick, Picks } from '@/components/guide/Picks';
 import { Release } from '@/components/guide/Release';
 import { Shot } from '@/components/guide/Shot';
 import { AsksTable, CompareTable, PlainTable } from '@/components/guide/TableKind';
@@ -24,6 +25,8 @@ export function useMDXComponents(components?: MDXComponents): MDXComponents {
     AsksTable,
     CompareTable,
     PlainTable,
+    Picks,
+    Pick,
     Yes,
     Part,
     No,

@@ -15,7 +15,7 @@
   margin: 18px 0 0;
   border: 1px solid var(--mv-line);
   border-radius: 12px;
-  background: rgb(31 29 57 / 50%);
+  background: var(--mv-card);
 
   @media (max-width: 1100px) {
     display: block;
@@ -235,7 +235,7 @@
   margin: 0 0 14px;
   border: 1px solid var(--mv-line);
   border-radius: 12px;
-  background: rgb(31 29 57 / 50%);
+  background: var(--mv-card);
   box-shadow: var(--mv-shadow-card);
   scroll-margin-top: 84px;
 
@@ -312,5 +312,111 @@
   & li {
     font-size: 15px;
     line-height: 1.7;
+  }
+}
+
+/* ---- which to pick: a card a tool, Manovella's as its column in a comparison (Picks.tsx).
+   It answers to its own width, not the window's: the article's column narrows as the contents
+   rail appears (about 450 px at 1101 px, 810 from 1460). */
+.picks {
+  container-type: inline-size;
+  margin: 0 0 24px;
+}
+
+.picksHead {
+  display: none;
+}
+
+.pickList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick {
+  padding: 14px 16px;
+  border: 1px solid var(--mv-line);
+  border-radius: 12px;
+  background: var(--mv-card);
+
+  &[data-own] {
+    border-color: var(--mv-accent-line);
+    background: var(--mv-accent-faint);
+
+    & .pickName {
+      color: var(--mv-lilac);
+    }
+  }
+}
+
+.pickName {
+  margin: 0 0 4px;
+  font: 600 17px/1.4 var(--mv-sans);
+  letter-spacing: -0.01em;
+  color: var(--mv-ink);
+}
+
+.pickWant {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--mv-ink);
+  text-wrap: pretty;
+}
+
+.pickLeads {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--mv-soft);
+  text-wrap: pretty;
+}
+
+/* read by a screen reader, not shown: a server-side span, no client component */
+.pickHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.pickLabel {
+  margin-right: 4px;
+  font: 500 11px/1 var(--mv-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mv-faint);
+  white-space: nowrap;
+}
+
+/* wide enough, the names align in a column under the header row; the header's 19 px is the
+   card's 18 px padding and its border */
+@container (min-width: 520px) {
+  .picksHead,
+  .pick {
+    display: grid;
+    grid-template-columns: 128px minmax(0, 1fr);
+    column-gap: 20px;
+  }
+
+  .picksHead {
+    padding: 0 19px 8px;
+    font: 500 11.5px/1 var(--mv-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mv-faint);
+  }
+
+  .pick {
+    align-items: baseline;
+    padding: 14px 18px;
+  }
+
+  .pickName {
+    margin: 0;
   }
 }

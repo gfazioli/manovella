@@ -51,6 +51,8 @@ Yarn 4 runs no `pre…` script: each command names `scripts/engine.mjs` itself.
   `<AsksTable>` around a table whose first column is a sentence, `<PlainTable>` around one with no
   key column, `<CompareTable>` around a comparison (Manovella's column, the second, stands out; its
   verdicts are `<Yes />`, `<Part />`, `<No />`, coloured).
+- `<Picks>` around `<Pick name want leads own />`: which to pick on a comparison, a card a tool
+  (`own` on Manovella's, tinted as its column); `want` and `leads` are phrases, no full stop.
 - `/img/<file>` is a still of the engine, copied from the kit's `docs/`: never add one here.
 
 ## What the build does (`scripts/engine.mjs`, `next.config.mjs`)
