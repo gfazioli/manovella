@@ -1,0 +1,73 @@
+---
+title: "How it compares"
+description: "Manovella beside HyperFrames, OneTake and brag, three other agent skills that make videos as code: what each does, where each leads, which to pick."
+eyebrow: Guide
+---
+
+# How it compares
+
+<Lead>Manovella is one of several skills that let a coding agent make videos as code. Here it is beside three of them, HyperFrames, OneTake and brag, as each one’s own repository, documentation and site describe it on 2 December 2026.</Lead>
+
+## At a glance \{#glance\}
+
+✓ yes · ◐ partly, or with a condition · — not offered, or not documented
+
+| Feature | Manovella | HyperFrames | OneTake | brag |
+| --- | --- | --- | --- | --- |
+| A skill or plugin for coding agents | ✓ | ✓ | ✓ | ✓ |
+| A visual interface | ✓ Studio | ✓ Studio | — | — |
+| Timeline editor | — | ✓ | — | — |
+| Deterministic frames | ✓ | ✓ | ✓ | ◐ asked of the model |
+| Motion blur by default | ✓ | ◐ opt-in | ✓ | — |
+| Exact loops | ✓ | — | — | — |
+| Your product’s UI rebuilt, not recorded | ✓ from its source | ◐ from a capture | ✓ from screenshots | ✓ from its source |
+| 3D | ✓ | ✓ | ✓ | — |
+| Local voice-over | ✓ | ✓ | ✓ | ◐ full mode |
+| Music cut on the beat | ✓ | ✓ | ✓ | ✓ |
+| Subtitles as .srt/.vtt files | ✓ | ✓ | — | — |
+| Automated checks before delivery | ✓ | ✓ | ✓ | ◐ full mode |
+| Transparent background (alpha) | ✓ | ✓ | — | — |
+| GIF | ✓ | ✓ | — | — |
+| HDR | — | ✓ | — | — |
+| Cloud rendering | — | ✓ | — | ◐ a hosted version |
+| Documented on macOS, Linux and Windows | ✓ | ✓ | — | ◐ Windows notes |
+| A large catalogue of blocks | ◐ | ✓ | ◐ | — |
+| Free for commercial use | ✓ | ✓ | — $79 | ✓ |
+| No account needed | ✓ | ◐ | ✓ | ✓ |
+
+## In detail \{#detail\}
+
+| | Manovella | HyperFrames | OneTake | brag |
+| --- | --- | --- | --- | --- |
+| What it is | Product films made by your coding agent | An open-source video editor for agents, by HeyGen | A skill for short product films in one continuous take | A skill for a launch clip of about 20 s |
+| A film is | One canvas drawn by `seek(t)` | HTML animated by GSAP, CSS, Lottie or Three.js | One HTML comp on a move library, `__seek(t)` | Built by the model; full mode hands a brief to HyperFrames |
+| Agents | Claude Code, Codex, Copilot CLI, Gemini CLI | Claude Code, Codex, Cursor, Gemini CLI, Copilot and more | Claude Code, Codex and other agents that read skills | Claude Code, Codex; Cursor, Copilot, Gemini CLI through `npx skills` |
+| Interface | A ten-step Studio with live previews, or words | A browser editor with a timeline; a desktop app with a free HeyGen account | None: the chat | None; letsbrag.app makes a clip for you, paid once |
+| Your product’s UI | Rebuilt as vector from its source, in 8 devices | A public site captured (screenshots, assets, fonts) to build from | Rebuilt in HTML from screenshots | Rebuilt from the project’s source, or the site’s own markup |
+| Sound | Your music on its beat; 4 local voice models, 16 voices; subtitles | Kokoro voices locally, HeyGen’s with an account; beat detection; captions | Kokoro locally; the track’s beat grid; recorded sound effects | Music written by the model, or bundled tracks; a voice in full mode |
+| Renders | On your machine, held cool | Local, Docker, AWS Lambda, Cloud Run, HeyGen’s cloud | On your machine; finals at 4K60 | On your machine |
+| Output | MP4, ProRes, WebM, GIF; alpha | MP4, ProRes, WebM, GIF, PNG, HLS, HDR; alpha | MP4 (H.264) | MP4, a poster and share copy, in three aspects |
+| Licence | MIT, free | Apache-2.0, free; the desktop app has a paid Pro plan | Free for non-commercial use; $79 once for commercial use | MIT, free; the bundled music is CC BY, to be credited |
+
+## Which to pick \{#pick\}
+
+<AsksTable>
+
+| You want | Pick |
+| --- | --- |
+| A finished film of your own product, its UI rebuilt from its source, chosen in a Studio and rendered on your machine | Manovella |
+| Any kind of video from HTML, with a timeline editor, a large catalogue, cloud renders or HDR | HyperFrames |
+| A short film in one continuous take, with its continuity measured | OneTake |
+| A quick launch clip with share copy, from a repository or a link | brag |
+
+</AsksTable>
+
+Where the others lead:
+
+- **HyperFrames**: a timeline editor, about 450 blocks and components, renders in the cloud, HDR, and a far larger community.
+- **OneTake**: an acceptance check that measures a film’s rhythm and continuity, live WebGL and game capture, finals at 4K60.
+- **brag**: share copy and a poster beside the video, safe zones for vertical platforms, and a hosted version that needs no install.
+
+## How this was checked \{#checked\}
+
+Every cell comes from each tool’s own repository, documentation or site, read on 2 December 2026: Manovella 1.27.0, [HyperFrames](https://github.com/heygen-com/hyperframes) 0.10.8, [OneTake](https://github.com/feitangyuan/onetake) 2.0 and [brag](https://github.com/latent-spaces/brag) 0.6.0. A dash means the feature was not found there: a tool may do more than it documents. These tools change every week; if a cell is out of date, [open an issue](https://github.com/gfazioli/manovella/issues).

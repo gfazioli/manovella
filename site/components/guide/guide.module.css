@@ -156,6 +156,20 @@
 
   @media (max-width: $mantine-breakpoint-md) {
     min-width: 480px;
+
+    /* five columns or more (a comparison): room for each, scrolled sideways under a key that stays */
+    &:has(th:nth-child(5)) {
+      min-width: 640px;
+
+      & td:first-child,
+      & th:first-child {
+        position: sticky;
+        left: 0;
+        width: 120px;
+        white-space: normal;
+        background: var(--mv-night);
+      }
+    }
   }
 }
 

@@ -6,6 +6,7 @@
 export default {
   '-- guide': { type: 'separator', title: 'Guide' },
   index: 'Getting started',
+  compare: 'How it compares',
   studio: 'The Studio',
   films: 'Making a film',
   'release-films': 'Release films',
