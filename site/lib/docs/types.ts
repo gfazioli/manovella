@@ -20,6 +20,8 @@ export type MetaEntry =
   | string
   | {
       title?: ReactNode;
+      /** A separator's icon, an SVG element (`<IconBook />`), decorative: the sidebar sizes it */
+      icon?: ReactNode;
       type?: 'doc' | 'page' | 'menu' | 'separator';
       display?: 'normal' | 'hidden' | 'children';
       href?: string;
@@ -53,6 +55,8 @@ export interface DocsSeparatorNode {
   kind: 'separator';
   key: string;
   title?: ReactNode;
+  /** Before the title, decorative */
+  icon?: ReactNode;
 }
 
 export interface DocsLinkNode {

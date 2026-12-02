@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import cx from 'clsx';
 import { IconExternalLink } from '@tabler/icons-react';
 import { Collapse, Divider, MantineThemeProvider, NavLink, Text } from '@mantine/core';
 import { normalizeRoute } from '@/lib/docs/routes';
-import type { DocsNode } from '@/lib/docs/types';
+import type { DocsNode, DocsSeparatorNode } from '@/lib/docs/types';
 import classes from './SidebarTree.module.css';
 
 /**
@@ -36,16 +36,24 @@ interface TreeNodeProps {
   prefetch: boolean;
 }
 
+/** A titled separator: its icon, decorative, then its title. `id` names the group it heads */
+function SeparatorLabel({ node, id }: { node: DocsSeparatorNode; id?: string }) {
+  return (
+    // `data-sidebar-label`: a stable hook for a site's CSS, which never relies on DOM order
+    <Text className={classes.label} data-sidebar-label id={id}>
+      {node.icon && (
+        <span className={classes.labelIcon} aria-hidden="true">
+          {node.icon}
+        </span>
+      )}
+      {node.title}
+    </Text>
+  );
+}
+
 function TreeNode({ node, route, level, collapseLevel, prefetch }: TreeNodeProps) {
   if (node.kind === 'separator') {
-    return node.title ? (
-      // `data-sidebar-label`: a stable hook for a site's CSS, which never relies on DOM order
-      <Text className={classes.label} data-sidebar-label>
-        {node.title}
-      </Text>
-    ) : (
-      <Divider my="sm" mx="sm" />
-    );
+    return node.title ? <SeparatorLabel node={node} /> : <Divider my="sm" mx="sm" />;
   }
 
   if (node.kind === 'link') {
@@ -136,8 +144,22 @@ function useActiveInView(route: string) {
   return nav;
 }
 
+/** The top level in runs: what comes before the first titled separator, then one run a label. */
+function byGroup(tree: DocsNode[]) {
+  const runs: { label?: DocsSeparatorNode; nodes: DocsNode[] }[] = [{ nodes: [] }];
+  for (const node of tree) {
+    if (node.kind === 'separator' && node.title) {
+      runs.push({ label: node, nodes: [] });
+    } else {
+      runs[runs.length - 1].nodes.push(node);
+    }
+  }
+  return runs;
+}
+
 /**
- * The docs sidebar: the `content/` tree on Mantine's `NavLink`.
+ * The docs sidebar: the `content/` tree on Mantine's `NavLink`. Each titled separator heads a
+ * group its label names, so a screen reader moving by links hears "Guide", "Catalogue"...
  */
 export function SidebarTree({
   tree,
@@ -146,20 +168,26 @@ export function SidebarTree({
 }: SidebarTreeProps) {
   const route = normalizeRoute(usePathname());
   const nav = useActiveInView(route);
+  const groupId = useId();
+  const shared = { route, level: 1, collapseLevel: defaultMenuCollapseLevel, prefetch };
 
   return (
     <MantineThemeProvider theme={SIDEBAR_THEME}>
       <nav ref={nav} aria-label="Docs navigation">
-        {tree.map((node) => (
-          <TreeNode
-            key={node.key}
-            node={node}
-            route={route}
-            level={1}
-            collapseLevel={defaultMenuCollapseLevel}
-            prefetch={prefetch}
-          />
-        ))}
+        {byGroup(tree).map(({ label, nodes }, index) => {
+          const items = nodes.map((node) => <TreeNode key={node.key} node={node} {...shared} />);
+          if (!label) {
+            return items;
+          }
+          // from the index, not the key: a key holds spaces, which aria-labelledby reads as a list
+          const id = `${groupId}-${index}`;
+          return (
+            <div key={label.key} role="group" aria-labelledby={id} className={classes.group}>
+              <SeparatorLabel node={label} id={id} />
+              {items}
+            </div>
+          );
+        })}
       </nav>
     </MantineThemeProvider>
   );
