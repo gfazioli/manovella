@@ -13,7 +13,7 @@ import config from '@/config';
 import './footer.css';
 
 /** The sponsor wall: a new sponsor goes here */
-const SPONSORS = ['kastov', 'guimazza'];
+const SPONSORS = ['kastov', 'guimazza', 'stid'];
 
 const SHARE_TEXT = encodeURIComponent('Manovella - Product films, written as code');
 const SHARE_URL = encodeURIComponent('https://manovella.mov/');
