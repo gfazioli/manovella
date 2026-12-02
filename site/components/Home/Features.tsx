@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { FilmLoop } from '@/components/FilmLoop/FilmLoop';
 import { Chapter } from './Chapter';
 
@@ -297,6 +298,11 @@ export function Features() {
           </p>
         </article>
       </div>
+      <p className="more-link" data-reveal>
+        <Link className="link" href="/docs/compare">
+          How it compares with similar tools →
+        </Link>
+      </p>
     </section>
   );
 }

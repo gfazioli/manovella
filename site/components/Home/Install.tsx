@@ -79,7 +79,7 @@ export function Install() {
               <InstallLine lines={a.lines} label={`${a.name} install commands`} />
             </div>
           ))}
-          <p className="agents-more">
+          <p className="more-link">
             <Link className="link" href="/docs#agents">
               What each agent needs →
             </Link>
