@@ -59,7 +59,7 @@ Whoever built a film has stopped seeing it. After Claude’s own checks pass and
 
 ## The masters \{#masters\}
 
-On your go, the film renders, one render at a time, [cool by default](/docs/rendering#heat). The output’s extension picks the format: `.mp4` (H.264, or HEVC), `.mov` (ProRes 422 HQ), `.webm` or `.gif`, in every aspect asked for, with a cover per aspect and, for a long film, chapter marks. Afterwards the file is read back (size, frames, length, sound) and a file that does not match fails the render instead of passing for a finished film. A loop is checked too: `loopcheck` compares the first frame with the last, and its PSNR must be infinite; `seekcheck` draws sampled frames cold and after the frame before, and they must be the same. Then Claude pulls three to five frames from the finished file, and one at every click time, and looks at them: a clean render log proves nothing about the picture.
+On your go, the film renders, one render at a time, [paced by the chip’s heat](/docs/rendering#heat). The output’s extension picks the format: `.mp4` (H.264, or HEVC), `.mov` (ProRes 422 HQ), `.webm` or `.gif`, in every aspect asked for, with a cover per aspect and, for a long film, chapter marks. Afterwards the file is read back (size, frames, length, sound) and a file that does not match fails the render instead of passing for a finished film. A loop is checked too: `loopcheck` compares the first frame with the last, and its PSNR must be infinite; `seekcheck` draws sampled frames cold and after the frame before, and they must be the same. Then Claude pulls three to five frames from the finished file, and one at every click time, and looks at them: a clean render log proves nothing about the picture.
 
 ## Review rounds \{#rounds\}
 

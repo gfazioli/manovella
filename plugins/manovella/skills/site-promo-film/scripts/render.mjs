@@ -99,17 +99,22 @@
 //                and are refused. stills, sheet and looks take it too: PNGs with their alpha. Measured on
 //                1 s of promo.html: laid over the page's own colour, every frame within 2 levels of the
 //                opaque render of the same range (53.5 dB).
-//   WORKERS=n    browsers rendering at once; default a third of the cores (6 on 18). The old habit of 8-12
-//                on a laptop kept every core busy for minutes and took the chip to 91 °C.
-//   QOS=utility  the macOS QoS class the whole render runs in, Chrome and ffmpeg included (children
-//                inherit it): utility (default), background (much cooler, about a third of the
-//                speed on one thread: for a long film left to run), or default (full speed, hottest).
+//   WORKERS=n    browsers rendering at once, a fixed count. Unset, a video render lets the chip's heat
+//                choose: it starts on a third of the cores and adds a worker while the chip is 10 °C
+//                under TEMP_MAX (one every 20 s), up to six in ten cores (6 on 10, 11 on 18), and takes
+//                one away from 3 °C under it (one every 6 s); a worker taken away waits between frames,
+//                and once no chunk is left to hand out every worker finishes its own. Without a
+//                thermometer (Windows), and for the speeds pass, a third of the cores.
+//   QOS=default  the macOS QoS class the whole render runs in, Chrome and ffmpeg included (children
+//                inherit it): default (full speed: the governor holds the heat), utility (cooler and
+//                slower), or background (much cooler, about a third of the speed on one thread). On
+//                Linux and Windows anything but default lowers the priority. Without a governor (no
+//                thermometer, as on Windows, or TEMP_MAX=0) the default is utility.
 //   TEMP_MAX=80  the thermal governor: the chip's hottest die sensor is read every 2 s (scripts/
-//                thermo.swift, compiled once, no sudo) and above this many °C the workers hold between
-//                frames until it is 8 °C cooler. 0 turns it off. Without swiftc it falls back to macOS's
-//                own thermal state (holds at 'serious'). Measured on 8 s of reel.html (M5 Pro): 12 workers
-//                at full speed reached 87.9 °C inside a minute; the defaults held 80.0 °C with no pause,
-//                in three times as long. README.md beside the skill has the table.
+//                thermo.swift, compiled once, no sudo) and above this many °C every worker holds between
+//                frames until it is 8 °C cooler: the safety net under the worker count above. 0 turns
+//                both off. Without swiftc it falls back to macOS's own thermal state (fewer workers at
+//                'fair', holds at 'serious'). README.md beside the skill has the measurements.
 //   GL=software  draw WebGL (the shader looks and cuts, a 3D shot) with SwiftShader, Chrome's software
 //                renderer, as a machine without a GPU does (a CI runner, a server): to see on a machine
 //                with a GPU what such a machine renders. Unset, Chrome draws with what the system has. On
@@ -176,7 +181,9 @@ const [mode, ...args] = process.argv.slice(2);
 // ---------------------------------------------------------------- heat
 // A video render re-runs itself inside a macOS QoS class, so Chrome and ffmpeg inherit it. On Linux
 // and Windows it lowers its own priority instead (below normal), which they inherit the same way.
-const QOS = process.env.QOS || 'utility';
+// Full speed only under the governor: without one (no thermometer, as on Windows; TEMP_MAX=0) the cooler class
+const governed = () => Number(process.env.TEMP_MAX ?? 80) > 0 && !!thermometer();
+const QOS = process.env.QOS || (mode !== 'video' || governed() ? 'default' : 'utility');
 if (mode === 'video' && process.platform === 'darwin' && QOS !== 'default' && !process.env.FILM_QOS) {
   const r = spawnSync('taskpolicy', ['-c', QOS, process.execPath, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, FILM_QOS: QOS } });
   process.exit(r.status ?? 1);
@@ -184,6 +191,7 @@ if (mode === 'video' && process.platform === 'darwin' && QOS !== 'default' && !p
 if (mode === 'video' && process.platform !== 'darwin' && QOS !== 'default') {
   try { setPriority(0, osc.priority.PRIORITY_BELOW_NORMAL); } catch { /* not allowed here: the render runs at normal priority */ }
 }
+const QOS_LABEL = process.platform === 'darwin' ? `QoS ${process.env.FILM_QOS || 'default'}` : `${mode === 'video' && QOS !== 'default' ? 'below-normal' : 'normal'} priority`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** A reader for the chip's temperature in °C, or for macOS's thermal state (0-3) as a fallback,
  *  or null. The Swift helper is compiled once per version of its source. On Linux, the hottest CPU
@@ -219,28 +227,44 @@ function linuxThermometer() {
   if (!files.length) return null;
   return { unit: '°C', read: async () => { const t = files.map((f) => Number(text(f)) / 1000).filter((x) => x > 0 && x < 150); return t.length ? Math.max(...t) : null; } };
 }
-/** The thermal governor: `heat.hot` is true while the chip is above TEMP_MAX (workers hold between frames
- *  until it is 8 degrees cooler); `heat.stop()` ends it. Says what it found, with the worker count. */
-async function startHeat(workers) {
-  const TMAX = Number(process.env.TEMP_MAX ?? 80), thermo = TMAX > 0 ? thermometer() : null;
-  const heat = { hot: false, now: null, peak: null, held: 0, since: 0, unit: thermo?.unit, stop() {} }; // stop: only a running governor has one
+/** The thermal governor: `heat.hot` is true while the chip is above TEMP_MAX (every worker holds between frames
+ *  until it is 8 degrees cooler); `heat.stop()` ends it. The first `heat.active` of `heat.most` workers may
+ *  render: `workers` of them, or, with a thermometer and a `most` above it, as many as the chip's heat allows
+ *  between 1 and `most`, from `workers`. Says what it found, with the worker count. */
+async function startHeat(workers, most = workers) {
+  const TMAX = Number(process.env.TEMP_MAX ?? 80), thermo = TMAX > 0 ? thermometer() : null, adapt = !!thermo && most > workers;
+  const heat = { hot: false, now: null, peak: null, held: 0, since: 0, unit: thermo?.unit, stop() {}, // stop: only a running governor has one
+    adapt, most: adapt ? most : workers, active: workers, fewest: workers, busiest: workers };
   if (thermo) {
-    const limit = thermo.unit === '°C' ? TMAX : 2, back = thermo.unit === '°C' ? TMAX - 8 : 1;
+    // the hold's ceiling and release, and inside them the count's band: one more well under the ceiling, one less as it nears it
+    const [limit, back, cool, warm] = thermo.unit === '°C' ? [TMAX, TMAX - 8, TMAX - 10, TMAX - 3] : [2, 1, 0, 1];
+    let changed = Date.now();
+    const count = (v, d) => {
+      heat.active += d; changed = Date.now();
+      heat.fewest = Math.min(heat.fewest, heat.active); heat.busiest = Math.max(heat.busiest, heat.active);
+      console.log(`heat: ${v} ${thermo.unit}, ${heat.active} worker${heat.active === 1 ? '' : 's'}`);
+    };
     const tick = async () => {
       const v = await thermo.read();
       if (v == null) return;
       heat.now = v; heat.peak = Math.max(heat.peak ?? v, v);
       if (!heat.hot && v >= limit) { heat.hot = true; heat.since = Date.now(); console.log(`heat: ${v} ${thermo.unit} >= ${limit}, workers holding`); }
       else if (heat.hot && v <= back) { heat.hot = false; heat.held += Date.now() - heat.since; console.log(`heat: ${v} ${thermo.unit}, resuming`); }
+      if (!heat.adapt) return;
+      const since = Date.now() - changed;
+      if (v >= warm && heat.active > 1 && since >= 6000) count(v, -1);
+      else if (v <= cool && heat.active < heat.most && since >= 20000) count(v, +1);
     };
     await tick();
     const governor = setInterval(tick, 2000).unref(); // unref: a render that throws still exits
     heat.stop = () => { clearInterval(governor); if (heat.hot) heat.held += Date.now() - heat.since; };
-    console.log(`${workers} workers, QoS ${process.env.FILM_QOS || 'default'}, governor at ${limit} ${thermo.unit}${heat.now != null ? ` (now ${heat.now})` : ''}`);
-  } else console.log(`${workers} workers, QoS ${process.env.FILM_QOS || 'default'}, no thermal governor${TMAX > 0 ? ' (no thermometer here)' : ''}`);
+    const who = adapt ? `${workers} to ${most} workers by the chip's heat` : `${workers} workers`;
+    console.log(`${who}, ${QOS_LABEL}, governor at ${limit} ${thermo.unit}${heat.now != null ? ` (now ${heat.now})` : ''}`);
+  } else console.log(`${workers} workers, ${QOS_LABEL}, no thermal governor${TMAX > 0 ? ' (no thermometer here)' : ''}`);
   return heat;
 }
 const workersDefault = () => Math.max(2, Math.round(cpus().length / 3));
+const workersMost = () => Math.max(workersDefault(), Math.round(cpus().length * 0.6)); // the ceiling of the count the heat chooses
 /** The moments in motion. A still at each checkpoint shows the film at rest; what crosses what happens between
  *  them. Between each two checkpoints (and the film's ends) two frames, by the speeds above (frame k of the range
  *  from F0: its time is (F0 + k) / fps): the one that moves fastest, and the last one still moving at half that
@@ -788,7 +812,8 @@ try {
     mkdirSync(segRoot, { recursive: true });
     lockCut(join(segRoot, cut + '.lock'), cut);
     if (existsSync(join(segRoot, 'manifest.json'))) console.log(`${segRoot} holds the chunks of a render.mjs before 0.18.4, which are not reused: delete them`);
-    const workers = Number(workersArg || process.env.WORKERS || workersDefault());
+    // a fixed count, or (unset) the most the chip's heat may choose, from a third of the cores
+    const fixed = Number(workersArg || process.env.WORKERS) || 0, workers = fixed || workersMost();
     const FROM = Number(process.env.FROM || 0), TO = Number(process.env.TO || DUR);
     if (!(FROM >= 0 && TO <= DUR + 1e-9 && TO > FROM)) throw new Error(`FROM/TO must lie within 0..${DUR}`);
     const F0 = Math.round(FROM * FPS), F1 = Math.round(TO * FPS), frames = F1 - F0, len = frames / FPS;
@@ -813,7 +838,7 @@ try {
 
     const started = Date.now();
     let done = 0, doneSub = 0, lastLog = 0, since; // since: the workers' start, for the eta
-    const heat = await startHeat(workers); // the thermal governor: workers hold between frames while the chip is above TEMP_MAX
+    const heat = await startHeat(fixed || workersDefault(), workers); // the thermal governor: how many workers render, and the hold above TEMP_MAX
     if (SUB > 1 && SHUTTER !== 360) console.log(`shutter ${SHUTTER}°: the ${SUB} subframes cover ${+(SHUTTER / 3.6).toFixed(1)}% of each frame`);
     if (PHASE) console.log(`shutter phase ${PHASE}°: it opens ${Math.abs(PHASE / 3.6).toFixed(1)}% of a frame ${PHASE < 0 ? 'before' : 'after'} the frame's moment`);
 
@@ -830,7 +855,7 @@ try {
       if (prior) fast = prior.fast;
       else {
         const t0 = Date.now();
-        fast = await fastFrames(browser, META, F0, F1, workers, heat);
+        fast = await fastFrames(browser, META, F0, F1, heat.active, heat); // its frames are split in fixed parts: the count now
         const nf = fast.split('1').length - 1;
         console.log(`fast frames: ${nf} of ${frames} (${(100 * nf / frames).toFixed(1)}%) get ${SUB_FAST} subframes, the rest ${SUB}; measured in ${((Date.now() - t0) / 1000).toFixed(0)}s`);
         if (nf > frames * 0.4 && frames >= 4 * FPS) console.log(`  that is most of the film: a look whose noise changes every frame reads as motion; FAST=${FAST * 2} raises the bar, SUB_FAST=0 turns it off`);
@@ -907,7 +932,7 @@ try {
       if (!force && now - lastLog < 3000) return;
       lastLog = now;
       const el = (now - started) / 1000, eta = doneSub ? (now - since) / 1000 * (needSub - doneSub) / doneSub : 0; // by subframes: a fast frame is SUB_FAST/SUB as long
-      const t = heat.now != null ? `, ${heat.now} ${heat.unit}${heat.hot ? ' (holding)' : ''}` : '';
+      const t = heat.now != null ? `, ${heat.now} ${heat.unit}${heat.hot ? ' (holding)' : ''}${heat.adapt ? `, ${heat.active} workers` : ''}` : '';
       console.log(`${done}/${need} frames${reused ? ` (+${reused} chunks reused)` : ''}, ${el.toFixed(0)}s, eta ${eta.toFixed(0)}s${t}`);
     };
     // A reference frame, drawn here before the workers start: each worker's browser must draw it
@@ -921,7 +946,13 @@ try {
     if (todo.length) { const p = await openPage(browser, META); REF = digest(await shot(p, refT, refO)); await p.close(); }
     let next = 0;
     since = Date.now();
-    await Promise.all(Array.from({ length: Math.min(workers, todo.length) }, async () => {
+    // worker i renders while i < heat.active; one the chip cannot take now waits, before its browser is launched or
+    // between frames, and once no chunk is left to hand out it finishes its own (so a render never waits on a chunk
+    // held by a worker that is waiting) or, never launched, ends
+    const benched = (i) => i >= heat.active && next < todo.length;
+    await Promise.all(Array.from({ length: Math.min(heat.most, todo.length) }, async (_, i) => {
+      while (benched(i)) await sleep(500);
+      if (next >= todo.length) return;
       // a browser per worker: a browser encodes its screenshots on one thread, so eight pages in
       // one browser took turns — 223 ms a frame with grain, 22 ms with a browser each (measured)
       let own, page;
@@ -934,7 +965,9 @@ try {
         await own.close();
       }
       try {
-        while (next < todo.length) {
+        for (;;) {
+          while (benched(i)) await sleep(500);
+          if (next >= todo.length) break;
           const c = todo[next++], tmp = c.file.replace(/\.mkv$/, '.tmp.mkv'), n = c.sub, J = jitterFor(n);
           let ff;
           // each chunk starts on a frame boundary, so tmix never mixes across chunks
@@ -947,7 +980,7 @@ try {
             '-vf', vf, '-r', String(FPS), ...codec, tmp],
           { stdio: ['pipe', 'inherit', 'inherit'], onSpawn: (p) => (ff = p) });
           for (let f = c.f0; f < c.f1; f++) {
-            while (heat.hot) await sleep(500); // between frames only: a frame's subframes stay together
+            while (heat.hot || benched(i)) await sleep(500); // between frames only: a frame's subframes stay together
             for (let s = 0; s < n; s++) {
               const buf = await shot(page, subT(f, s, n), { ...(J && { jitter: J[s] }), frame: f / FPS });
               // a subframe at another size never reaches the blend
@@ -1063,7 +1096,7 @@ try {
     console.log(`checked: ${v.width}x${v.height}, ${n} frames, ${got.duration.toFixed(2)} s${gif ? '' : ', BT.709'}${ALPHA ? ', with alpha' : ''}${withAudio ? ', with sound' : ''}${CHROMA444 ? ', 4:4:4 (a master: deliver the default 4:2:0 file)' : ''}`);
     if (process.env.KEEP !== '1') rmSync(segDir, { recursive: true, force: true });
     console.log(`done in ${((Date.now() - started) / 1000).toFixed(0)}s → ${out}${reused ? ` (${reused} of ${chunks.length} chunks reused)` : ''}`);
-    if (heat.peak != null) console.log(`heat: peak ${heat.peak} ${heat.unit}, workers held ${(heat.held / 1000).toFixed(0)}s`);
+    if (heat.peak != null) console.log(`heat: peak ${heat.peak} ${heat.unit}, workers held ${(heat.held / 1000).toFixed(0)}s${heat.adapt ? `, ${heat.fewest === heat.busiest ? heat.fewest : `${heat.fewest} to ${heat.busiest}`} workers` : ''}`);
     if (chaps.length) {
       console.log('chapters, for a YouTube description (it wants the first at 0:00 and each at least 10 s):');
       for (const c of chaps) console.log(`${clock(c.s)} ${c.title}`);

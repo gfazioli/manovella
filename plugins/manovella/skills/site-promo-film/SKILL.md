@@ -18,12 +18,12 @@ every change cheap, and the loop exact.
 - **What the engine gives such a page**: a still is the film's frame at that time; a loop closes to
   the pixel (`loopcheck`, PSNR inf); frame k drawn cold is frame k drawn after k-1 (`seekcheck`,
   100 dB or more); real motion blur from 16 subframes a frame, 48 on the fast ones; a finished file
-  probed against what was asked; a render that runs cool, one at a time (§7).
+  probed against what was asked; a render paced by the chip's heat, one at a time (§7).
 - **Banned, whatever the film**: a film nobody asked for in words (§0); code before a storyboard is
   picked, and the full render before the user's go (§0, §6); a string, a number, a logo or an asset
   that is not the product's own, and a pasted screenshot in place of a UI rebuilt as vector (§1);
   what §3 lists under **Banned**; a page written from scratch, or an engine file rewritten (§5); two
-  renders at once, more workers, or the governor switched off unless the user asks (§7); a delivery
+  renders at once, a worker count fixed by hand, or the governor switched off unless the user asks (§7); a delivery
   that overwrites, and a work folder thrown away by hand (§8).
 - **Each step below says what to do and which check proves it.** Measurements, catalogues and
   option-by-option detail are in `references/`, each file named by the step that needs it: read it
@@ -113,7 +113,7 @@ rounds of questions, and says back the one-line request that would have started 
 
 **A film is made only when the user asks for one in words.** Never offered in passing, never
 started as a step of something else: not as an extra of a release, not because a product exists.
-And a render heats the machine for minutes: renders run cool by default (§7's thermal defaults),
+And a render heats the machine for minutes: the chip's heat paces each render (§7's thermal defaults),
 one at a time.
 
 Before asking, look for the product's source on disk (the site's repo, the app's
@@ -565,7 +565,7 @@ for the go, someone who did not build it reviews it against the brief.
 ## 7 — Render and verify
 
 ```sh
-SUB=16 node render.mjs video ../<name>.mp4  # 16 subframes per frame, a third of the cores
+SUB=16 node render.mjs video ../<name>.mp4  # 16 subframes per frame; the chip's heat sets the workers
 node render.mjs loopcheck                   # PSNR must be inf
 node render.mjs seekcheck                   # each sampled frame the same cold and after the one before it
 ```
@@ -578,10 +578,11 @@ GIF, a 4:4:4 master, alpha), to set the shutter, and before changing the workers
 - **16 subframes, not 4**, and 48 on fast frames, which `render.mjs` plans by itself (`SUB_FAST=0`
   turns it off; `PREVIEW` never has it). The shutter is `PROMO_META.shutter` or `SHUTTER=`, in
   degrees (360, the default; 270, 180, 0); its phase is `SHUTTER_PHASE=`.
-- **Heat: one render at a time, cool by default** (the thermal defaults). `render.mjs` runs in the
-  `utility` QoS class on a third of the cores, with a governor that holds the workers above 80 °C.
-  Never raise the workers or switch the governor off unless the user asks; `QOS=background` for the
-  coolest long master. Cool, a render takes about three times longer than at full speed.
+- **Heat: one render at a time, and the chip sets the pace** (the thermal defaults). `render.mjs`
+  runs at full speed (QoS `default`) from a third of the cores: while the chip stays 10 °C under
+  the 80 °C ceiling it adds a worker every 20 s, up to six in ten cores; from 3 °C under it, it takes
+  one away; at the ceiling every worker holds. Never set `WORKERS`, raise `TEMP_MAX` or switch the
+  governor off unless the user asks; `QOS=utility` or `QOS=background` for a cooler, slower master.
 - **`loopcheck` must print PSNR inf**, and exits 1 when the seam differs (a film with
   `loop = false` passes by saying so), and
   **`seekcheck` fails below 100 dB PSNR** at up to 12 distinct frames (`seekcheck 30` for more): the page carries

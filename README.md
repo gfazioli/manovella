@@ -49,8 +49,9 @@ frame by frame.
 - **Sound, heard before it is chosen**: music from your library or a file of yours, its beat
   measured and the cuts on it; a voice-over from a local voice model or a macOS voice, heard saying
   a line over that music; subtitles.
-- **Cool renders.** A render is minutes of every core, so it runs in the `utility` QoS class on a
-  third of the cores, and a governor holds the workers when the chip passes 80 °C.
+- **Renders paced by the chip.** A render is minutes of work: it starts on a third of the cores,
+  adds workers while the chip stays cool, sheds them as it nears 80 °C, and a governor holds them all
+  at 80 °C.
 - **Nothing renders on its own.** A film is made when it is asked for, after the storyboards and the
   stills have been seen.
 
@@ -148,8 +149,9 @@ macOS on Apple Silicon is Manovella's home, and the engine, the Studio and the r
   `winget install Google.Chrome`. A machine without a GPU draws
   the shader looks and cuts in software: slower previews and renders, the same frames.
 - **The Studio** opens in a Chrome app window (the window app is macOS's), or the default browser.
-- **Renders** run at below-normal priority, which Chrome and ffmpeg inherit. Linux reads the CPU's
-  temperature for the heat governor; Windows has no sensor to read, so no governor there.
+- **Renders**: Linux reads the CPU's temperature, so the heat governor chooses the worker count as
+  on a Mac; Windows has no sensor to read, so a render there runs on a third of the cores at
+  below-normal priority, which Chrome and ffmpeg inherit, with no governor.
 - **The Trash**: on Linux `gio` (GLib) or trash-cli; on Windows the Recycle Bin.
 - **Voices**: the macOS voices (`say`) are the Mac's. The voice models run on PyTorch instead of
   MLX, from a Python 3.12 (a recent distribution's own is newer: `uv python install 3.12`, then

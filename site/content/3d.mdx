@@ -94,7 +94,7 @@ HERO.draw(ctx, (opts.frame ?? t) - t0, { x, y, w, h });      // in seek(t, opts)
 - **A model gets a stage of its own** (a camera, a studio light, a ground that only catches the shadow, a turntable); a `.blend` is rendered through its own camera, lights and animation.
 - **Its motion blur is Blender’s own**, set to the film’s shutter: a frame of the sequence is a picture, and the engine can blur how the picture moves across the frame, not what moves inside it.
 - **Every frame is loaded before the page is ready**: about 1.5 MB of memory a 1920 × 1080 frame, so keep a shot to a few seconds.
-- **It renders cool**, like `render.mjs`: a third of the cores, the `utility` QoS class, the thermal governor between frames, and one render at a time, Chrome’s or Blender’s.
+- **It renders cool**: a third of the cores, the `utility` QoS class, `render.mjs`’s thermal governor between frames, and one render at a time, Chrome’s or Blender’s.
 - **It writes only into its folder**: a `.blend`’s own File Output nodes are switched off first, and said. `--resume` keeps the frames there only when the model and every setting are what they were rendered with.
 
 What a 1920 × 1080 frame of the sample cost on an M1 Max, by engine:

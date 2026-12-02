@@ -48,13 +48,16 @@ Read this (§7) when a render fails or is resumed, for another format (HEVC, Pro
 
 ## Heat
 
-- **Heat: one render at a time, cool by default.** `render.mjs` runs in the `utility` QoS class on
-  a third of the cores, with a governor that reads the die (`thermo.swift`, no sudo) and holds the
-  workers above 80 °C. Measured on 8 s of the reel: the old 12 workers at full speed reached
-  87.9 °C inside a minute; 6 in `utility` held 80.0 °C with no pause, in 231 s; and under an
-  80 °C ceiling full speed was *slower* (250 s, 198 of them cooling) and still overshot to 85.5.
-  Never raise the workers or switch the governor off unless the user asks; `QOS=background` for
-  the coolest long master. The table is in README.md.
+- **Heat: one render at a time, and the chip sets the workers.** `render.mjs` runs at full speed
+  (QoS `default`) from a third of the cores. A governor reads the die every 2 s (`thermo.swift`, no
+  sudo): 10 °C under the 80 °C ceiling it adds a worker (one every 20 s, up to six in ten cores),
+  from 3 °C under it takes one away (one every 6 s), and at the ceiling every worker holds until the
+  chip is 8 °C cooler. A fixed count is wrong on one machine or the other: on a 10-core M1 Max a
+  narrated editorial film never passed 57 °C, and 6 workers at full speed took 141 s for 10 s of film
+  against 339 s on the old third in `utility`; on an M5 Pro the WebGL-heavy reel reached the
+  ceiling, where 12 workers at full speed overshot to 85.5 °C and spent 198 s of 250 held. Never set
+  `WORKERS`, raise `TEMP_MAX` or switch the governor off unless the user asks; `QOS=utility` or
+  `QOS=background` for a cooler master. The tables are in README.md.
 
 ## The checks
 

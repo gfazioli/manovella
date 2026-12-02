@@ -8,7 +8,7 @@ what changed, and a loop closes to the pixel.
 
 **A film is made only when the user asks for one** — never as a step of a release, never as a
 demo on the side. And a render is a sustained load on
-every core, so it runs cool by default ([Heat](#heat)).
+every core, so the chip's heat sets its pace ([Heat](#heat)).
 
 ## The Studio: choose by eye
 
@@ -461,8 +461,26 @@ default file.
 ### Heat
 
 A render keeps the chip busy for minutes, and a run of test renders once took it to
-91 °C. The renderer runs cool by default; these measurements chose the defaults — 8 s of
-`reel.html` (1080p60, 16 subframes) on an M5 Pro, with other work on the machine:
+91 °C. No fixed worker count suits every machine, so unless `WORKERS` is set the chip's heat
+chooses it. The render runs at full speed (QoS `default`) and starts on a third of the cores.
+Every 2 s the governor reads the die: 10 °C under the 80 °C ceiling it adds a worker (one every
+20 s, up to six in ten cores: 6 on 10, 11 on 18); from 3 °C under it, it takes one away (one every
+6 s); at the ceiling every worker holds until the chip is 8 °C cooler. Two measurements chose it.
+
+On a chip that stays cool, a third of the cores leaves most of the speed unused. 10 s of a
+narrated editorial film (look `paper`, 300 frames, 16 subframes) on a 10-core M1 Max, where the
+count climbs from 3 to 6 inside a minute:
+
+| Workers | QoS class | Time | Peak |
+| --- | --- | --- | --- |
+| 3 | utility | 339 s | 54.6 °C |
+| 3 | default | 216 s | 54.0 °C |
+| 6 | utility | 183 s | 53.8 °C |
+| **6** | **default** | **141 s** | **55.7 °C** |
+| 8 | default | 138 s | 57.2 °C |
+
+On a chip that reaches the ceiling, holding every worker there costs more than it saves. 8 s of
+`reel.html` (1080p60, 16 subframes) on an M5 Pro, with other work on the machine, at fixed counts:
 
 | Workers | QoS class | Governor | Time | Peak | Held |
 | --- | --- | --- | --- | --- | --- |
@@ -470,23 +488,31 @@ A render keeps the chip busy for minutes, and a run of test renders once took it
 | 6 | default | 86 °C | 117 s | 86.7 °C | 4 s |
 | 12 | default | 80 °C | 250 s | 85.5 °C | 198 s |
 | 12 | utility | 80 °C | 248 s | 81.8 °C | 76 s |
-| **6** | **utility** | **80 °C** | **231 s** | **80.0 °C** | **0 s** |
+| 6 | utility | 80 °C | 231 s | 80.0 °C | 0 s |
 | 12 | background | 86 °C | 1039 s | 80.1 °C* | 0 s |
 
 \* another session's work on the machine; its own load held about 60 °C.
 
-- **The defaults are the bold row**: a third of the cores (`WORKERS`), the `utility` QoS class
-  (`QOS`), the governor at 80 °C (`TEMP_MAX`). At the same ceiling full speed is slower *and*
-  hotter: it heats past the ceiling before the governor can hold it, then spends most of the
-  render cooling (198 s of 250).
-- **A long film takes longer, not hotter.** At the defaults this reel renders at about 29x real
-  time; a film without WebGL fields or dither, faster. Draft with `PREVIEW=1`; leave a very long
-  master to `QOS=background`, the coolest, at a third of the speed.
-- **Faster, knowingly**: `QOS=default WORKERS=12 TEMP_MAX=86` is the old behaviour, for a short
-  film when the user asks for speed. One render at a time, always.
-- **The governor reads the chip, not the render**, so heat from other work holds the render too.
-  It needs `swiftc` (Xcode's command-line tools) to build `thermo.swift` once; without it, macOS's
-  own thermal state, which only acts at "serious".
+- **Shed before the ceiling, not at it**: twelve workers at full speed heated past 80 °C before
+  the governor could hold them, then spent 198 s of 250 cooling; six that never reached it took
+  231 s. The count steps down as the chip nears the ceiling, and the hold is only the safety net.
+- **What is set stays set**: `WORKERS=n` (or `video <out> n`) fixes the count, still under the
+  hold; `QOS=utility` or `QOS=background` slows every worker, for a cooler master; `TEMP_MAX`
+  moves the ceiling and the count's band with it, and `TEMP_MAX=0` turns both off (a third of the
+  cores in `utility`, no hold). The speeds pass before a render splits its frames once, so it runs on the
+  count of the moment.
+- **The log says what it chose**: `3 to 6 workers by the chip's heat` at the start, a `heat:`
+  line at each change, the count on every progress line, and the range at the end.
+- **A long film takes longer, not hotter.** Draft with `PREVIEW=1`; leave a very long master to
+  `QOS=background`, the coolest, at about a third of the speed.
+- **Faster, knowingly**: `WORKERS=12 TEMP_MAX=86` is the old fast behaviour, for a short film when
+  the user asks for speed. One render at a time, always.
+- **The governor reads the chip, not the render**, so heat from other work lowers the count and
+  holds the render too. It needs `swiftc` (Xcode's command-line tools) to build `thermo.swift`
+  once; without it, macOS's own thermal state: a worker more at "nominal", one less at "fair",
+  all held at "serious". On Linux it reads the CPU's sensor; Windows has none, so a render there
+  (or on a Linux machine without one) runs on a third of the cores at below-normal priority, with
+  no governor.
 - **Spotlight**: the scratch folders end in `.noindex`. Chunks written and deleted by the thousand
   kept Spotlight's indexers busy after a render — more heat, on top.
 

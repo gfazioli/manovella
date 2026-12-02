@@ -31,7 +31,7 @@ The engine, the Studio and the renders run on Linux (Windows through WSL2 too) a
 
 - **Node, ffmpeg and Chrome**: on Linux `apt install ffmpeg` (or your distribution’s) and Google Chrome, or Chromium where Chrome has no build (linux-arm64); on Windows `winget install OpenJS.NodeJS.LTS`, `winget install Gyan.FFmpeg` and `winget install Google.Chrome`. A machine without a GPU draws the shader looks and cuts in software: slower, the same frames.
 - **The Studio** opens in a Chrome app window (the window app is the Mac’s), or in the default browser.
-- **Renders** run at below-normal priority, with a heat governor on Linux and none on Windows: see [Rendering](/docs/rendering#heat).
+- **Renders**: on Linux the heat governor chooses the worker count, as on a Mac; Windows has no sensor to read, so a render there runs on a third of the cores at below-normal priority: see [Rendering](/docs/rendering#heat).
 - **The Trash**: on Linux `gio` or trash-cli; on Windows the Recycle Bin.
 - **Voices**: the voice models run on PyTorch from a Python 3.12, Chatterbox and Orpheus best on an NVIDIA GPU; the macOS voices are the Mac’s. See [Sound](/docs/sound#voice-elsewhere).
 - **3D**: three.js runs wherever Chrome does, in software where there is no GPU. Blender is looked for where it installs itself (`MANOVELLA_BLENDER`, or `"blender"` in the settings, names another); its part has been run on macOS only.

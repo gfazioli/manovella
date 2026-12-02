@@ -79,7 +79,7 @@ Three more keys of the same file, all optional. A folder that is not there count
 | `VOICE_SETUP_PYTHON` | The Python 3.13 `--setup` builds the environment from, when it is not the usual `python3.13`. |
 | `HF_HOME`, `HF_HUB_CACHE` | Where the Studio looks for downloaded voice models (default `~/.cache/huggingface`). |
 | `OPTIM=0` | Skip ImageOptim on delivered covers, for an image whose pixels must not change. |
-| `WORKERS`, `QOS`, `TEMP_MAX` | The render’s heat defaults: see [Rendering](/docs/rendering#heat). |
+| `WORKERS`, `QOS`, `TEMP_MAX` | A fixed worker count, the render’s QoS class, and the heat ceiling: see [Rendering](/docs/rendering#heat). |
 | `CHROMA=444`, `GL=software` | A 4:4:4 master, and WebGL drawn in software: see [Rendering](/docs/rendering#outputs). |
 
 ## Where Manovella keeps things \{#files\}

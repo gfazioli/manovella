@@ -58,7 +58,7 @@ export const FAQ: FaqItem[] = [
   {
     question: 'Will a render overheat my Mac?',
     answer:
-      '<p>A render is minutes of work, so it runs in the <code>utility</code> QoS class on a third of the cores, and a governor holds the workers whenever the chip passes 80&nbsp;&deg;C (without the Xcode Command Line Tools, whenever macOS says the Mac is hot).</p>',
+      '<p>A render is minutes of work, so the chip sets its pace: it starts on a third of the cores, adds workers while the chip stays cool, sheds them as it nears 80&nbsp;&deg;C, and a governor holds them all at 80&nbsp;&deg;C (without the Xcode Command Line Tools, it goes by how hot macOS says the Mac is).</p>',
   },
   {
     question: 'Can I use my own music and voice?',
