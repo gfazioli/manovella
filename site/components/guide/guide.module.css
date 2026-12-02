@@ -120,6 +120,8 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 14.5px;
+  /* words stay whole: a table too wide scrolls in its frame (the page breaks anywhere) */
+  overflow-wrap: normal;
   font-variant-numeric: tabular-nums;
   line-height: 1.6;
 
@@ -131,6 +133,7 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--mv-faint);
+    white-space: nowrap;
   }
 
   & td {
@@ -182,6 +185,48 @@
 
   &[data-table='plain'] .keys td:first-child {
     white-space: normal;
+  }
+
+  /* a comparison: the second column is Manovella's, tinted from head to foot; its keys wrap,
+     so its five columns fit beside the contents */
+  &[data-table='compare'] .keys {
+    & td:first-child {
+      min-width: 9em;
+      white-space: normal;
+    }
+
+    & th:nth-child(2),
+    & td:nth-child(2) {
+      background: var(--mv-accent-faint);
+      box-shadow:
+        inset 1px 0 var(--mv-accent-line),
+        inset -1px 0 var(--mv-accent-line);
+    }
+
+    & th:nth-child(2) {
+      color: var(--mv-lilac);
+    }
+
+    & td:nth-child(2) {
+      color: var(--mv-ink);
+    }
+  }
+}
+
+/* ---- a comparison's verdicts: yes, partly, not offered or not documented (Mark.tsx) */
+.mark {
+  font-weight: 700;
+
+  &[data-mark='yes'] {
+    color: var(--mv-ok);
+  }
+
+  &[data-mark='part'] {
+    color: var(--mv-warn);
+  }
+
+  &[data-mark='no'] {
+    color: var(--mv-danger);
   }
 }
 
