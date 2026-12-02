@@ -229,10 +229,11 @@ function linuxThermometer() {
 }
 /** The thermal governor: `heat.hot` is true while the chip is above TEMP_MAX (every worker holds between frames
  *  until it is 8 degrees cooler); `heat.stop()` ends it. The first `heat.active` of `heat.most` workers may
- *  render: `workers` of them, or, with a thermometer and a `most` above it, as many as the chip's heat allows
- *  between 1 and `most`, from `workers`. Says what it found, with the worker count. */
-async function startHeat(workers, most = workers) {
-  const TMAX = Number(process.env.TEMP_MAX ?? 80), thermo = TMAX > 0 ? thermometer() : null, adapt = !!thermo && most > workers;
+ *  render: `workers` of them, or, given a `most` and with a thermometer, as many as the chip's heat allows
+ *  between 1 and `most`, from `workers` (on four cores both are 2: it can still shed one). Says what it found,
+ *  with the worker count. */
+async function startHeat(workers, most = null) {
+  const TMAX = Number(process.env.TEMP_MAX ?? 80), thermo = TMAX > 0 ? thermometer() : null, adapt = !!thermo && most != null;
   const heat = { hot: false, now: null, peak: null, held: 0, since: 0, unit: thermo?.unit, stop() {}, // stop: only a running governor has one
     adapt, most: adapt ? most : workers, active: workers, fewest: workers, busiest: workers };
   if (thermo) {
@@ -258,7 +259,7 @@ async function startHeat(workers, most = workers) {
     await tick();
     const governor = setInterval(tick, 2000).unref(); // unref: a render that throws still exits
     heat.stop = () => { clearInterval(governor); if (heat.hot) heat.held += Date.now() - heat.since; };
-    const who = adapt ? `${workers} to ${most} workers by the chip's heat` : `${workers} workers`;
+    const who = !adapt ? `${workers} workers` : `${workers < most ? `${workers} to ` : 'up to '}${most} workers by the chip's heat`;
     console.log(`${who}, ${QOS_LABEL}, governor at ${limit} ${thermo.unit}${heat.now != null ? ` (now ${heat.now})` : ''}`);
   } else console.log(`${workers} workers, ${QOS_LABEL}, no thermal governor${TMAX > 0 ? ' (no thermometer here)' : ''}`);
   return heat;
@@ -838,7 +839,7 @@ try {
 
     const started = Date.now();
     let done = 0, doneSub = 0, lastLog = 0, since; // since: the workers' start, for the eta
-    const heat = await startHeat(fixed || workersDefault(), workers); // the thermal governor: how many workers render, and the hold above TEMP_MAX
+    const heat = await startHeat(fixed || workersDefault(), fixed ? null : workers); // the thermal governor: how many workers render, and the hold above TEMP_MAX
     if (SUB > 1 && SHUTTER !== 360) console.log(`shutter ${SHUTTER}°: the ${SUB} subframes cover ${+(SHUTTER / 3.6).toFixed(1)}% of each frame`);
     if (PHASE) console.log(`shutter phase ${PHASE}°: it opens ${Math.abs(PHASE / 3.6).toFixed(1)}% of a frame ${PHASE < 0 ? 'before' : 'after'} the frame's moment`);
 
