@@ -294,8 +294,9 @@ so a five-minute film costs per frame what a short one does.
   well before half its time, so this is computed, not `dur / 2`).
 - **Draft, then final**: `PREVIEW=1` renders the whole film at one subframe and half size,
   about 16x faster (a 17 s film at 720p: 15 s); `FROM=… TO=…` renders one chapter at full
-  quality; `RESUME=1` picks up a stopped render; `KEEP=1` and a second run give another
-  format in seconds.
+  quality, its chunks apart from a stopped master's; `RESUME=1` picks up a stopped render; `KEEP=1`
+  and a second run give another format in seconds. A chunk that fails is done again on a fresh
+  browser (`references/render.md`), so one failed capture no longer stops a long render.
 
 ### Tutorials: a film that is told
 

@@ -33,6 +33,9 @@ everything in a subshell, `( cd <folder> && … )`: a bare `cd` is refused by a 
   A copy of promo.html with its META bpm edited is the quickest page that lands or misses.
 - One render, the smallest: `PREVIEW=1 FROM=0 TO=0.5 AUDIO=… node render.mjs video out.mp4` (2 s,
   cool). Never a full film.
+- A render's faults (a chunk that fails, a stop, a range beside it, `RESUME=1`): `node render.mjs
+  --selftest`, on a 1 s, 160x90 page of its own (about 40 s). `CRASH_AT=f[:n]` crashes the page's
+  renderer at frame f, n times, on any page: the real fault, for a check of your own.
 - The Studio: `STUDIO_PREFS=<tmp> node studio/studio.mjs --no-open --out <tmp> --roots <a folder of git repositories>`
   prints `STUDIO <url>`; drive it with playwright-core in headless Chrome: the "Promo loop" card,
   `.plist button`, then `#next` to the step needed. Without `--roots` outside a repository the
