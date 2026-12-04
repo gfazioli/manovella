@@ -1072,8 +1072,9 @@ try {
     // a browser per worker: a browser encodes its screenshots on one thread, so eight pages in
     // one browser took turns — 223 ms a frame with grain, 22 ms with a browser each (measured).
     // gpu: its GPU process's pid at launch, which a failed chunk's log compares with the one then.
-    // its page's context first: a browser whose page had crashed took 16 s to close, 0.5 s that way
-    const retire = (own, page) => within((page ? page.context().close().catch(() => {}) : Promise.resolve()).then(() => own.close()), 10000);
+    // its page's context first: a browser whose page had crashed took 16 s to close, 0.5 s that way; each step
+    // bounded, so a context that never closes still has its browser closed
+    const retire = async (own, page) => { if (page) await within(page.context().close(), 5000); await within(own.close(), 10000); };
     const launch = async () => {
       for (let attempt = 1; ; attempt++) {
         const own = await launchChrome({ args: GL });

@@ -139,7 +139,7 @@ Read this (§7) when a render fails or is resumed, for another format (HEVC, Pro
   now leaves them alone, and `RESUME=1` picks them up after it. Chunks of a render.mjs before
   0.18.4, at the top of `.segments.noindex/`, are not reused: the render says so.
 - **`node render.mjs --selftest`** checks both on a page of its own (1 s, 160x90, 4 subframes,
-  chunks of 6 frames), each render a run of `render.mjs` as a user runs it (41 s on the M1 Max):
+  chunks of 6 frames), each render a run of `render.mjs` as a user runs it (27 s on an idle M1 Max):
   `CRASH_AT=20` crashes the page's renderer at frame 20 (a real crash, not a simulated error),
   and the film comes out the same, frame for frame (framemd5), as one rendered with no fault;
   `CRASH_AT=29:9` crashes it every time, and the render stops after 4 browsers naming frame 29,
