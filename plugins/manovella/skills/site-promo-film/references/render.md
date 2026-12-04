@@ -116,8 +116,9 @@ Read this (§7) when a render fails or is resumed, for another format (HEVC, Pro
   rendered alone, and two chunks at a time; only three 1080x1920 pages on that stretch at once
   failed. So a chunk that fails (a capture, a page that crashed, a lost WebGL context, a subframe
   at another size) is now done again on a fresh browser, up to 3 times, and from its second
-  failure on the render goes on with one worker fewer than are rendering then (down to one, the
-  heat adding none back): what got that master through by hand, `RESUME=1 WORKERS=2`. Each time
+  failure on the render goes on with one worker fewer for good (down to one; the heat adds none
+  back, and the last chunks, once none is left to hand out, keep to it too): what got that master
+  through by hand, `RESUME=1 WORKERS=2`. Each time
   the log names the worker, the chunk, the frame and subframe, the error, and the state: whether
   the page still answers, its lost WebGL contexts, its browser's GPU process (running, gone, or
   started again under another pid) and the memory free (`memory_pressure` on a Mac). A fourth
