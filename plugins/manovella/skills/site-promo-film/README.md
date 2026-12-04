@@ -436,8 +436,11 @@ first; on a 56 s reel 8.5% of the frames were fast, a render about a fifth longe
 each frame the sixteen cover: 180° is a film camera's, crisper, at the same cost.
 
 **Checks.** A page that loses a WebGL context (Chrome keeps 16 a page, and a lost one draws nothing)
-fails the capture instead of delivering an empty backdrop, and each cut keeps its chunks in a folder
-of its own, so a square cut never deletes the master's. Before the first frame, the soundtrack: a
+fails the capture instead of delivering an empty backdrop. A chunk that fails (a capture Chrome
+could not take, a page that crashed) is done again on a fresh browser, up to three times, from the
+second with one worker fewer, and a render that still fails stops naming the frame, its finished
+chunks kept for `RESUME=1`. Each cut keeps its chunks in a folder of its own, and so does a range,
+so neither a square cut nor a `FROM`/`TO` run beside a stopped master deletes the master's. Before the first frame, the soundtrack: a
 file without sound or an `AUDIO_AT` past its end stops the render, a track shorter than the film or
 a silent stretch is said. After the last, the file: its size, frames, length and sound are read
 back, and a file that does not match fails the render instead of passing for a finished film.

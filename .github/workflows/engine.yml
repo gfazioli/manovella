@@ -1,7 +1,8 @@
 # The engine and the Studio off the maintainer's Mac: deliver.mjs's selftest, the Studio's selftest
 # (headless Chrome, every step of the wizard), one still of the 3D demo (three.js, drawn in software:
-# the runners have no GPU) and the shortest render there is (PREVIEW, half a second), on Linux and on
-# Windows. blender.mjs runs the checks that need no Blender: the runners have none. GitHub's runners
+# the runners have no GPU), the shortest render there is (PREVIEW, half a second) and render.mjs's
+# selftest of a render's faults (a tiny page of its own), on Linux and on Windows. blender.mjs runs
+# the checks that need no Blender: the runners have none. GitHub's runners
 # carry Google Chrome; ffmpeg comes from the system's packages (apt, Chocolatey). The film folder sits under the one playwright-core is installed in, so
 # render.mjs finds it by Node's own lookup, with no link (Windows makes none without privileges).
 name: Engine
@@ -89,6 +90,8 @@ jobs:
           cp "$SKILL"/template/promo.html "$SKILL"/template/film.js "$SKILL"/template/fx.js "$SKILL"/template/parts.js "$SKILL"/template/type.js "$SKILL"/scripts/render.mjs "$W"/
           cd "$W" && PREVIEW=1 FROM=0 TO=0.5 node render.mjs video ../preview.mp4
           ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of compact ../preview.mp4
+      - name: A render's faults, on a tiny page (a renderer crashed once, then every time; a range beside the stopped render; RESUME=1)
+        run: cd "$RUNNER_TEMP/pw/film/src" && node render.mjs --selftest
       - name: The checks on the demo (seek, layout and marks, motion)
         run: |
           W="$RUNNER_TEMP/pw/film/src"
@@ -159,6 +162,8 @@ jobs:
           cp "$SKILL"/template/promo.html "$SKILL"/template/film.js "$SKILL"/template/fx.js "$SKILL"/template/parts.js "$SKILL"/template/type.js "$SKILL"/scripts/render.mjs "$W"/
           cd "$W" && PREVIEW=1 FROM=0 TO=0.5 node render.mjs video ../preview.mp4
           ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of compact ../preview.mp4
+      - name: A render's faults, on a tiny page (a renderer crashed once, then every time; a range beside the stopped render; RESUME=1)
+        run: cd "$RUNNER_TEMP/pw/film/src" && node render.mjs --selftest
       - name: The checks on the demo (seek, layout and marks, motion)
         run: |
           W="$RUNNER_TEMP/pw/film/src"

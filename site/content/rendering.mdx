@@ -39,7 +39,7 @@ A still shows one moment, and a film can pass every still and hold one picture f
 
 `layoutcheck.mjs` judges the settled moments and the busiest frame between each two, and `render.mjs sheet` puts those busiest frames on the contact sheet too: a headline crossing the logo happens mid-move, where no settled still looks. `contact.mjs --phone` lays the sheet out at a phone’s width, 390 pt, to look at a vertical cut as a phone shows it. One pass measures every frame’s speed and the checks share it.
 
-During the render, a page that loses a WebGL context (Chrome keeps 16 a page, and a lost one draws nothing) fails the capture instead of delivering an empty backdrop, and each cut keeps its chunks in a folder of its own, so a square cut never deletes the master’s. Before the first frame, the soundtrack: a file without sound or an `AUDIO_AT` past its end stops the render, a track shorter than the film or a silent stretch is said. After the last, the file: its size, frames, length, colour tags and sound are read back, and a file that does not match fails the render.
+During the render, a page that loses a WebGL context (Chrome keeps 16 a page, and a lost one draws nothing) fails the capture instead of delivering an empty backdrop. A chunk that fails, a capture Chrome could not take or a page that crashed, is done again on a fresh browser, up to three times, from the second with one worker fewer, so one capture that fails no longer stops a render of hours. A render that still fails stops, naming the frame, its finished chunks kept for `RESUME=1`. Each cut keeps its chunks in a folder of its own, and so does a range, so neither a square cut nor a `FROM`/`TO` run beside a stopped master deletes the master’s. Before the first frame, the soundtrack: a file without sound or an `AUDIO_AT` past its end stops the render, a track shorter than the film or a silent stretch is said. After the last, the file: its size, frames, length, colour tags and sound are read back, and a file that does not match fails the render.
 
 ## WebGL and 3D \{#webgl\}
 
@@ -48,8 +48,8 @@ The shader looks, eight of the cuts and a [3D shot](/docs/3d) are drawn with Web
 ## Length \{#length\}
 
 - `PREVIEW=1` drafts the whole film at a sixteenth of the work.
-- `FROM` and `TO` render one chapter or one transition.
-- `RESUME=1` picks up a stopped render from its chunks, refusing when the page, its scripts or the settings changed.
+- `FROM` and `TO` render one chapter or one transition, its chunks apart from the whole film’s.
+- `RESUME=1` picks up a stopped render from its chunks, refusing when the page, its scripts or the settings changed; a range rendered in between leaves them alone.
 - `KEEP=1` keeps the chunks, so another format is an encode, not a render.
 
 ## Heat \{#heat\}

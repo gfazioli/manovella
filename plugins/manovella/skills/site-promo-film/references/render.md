@@ -109,6 +109,21 @@ Read this (§7) when a render fails or is resumed, for another format (HEVC, Pro
   `sheet`, `looks`, `loopcheck`, the fast-frame pass and a video before the picture is taken, the
   video's chunk not kept. Chrome's WebGL warnings are printed, once each. Each fx.js WebGL base is one context and the page's own WebGL canvases are
   more: a film of many chapters, each with its own WebGL look, is where it shows.
+- **A failed chunk is done again on a fresh browser.** A 9:16 master at full quality (1080x1920,
+  9,604 frames, 3 workers, an M1 Max at 50 °C, 92 % of the memory free) stopped by itself 80
+  minutes in, on one capture Chrome could not take (`Protocol error (Page.captureScreenshot):
+  Unable to capture screenshot`), and stopped again at the same frames when resumed. Those frames
+  rendered alone, and two chunks at a time; only three 1080x1920 pages on that stretch at once
+  failed. So a chunk that fails (a capture, a page that crashed, a lost WebGL context, a subframe
+  at another size) is now done again on a fresh browser, up to 3 times, and from its second
+  failure on the render goes on with one worker fewer than are rendering then (down to one, the
+  heat adding none back): what got that master through by hand, `RESUME=1 WORKERS=2`. Each time
+  the log names the worker, the chunk, the frame and subframe, the error, and the state: whether
+  the page still answers, its lost WebGL contexts, its browser's GPU process (running, gone, or
+  started again under another pid) and the memory free (`memory_pressure` on a Mac). A fourth
+  failure stops the render naming the frame, with what was finished kept for `RESUME=1`; the
+  page's own error (a `seek` that threw while the page still answers) and the encoder's stop it at
+  once, as a fresh browser would repeat them. A redone chunk is the same, frame for frame (below).
 - **Each cut keeps its own chunks.** Two `video` renders from one
   folder (a master and a square cut) shared `.segments.noindex/`, and the second one's fresh start
   deleted the first one's chunks: while it ran, or, kept with `KEEP=1`, after it. Each cut (a page
@@ -116,8 +131,20 @@ Read this (§7) when a render fails or is resumed, for another format (HEVC, Pro
   render of the same cut while one runs stops at once and says so. The lock is macOS's own
   (`O_EXLOCK` on open), held by the kernel while the render's process lives and gone with it
   however it ends, so a render that was killed leaves nothing to clear (elsewhere there is no lock).
-  Chunks of a render.mjs before 0.18.4, at the top of `.segments.noindex/`, are not reused: the
-  render says so.
+  A draft (`PREVIEW`), a render in software (`GL=software`) and a check's (`CUT_TAG`) have folders
+  of their own, and so has a range: `FROM`/`TO` short of the whole film, named by its frames
+  (`promo.html.range-150-300`). Two ranges run to find the failing frames of a stopped master
+  shared its folder, and the first one's fresh start deleted its 27 chunks, about 80 minutes; a range
+  now leaves them alone, and `RESUME=1` picks them up after it. Chunks of a render.mjs before
+  0.18.4, at the top of `.segments.noindex/`, are not reused: the render says so.
+- **`node render.mjs --selftest`** checks both on a page of its own (1 s, 160x90, 4 subframes,
+  chunks of 6 frames), each render a run of `render.mjs` as a user runs it (41 s on the M1 Max):
+  `CRASH_AT=20` crashes the page's renderer at frame 20 (a real crash, not a simulated error),
+  and the film comes out the same, frame for frame (framemd5), as one rendered with no fault;
+  `CRASH_AT=29:9` crashes it every time, and the render stops after 4 browsers naming frame 29,
+  one worker fewer from the second time, its finished chunks kept; a range of the same page then
+  leaves those chunks alone, and `RESUME=1` reuses them into the same film again; the page's own
+  error stops a render at once. CI runs it on Linux and Windows.
 
 ## Formats
 

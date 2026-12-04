@@ -25,6 +25,8 @@
 //   node render.mjs beats                          AUDIO=<track>: the page's beats against the track's (below);
 //                                                  exit 0 only when beats were measured and land, 1 on a miss,
 //                                                  2 when nothing was measured
+//   node render.mjs --selftest                     a video's faults on a tiny page of its own (below, before the render):
+//                                                  a crash retried, a stop, a range beside it, RESUME=1; exit 1 on a fail
 //
 // The page is ./promo.html unless PAGE=<path>, which may carry a hash: PAGE='release.html#square'.
 // It must expose window.PROMO_META = { width, height, fps, duration, bpm?, loop?, chapters?, checkpoints?, inputs? },
@@ -50,7 +52,8 @@
 // it off. A resumed render keeps the fast frames it was planned with.
 //
 // video, the rest of the environment:
-//   FROM, TO     seconds: render a range only — a chapter, a transition — and the output is that range
+//   FROM, TO     seconds: render a range only — a chapter, a transition — and the output is that range; its
+//                chunks are kept apart from the whole film's, so a stopped master's are still there for RESUME=1
 //   PREVIEW=1    a draft: one subframe, no jitter, a fast encode at SCALE=0.5 — about 16x faster
 //   SCALE=0.5    scale the output; the page still renders at its own size
 //   CHUNK=5      seconds per chunk; the workers take chunks from one queue, so a slow chapter does not
@@ -136,14 +139,21 @@
 // description is printed. Last, the finished file is probed against what was asked (its size, its
 // frames, its length, its BT.709 tags, its sound), and a file that does not match fails the render,
 // chunks kept.
-// Two more guards. A page that loses a WebGL context (Chrome keeps 16 a page and drops the oldest,
-// which then draws nothing) fails the capture that would have shown it, a video's chunk unkept. And
-// each cut (a page and its hash) keeps its chunks in .segments.noindex/<cut>/: a square cut after the
-// master leaves the master's kept chunks alone, and a second render of the same cut while one runs
-// stops at once (its fresh start would delete the first one's chunks).
+// Three more guards. A page that loses a WebGL context (Chrome keeps 16 a page and drops the oldest,
+// which then draws nothing) fails the capture that would have shown it, a video's chunk unkept.
+// A video's chunk that fails (a capture Chrome could not take, a page that crashed, that lost a WebGL
+// context or came out at another size) is done again on a fresh browser, up to 3 times, from the second
+// time with one worker fewer; each time the log names the worker, the frame, the error, and the state of
+// the page, its GPU process and the memory. A chunk that fails a fourth time stops the render, naming its
+// frame, the finished chunks kept for RESUME=1; so does the page's own error (a seek that threw), at once.
+// CRASH_AT=f[:n] checks this: it crashes the page's renderer as frame f starts, its first n times (1).
+// And each cut (a page and its hash) keeps its chunks in .segments.noindex/<cut>/: a square cut after the
+// master leaves the master's kept chunks alone, and so does a range (FROM/TO short of the whole film,
+// which its frames name: what is run beside a stopped master); a second render of the same cut while
+// one runs stops at once (its fresh start would delete the first one's chunks).
 import { chromium } from 'playwright-core';
 import { spawn, spawnSync, execFile } from 'node:child_process';
-import { constants as osc, cpus, homedir, setPriority } from 'node:os';
+import { constants as osc, cpus, freemem, homedir, setPriority, tmpdir, totalmem } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { constants as fsc, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -235,7 +245,14 @@ function linuxThermometer() {
 async function startHeat(workers, most = null) {
   const TMAX = Number(process.env.TEMP_MAX ?? 80), thermo = TMAX > 0 ? thermometer() : null, adapt = !!thermo && most != null;
   const heat = { hot: false, now: null, peak: null, held: 0, since: 0, unit: thermo?.unit, stop() {}, // stop: only a running governor has one
-    adapt, most: adapt ? most : workers, active: workers, fewest: workers, busiest: workers };
+    adapt, most: adapt ? most : workers, active: workers, fewest: workers, busiest: workers,
+    // one worker fewer than render now, for the rest of the render whatever the heat (a chunk that failed again):
+    // the ceiling comes down to it, so the governor adds none back. False at one
+    shed() {
+      if (heat.active <= 1) return false;
+      heat.most = --heat.active; heat.fewest = Math.min(heat.fewest, heat.active);
+      return true;
+    } };
   if (thermo) {
     // the hold's ceiling and release, and inside them the count's band: one more well under the ceiling, one less as it nears it
     const [limit, back, cool, warm] = thermo.unit === '°C' ? [TMAX, TMAX - 8, TMAX - 10, TMAX - 3] : [2, 1, 0, 1];
@@ -379,11 +396,33 @@ async function openPage(browser, meta, extraHash) {
 // with grain is 2-3 MB of noise, which the default encoder took ~220 ms over, against ~60 ms.
 // clip: CDP's, for a smaller picture (opts go to seek). The seek and the WebGL check are one round
 // trip, so a context the seek pushed out (a look made on its first frame) stops it before the capture.
+// A seek that fails is marked (e.seek): a video tells the page's own error from a browser's fault by it.
 const shot = async (page, t, opts = {}, clip) => {
-  assertGL(await page.evaluate(async ([tt, o]) => { await window.seek(tt, o); return window.__filmGL(); }, [t, opts]));
+  assertGL(await page.evaluate(async ([tt, o]) => { await window.seek(tt, o); return window.__filmGL(); }, [t, opts]).catch((e) => { e.seek = true; throw e; }));
   const { data } = await CDP.get(page).send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, ...(clip && { clip }) });
   return Buffer.from(data, 'base64');
 };
+// What a video logs when a chunk fails, to see a pattern: whether the page still answers, its WebGL, the
+// browser's GPU process (its pid at launch against now: gone, or started again), and the machine's free memory.
+// Each question gets 3 s: a browser that has hung must not hold the retry up. (The timer is cleared: one left
+// running kept a finished render from exiting until it fired.)
+const within = (p, ms = 3000) => {
+  let timer;
+  return Promise.race([p, new Promise((r) => { timer = setTimeout(r, ms, null); })]).catch(() => null).finally(() => clearTimeout(timer));
+};
+const answers = async (page) => (await within(page.evaluate(() => true))) === true;
+const gpuOf = async (browser) => {
+  const s = await within(browser.newBrowserCDPSession());
+  const info = s && await within(s.send('SystemInfo.getProcessInfo'));
+  s?.detach().catch(() => {});
+  return info ? info.processInfo.find((p) => p.type === 'GPU')?.id ?? 0 : null; // 0: none, null: not known
+};
+// (on a Mac os.freemem() counts only the pages nobody holds, a few per cent of a machine at rest: memory_pressure's
+// figure is the one to read; on Linux Node's own is MemAvailable)
+function memoryFree() {
+  if (process.platform !== 'darwin') return Math.round(100 * freemem() / totalmem());
+  return Number(/free percentage: (\d+)%/.exec(spawnSync('memory_pressure', ['-Q'], { encoding: 'utf8', timeout: 3000 }).stdout || '')?.[1]) || null;
+}
 // a write to ffmpeg's stdin that waits when the pipe is full
 const feed = (ff, buf) => ff.stdin.write(buf) || new Promise((r) => ff.stdin.once('drain', r));
 const ffmpeg = (argv, opts = {}) => new Promise((res, rej) => {
@@ -587,6 +626,76 @@ async function launchChrome(opts = {}) {
     return chromium.launch({ ...opts, executablePath: alt });
   }
 }
+// ---------------------------------------------------------------- selftest
+// node render.mjs --selftest: a video's faults, on a page of its own (1 s, 160x90, 30 frames, 4 subframes, chunks of
+// 6 frames) in a folder of its own, each render a run of this file as a user runs it. A renderer crashed once
+// (CRASH_AT) is retried and the film is the same, frame for frame, as one rendered without; one that keeps crashing
+// stops the render, naming the frame, its finished chunks kept; a range of the same page leaves them alone, and
+// RESUME=1 then reuses them into the same film again; the page's own error stops it at once. WORKERS, QOS and
+// TEMP_MAX are left as they are.
+const TINY = `<!doctype html><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id="c" width="160" height="90"></canvas><script>
+window.PROMO_META = { width: 160, height: 90, fps: 30, duration: 1, loop: false };
+const g = document.getElementById('c').getContext('2d'), bad = Number((/throw=(\\d+)/.exec(location.hash) || [])[1]);
+window.seek = async (t) => {
+  if (Math.floor(t * 30 + 1e-6) === bad) throw new Error('the page cannot draw frame ' + bad);
+  g.fillStyle = 'rgb(' + Math.round(255 * t) + ',64,' + Math.round(255 * (1 - t)) + ')'; g.fillRect(0, 0, 160, 90);
+  g.fillStyle = '#fff'; g.fillRect(Math.round(140 * t), 35, 20, 20);
+};
+window.ready = Promise.resolve();
+</script>`;
+async function selftest() {
+  const dir = mkdtempSync(join(tmpdir(), 'manovella-render-')), page = join(dir, 'tiny.html');
+  writeFileSync(page, TINY);
+  // every setting this file reads is cleared from the renders' environment, read from its own source so a new one is
+  // too, but the machine's own: the worker count, QoS and heat as the user left them, and which Chrome
+  const keep = ['WORKERS', 'QOS', 'TEMP_MAX', 'MANOVELLA_CHROME'];
+  const read = new Set([...readFileSync(fileURLToPath(import.meta.url), 'utf8').matchAll(/process\.env\.([A-Z0-9_]+)/g)].map((m) => m[1]).filter((k) => !keep.includes(k)));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !read.has(k)));
+  const render = (out, more = {}) => {
+    const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'video', join(dir, out)],
+      { cwd: dir, env: { ...env, PAGE: page, SUB: '4', SUB_FAST: '0', CHUNK: '0.2', ...more }, encoding: 'utf8', timeout: 300000 });
+    return { code: r.status, log: `${r.stdout || ''}${r.stderr || ''}${r.error ? r.error.message : ''}` };
+  };
+  const md5s = (f) => (existsSync(f) ? spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-f', 'framemd5', '-'], { encoding: 'utf8' }).stdout : '')
+    .split('\n').filter((l) => l && !l.startsWith('#')).map((l) => l.split(',').pop().trim());
+  const segDir = join(dir, '.segments.noindex', 'tiny.html'), chunks = () => (existsSync(segDir) ? readdirSync(segDir).filter((n) => /^chunk-\d+\.mkv$/.test(n)).length : 0);
+  let failed = 0;
+  const check = (ok, what, r) => {
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
+    if (!ok) { failed++; if (r) console.log(r.log.trim().split('\n').slice(-12).map((l) => `     | ${l}`).join('\n')); }
+  };
+  const t0 = Date.now();
+  const ref = render('ref.mp4'), REF = md5s(join(dir, 'ref.mp4'));
+  check(ref.code === 0 && REF.length === 30, `a render with no fault: ${REF.length} frames`, ref);
+  const once = render('once.mp4', { CRASH_AT: '20' });
+  check(once.code === 0 && /frame 20 \(0\.67 s\), subframe 1 of 4 failed: .+A fresh browser and the chunk again \(1\/3\)/.test(once.log) && /1 failed chunk done again on a fresh browser, failed at frame 20/.test(once.log),
+    'a renderer crashed at frame 20: the chunk done again on a fresh browser, and the render finished', once);
+  check(md5s(join(dir, 'once.mp4')).join() === REF.join(), '  the same 30 frames as the render with no fault', once);
+  const stop = render('stop.mp4', { CRASH_AT: '29:9' }), kept = chunks();
+  check(stop.code !== 0 && /frame 29 \(0\.97 s\), subframe 1 of 4 failed on 4 browsers in turn/.test(stop.log) && /RESUME=1 goes on from them/.test(stop.log) && !existsSync(join(dir, 'stop.mp4')),
+    'a renderer that crashes at frame 29 every time: the render stopped after 4 browsers, naming the frame', stop);
+  // the workers rendering then, and after (the heat may have added one meanwhile)
+  const [, were, now] = /one worker fewer from now on \((\d+) → (\d+)\)/.exec(stop.log) || [];
+  check(were > 1 && now === String(were - 1), `  from the second failure on, one worker fewer: ${were} → ${now}`, stop);
+  check(kept > 0, `  its finished chunks kept: ${kept}`, stop);
+  const range = render('range.mp4', { FROM: '0', TO: '0.5' });
+  // (its frames are not compared with the film's: a lossy encode of 15 frames is not one of 30)
+  check(range.code === 0 && md5s(join(dir, 'range.mp4')).length === 15, 'a range of the same page beside the stopped one: its 15 frames', range);
+  check(chunks() === kept, `  the stopped render's ${kept} chunks still there`, range);
+  const resume = render('resume.mp4', { RESUME: '1' });
+  check(resume.code === 0 && new RegExp(`\\(${kept} of \\d+ chunks reused\\)`).test(resume.log) && !/no chunks to resume from/.test(resume.log),
+    `RESUME=1 after the range: ${kept} chunks reused`, resume);
+  check(md5s(join(dir, 'resume.mp4')).join() === REF.join(), '  the same 30 frames as the render with no fault', resume);
+  const bad = render('bad.mp4', { PAGE: `${page}#throw=12` });
+  check(bad.code !== 0 && /frame 12 \(0\.40 s\), subframe 1 of 4 failed \(the page's own error/.test(bad.log) && !/A fresh browser and the chunk again/.test(bad.log),
+    'the page\'s own error at frame 12: the render stopped at once, naming the frame', bad);
+  console.log(failed ? `${failed} failed: the renders are in ${dir}` : `all passed in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  if (!failed) rmSync(dir, { recursive: true, force: true });
+  return failed ? 1 : 0;
+}
+if (mode === '--selftest') process.exit(await selftest());
+
 const browser = await launchChrome({ args: GL });
 try {
   const probe = await openPage(browser);
@@ -803,11 +912,18 @@ try {
     // of the render's own
     // A cut's name is readable and bounded: a Studio page's hash runs to hundreds of bytes, past the
     // 255 of a file name, so a hash (or a long name) is cut short and a digest of the whole added
+    const FROM = Number(process.env.FROM || 0), TO = Number(process.env.TO || DUR);
+    if (!(FROM >= 0 && TO <= DUR + 1e-9 && TO > FROM)) throw new Error(`FROM/TO must lie within 0..${DUR}`);
+    const F0 = Math.round(FROM * FPS), F1 = Math.round(TO * FPS), frames = F1 - F0, len = frames / FPS;
+    if (frames <= 0) throw new Error(`FROM=${FROM} TO=${TO} is no frame at ${FPS} fps: a range needs at least one`);
     const id = basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH);
-    // A draft (PREVIEW) and a render a check asks for (CUT_TAG, motioncheck.mjs's) have a folder of their own: a fresh
-    // render clears its folder, which must never be the kept chunks of a master that was stopped, or kept with KEEP=1
-    // (and so has a render drawn in software on purpose, GL=software: it is a check of what another machine draws)
-    const tag = [PREVIEW && 'preview', process.env.GL === 'software' && 'software', process.env.CUT_TAG].filter(Boolean).join('-');
+    // A draft (PREVIEW), a range (FROM/TO short of the whole film: its frames name it) and a render a check asks for
+    // (CUT_TAG, motioncheck.mjs's) have a folder of their own: a fresh render clears its folder, which must never be the
+    // kept chunks of a master that was stopped, or kept with KEEP=1 (a range is what is run beside a stopped master, to
+    // look at a transition or find a failing frame: in the master's folder its fresh start deleted the master's chunks).
+    // So has a render drawn in software on purpose, GL=software: it is a check of what another machine draws.
+    const range = F0 !== 0 || F1 !== Math.round(DUR * FPS);
+    const tag = [PREVIEW && 'preview', process.env.GL === 'software' && 'software', range && `range-${F0}-${F1}`, process.env.CUT_TAG].filter(Boolean).join('-');
     const cut = id.replace(/[^\w.-]+/g, '-').slice(0, 40) + (PAGE_HASH || id.length > 40 ? '-' + createHash('sha1').update(id).digest('hex').slice(0, 8) : '') + (tag && '.' + tag.replace(/[^\w-]+/g, '-'));
     const segRoot = join(HERE, '.segments.noindex'), segDir = join(segRoot, cut);
     mkdirSync(segRoot, { recursive: true });
@@ -815,10 +931,6 @@ try {
     if (existsSync(join(segRoot, 'manifest.json'))) console.log(`${segRoot} holds the chunks of a render.mjs before 0.18.4, which are not reused: delete them`);
     // a fixed count, or (unset) the most the chip's heat may choose, from a third of the cores
     const fixed = Number(workersArg || process.env.WORKERS) || 0, workers = fixed || workersMost();
-    const FROM = Number(process.env.FROM || 0), TO = Number(process.env.TO || DUR);
-    if (!(FROM >= 0 && TO <= DUR + 1e-9 && TO > FROM)) throw new Error(`FROM/TO must lie within 0..${DUR}`);
-    const F0 = Math.round(FROM * FPS), F1 = Math.round(TO * FPS), frames = F1 - F0, len = frames / FPS;
-    if (frames <= 0) throw new Error(`FROM=${FROM} TO=${TO} is no frame at ${FPS} fps: a range needs at least one`);
     const AUDIO = process.env.AUDIO, withAudio = AUDIO && ext !== '.gif';
     const beat = 60 / (META.bpm || 120), at = Number(process.env.AUDIO_AT || 0) + FROM;
     const src = !withAudio ? null : AUDIO === 'click' // a decaying ping on every beat, higher on each bar's first
@@ -951,53 +1063,109 @@ try {
     // between frames, and once no chunk is left to hand out it finishes its own (so a render never waits on a chunk
     // held by a worker that is waiting) or, never launched, ends
     const benched = (i) => i >= heat.active && next < todo.length;
-    await Promise.all(Array.from({ length: Math.min(heat.most, todo.length) }, async (_, i) => {
-      while (benched(i)) await sleep(500);
-      if (next >= todo.length) return;
-      // a browser per worker: a browser encodes its screenshots on one thread, so eight pages in
-      // one browser took turns — 223 ms a frame with grain, 22 ms with a browser each (measured)
-      let own, page;
+    // a browser per worker: a browser encodes its screenshots on one thread, so eight pages in
+    // one browser took turns — 223 ms a frame with grain, 22 ms with a browser each (measured).
+    // gpu: its GPU process's pid at launch, which a failed chunk's log compares with the one then.
+    const launch = async () => {
       for (let attempt = 1; ; attempt++) {
-        own = await launchChrome({ args: GL });
-        page = await openPage(own, META);
-        if (digest(await shot(page, refT, refO)) === REF) break;
-        if (attempt === 3) { console.log('a worker\'s browser still draws the reference frame differently after 3 launches: rendering on, but this render may not repeat to the byte'); break; }
+        const own = await launchChrome({ args: GL }), page = await openPage(own, META);
+        const same = digest(await shot(page, refT, refO)) === REF;
+        if (same || attempt === 3) {
+          if (!same) console.log('a worker\'s browser still draws the reference frame differently after 3 launches: rendering on, but this render may not repeat to the byte');
+          return { own, page, gpu: await gpuOf(own) };
+        }
         console.log(`a worker's browser drew the reference frame differently: launching it again (${attempt}/3)`);
         await own.close();
       }
+    };
+    // A chunk that fails is done again (the header says what is retried, and CRASH_AT): one capture Chrome could not
+    // take stopped a 9:16 master 80 minutes in, and stopped it again when resumed, at the same frames, with three
+    // 1080x1920 pages rendering that stretch at once, while each chunk rendered alone, or two at a time: hence the
+    // worker fewer from a chunk's second failure. A failed chunk never gets its final name, so a redone one starts clean.
+    const RETRIES = 3, crash = /^(\d+)(?::(\d+))?$/.exec(process.env.CRASH_AT || ''), crashF = crash ? Number(crash[1]) : -1, crashN = Number(crash?.[2] || 1);
+    let crashes = 0;
+    const retried = []; // the frames a chunk failed at and was done again
+    const renderChunk = async (i, page, c, at) => {
+      const tmp = c.file.replace(/\.mkv$/, '.tmp.mkv'), n = c.sub, J = jitterFor(n);
+      let ff;
+      // each chunk starts on a frame boundary, so tmix never mixes across chunks
+      const blend = `tmix=frames=${n},select='eq(mod(n\\,${n})\\,${n - 1})',setpts=N/${FPS}/TB`;
+      // ALPHA: averaged premultiplied, so an edge covered in some subframes keeps its colour, in 16
+      // bits, so a pixel covered in one subframe of 48 keeps it too; kept as FFV1, which holds alpha
+      const [vf, codec] = ALPHA ? [`format=gbrap16le,premultiply=inplace=1,${blend},unpremultiply=inplace=1`, ['-c:v', 'ffv1', '-pix_fmt', 'gbrap16le']]
+        : [blend, ['-c:v', 'libx264rgb', '-qp', '0', '-preset', 'ultrafast']];
+      const closed = ffmpeg(['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS * n), '-i', '-',
+        '-vf', vf, '-r', String(FPS), ...codec, tmp],
+      { stdio: ['pipe', 'inherit', 'inherit'], onSpawn: (p) => (ff = p) });
+      try {
+        for (let f = c.f0; f < c.f1; f++) {
+          while (heat.hot || benched(i)) await sleep(500); // between frames only: a frame's subframes stay together
+          at.f = f;
+          if (f === crashF && crashes < crashN) { // (the command never answers: the page's crash does)
+            crashes++; const crashed = new Promise((r) => page.once('crash', r));
+            CDP.get(page).send('Page.crash').catch(() => {}); await within(crashed, 10000);
+          }
+          for (let s = 0; s < n; s++) {
+            at.s = s;
+            const buf = await shot(page, subT(f, s, n), { ...(J && { jitter: J[s] }), frame: f / FPS });
+            // a subframe at another size never reaches the blend
+            const [pw, ph] = pngSize(buf);
+            if (pw !== META.width || ph !== META.height) throw new Error(`a subframe came out ${pw}x${ph}, not ${META.width}x${META.height}`);
+            await feed(ff, buf);
+          }
+          at.frames++; done++; doneSub += n; log();
+        }
+        ff.stdin.end();
+        await closed.catch((e) => { e.encoder = true; throw e; });
+      } catch (e) { // ffmpeg goes, with what it had: nothing written to it is left to fail later as a broken pipe
+        ff.stdin.destroy(); ff.kill('SIGKILL'); closed.catch(() => {}); rmSync(tmp, { force: true });
+        throw e;
+      }
+      renameSync(tmp, c.file); // only a finished chunk has the final name, so RESUME never trusts half of one
+    };
+    // what the failed chunk's log says beside the error (`within` above: a hung browser holds nothing up)
+    const stateOf = async ({ own, page, gpu }, alive) => {
+      const [gl, now] = await Promise.all([alive ? within(page.evaluate(() => window.__filmGL())) : null, gpuOf(own)]), mem = memoryFree();
+      const g = now == null || gpu == null ? 'its GPU process not known' : !now ? `its GPU process (${gpu}) gone` : now === gpu ? `its GPU process (${gpu}) running` : `its GPU process started again (${gpu}, now ${now})`;
+      return `page ${alive ? 'answering' : 'not answering'}${gl?.[1] ? `, ${gl[0]} of its ${gl[1]} WebGL contexts lost` : ''}, ${g}${mem != null ? `, ${mem}% of the memory free` : ''}${heat.now != null ? `, ${heat.now} ${heat.unit}` : ''}`;
+    };
+    await Promise.all(Array.from({ length: Math.min(heat.most, todo.length) }, async (_, i) => {
+      let b = null; // launched for its first chunk, and again for a chunk done again
       try {
         for (;;) {
           while (benched(i)) await sleep(500);
           if (next >= todo.length) break;
-          const c = todo[next++], tmp = c.file.replace(/\.mkv$/, '.tmp.mkv'), n = c.sub, J = jitterFor(n);
-          let ff;
-          // each chunk starts on a frame boundary, so tmix never mixes across chunks
-          const blend = `tmix=frames=${n},select='eq(mod(n\\,${n})\\,${n - 1})',setpts=N/${FPS}/TB`;
-          // ALPHA: averaged premultiplied, so an edge covered in some subframes keeps its colour, in 16
-          // bits, so a pixel covered in one subframe of 48 keeps it too; kept as FFV1, which holds alpha
-          const [vf, codec] = ALPHA ? [`format=gbrap16le,premultiply=inplace=1,${blend},unpremultiply=inplace=1`, ['-c:v', 'ffv1', '-pix_fmt', 'gbrap16le']]
-            : [blend, ['-c:v', 'libx264rgb', '-qp', '0', '-preset', 'ultrafast']];
-          const closed = ffmpeg(['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS * n), '-i', '-',
-            '-vf', vf, '-r', String(FPS), ...codec, tmp],
-          { stdio: ['pipe', 'inherit', 'inherit'], onSpawn: (p) => (ff = p) });
-          for (let f = c.f0; f < c.f1; f++) {
-            while (heat.hot || benched(i)) await sleep(500); // between frames only: a frame's subframes stay together
-            for (let s = 0; s < n; s++) {
-              const buf = await shot(page, subT(f, s, n), { ...(J && { jitter: J[s] }), frame: f / FPS });
-              // a subframe at another size never reaches the blend
-              const [pw, ph] = pngSize(buf);
-              if (pw !== META.width || ph !== META.height) throw new Error(`a subframe came out ${pw}x${ph}, not ${META.width}x${META.height}: RESUME=1 keeps the finished chunks`);
-              await feed(ff, buf);
+          const c = todo[next++];
+          for (let attempt = 1; ; attempt++) {
+            const at = { f: c.f0, s: 0, frames: 0 };
+            try {
+              if (!b) { while (benched(i)) await sleep(500); b = await launch(); }
+              await renderChunk(i, b.page, c, at);
+              break;
+            } catch (e) {
+              done -= at.frames; doneSub -= at.frames * c.sub;
+              const alive = !!b && await answers(b.page);
+              const whose = e.encoder ? 'the encoder\'s error' : e.seek && alive ? 'the page\'s own error' : null;
+              const where = `worker ${i + 1}, chunk ${c.k}: ${b ? `frame ${at.f} (${(at.f / FPS).toFixed(2)} s), subframe ${at.s + 1} of ${c.sub}` : 'a fresh browser\'s launch'}`;
+              const state = b ? await stateOf(b, alive) : null;
+              // its page's context first: a browser whose page had crashed took 16 s to close, 0.5 s that way
+              if (b) { const { own, page } = b; await within(page.context().close().catch(() => {}).then(() => own.close()), 10000); }
+              b = null;
+              const why = String(e.message).split('\n')[0].trim();
+              if (whose || attempt > RETRIES) {
+                throw new Error(`${where} failed${whose ? ` (${whose}, which a fresh browser would repeat)` : ` on ${attempt} browsers in turn`}: ${why}${state ? ` (${state})` : ''}. `
+                  + `The finished chunks are kept: RESUME=1 goes on from them${whose ? '' : `. \`render.mjs stills <dir> ${+(at.f / FPS).toFixed(3)}\` shows whether the page draws that frame on its own`}`, { cause: e });
+              }
+              const fewer = attempt >= 2 && heat.shed();
+              retried.push(at.f);
+              console.log(`${where} failed: ${why}${state ? ` (${state})` : ''}. A fresh browser and the chunk again (${attempt}/${RETRIES})${fewer ? `, with one worker fewer from now on (${heat.active + 1} → ${heat.active})` : ''}`);
             }
-            done++; doneSub += n; log();
           }
-          ff.stdin.end();
-          await closed;
-          renameSync(tmp, c.file); // only a finished chunk has the final name, so RESUME never trusts half of one
         }
-      } finally { await own.close(); }
+      } finally { await b?.own.close(); }
     }));
     log(true);
+    if (retried.length) console.log(`${retried.length} failed chunk${retried.length === 1 ? '' : 's'} done again on a fresh browser, failed at frame${retried.length === 1 ? '' : 's'} ${retried.join(', ')}`);
     heat.stop();
 
     const list = join(segDir, 'list.txt');
@@ -1109,7 +1277,7 @@ try {
     if (!r || (r.ok && !r.n)) { console.log('beats: nothing measured'); process.exitCode = 2; }
     else if (!r.ok) process.exitCode = 1;
   } else {
-    console.error('usage: render.mjs stills <dir> t… | sheet <dir> [n] | looks <dir> <t> [preset…] | loopcheck | seekcheck [n] | speeds [out.json] | video <out> [workers] | beats');
+    console.error('usage: render.mjs stills <dir> t… | sheet <dir> [n] | looks <dir> <t> [preset…] | loopcheck | seekcheck [n] | speeds [out.json] | video <out> [workers] | beats | --selftest');
     process.exitCode = 2;
   }
 } finally {
