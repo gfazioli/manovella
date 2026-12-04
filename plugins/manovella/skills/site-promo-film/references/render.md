@@ -116,14 +116,15 @@ Read this (§7) when a render fails or is resumed, for another format (HEVC, Pro
   rendered alone, and two chunks at a time; only three 1080x1920 pages on that stretch at once
   failed. So a chunk that fails (a capture, a page that crashed, a lost WebGL context, a subframe
   at another size) is now done again on a fresh browser, up to 3 times, and from its second
-  failure on the render goes on with one worker fewer for good (down to one; the heat adds none
+  failure on the render goes on with one worker fewer each time, for good (down to one; the heat adds none
   back, and the last chunks, once none is left to hand out, keep to it too): what got that master
   through by hand, `RESUME=1 WORKERS=2`. Each time
   the log names the worker, the chunk, the frame and subframe, the error, and the state: whether
   the page still answers, its lost WebGL contexts, its browser's GPU process (running, gone, or
   started again under another pid) and the memory free (`memory_pressure` on a Mac). A fourth
   failure stops the render naming the frame, with what was finished kept for `RESUME=1`; the
-  page's own error (a `seek` that threw while the page still answers) and the encoder's stop it at
+  page's own error (a `seek` that threw while the page still answers, no WebGL context lost and its
+  GPU process the same) and the encoder's stop it at
   once, as a fresh browser would repeat them. A redone chunk is the same, frame for frame (below).
 - **Each cut keeps its own chunks.** Two `video` renders from one
   folder (a master and a square cut) shared `.segments.noindex/`, and the second one's fresh start
@@ -139,7 +140,7 @@ Read this (§7) when a render fails or is resumed, for another format (HEVC, Pro
   now leaves them alone, and `RESUME=1` picks them up after it. Chunks of a render.mjs before
   0.18.4, at the top of `.segments.noindex/`, are not reused: the render says so.
 - **`node render.mjs --selftest`** checks both on a page of its own (1 s, 160x90, 4 subframes,
-  chunks of 6 frames), each render a run of `render.mjs` as a user runs it (27 s on an idle M1 Max):
+  chunks of at most 6 frames), each render a run of `render.mjs` as a user runs it (27 s on an idle M1 Max):
   `CRASH_AT=20` crashes the page's renderer at frame 20 (a real crash, not a simulated error),
   and the film comes out the same, frame for frame (framemd5), as one rendered with no fault;
   `CRASH_AT=29:9` crashes it every time, and the render stops after 4 browsers naming frame 29,

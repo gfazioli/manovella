@@ -438,7 +438,7 @@ each frame the sixteen cover: 180° is a film camera's, crisper, at the same cos
 **Checks.** A page that loses a WebGL context (Chrome keeps 16 a page, and a lost one draws nothing)
 fails the capture instead of delivering an empty backdrop. A chunk that fails (a capture Chrome
 could not take, a page that crashed) is done again on a fresh browser, up to three times, from the
-second with one worker fewer, and a render that still fails stops naming the frame, its finished
+second with one worker fewer each time, and a render that still fails stops naming the frame, its finished
 chunks kept for `RESUME=1`. Each cut keeps its chunks in a folder of its own, and so does a range,
 so neither a square cut nor a `FROM`/`TO` run beside a stopped master deletes the master's. Before the first frame, the soundtrack: a
 file without sound or an `AUDIO_AT` past its end stops the render, a track shorter than the film or
