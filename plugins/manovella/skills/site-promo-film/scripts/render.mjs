@@ -245,13 +245,15 @@ function linuxThermometer() {
 async function startHeat(workers, most = null) {
   const TMAX = Number(process.env.TEMP_MAX ?? 80), thermo = TMAX > 0 ? thermometer() : null, adapt = !!thermo && most != null;
   const heat = { hot: false, now: null, peak: null, held: 0, since: 0, unit: thermo?.unit, stop() {}, // stop: only a running governor has one
-    adapt, most: adapt ? most : workers, active: workers, fewest: workers, busiest: workers,
-    // one worker fewer than render now, for the rest of the render whatever the heat (a chunk that failed again):
-    // the ceiling comes down to it, so the governor adds none back. False at one
+    adapt, most: adapt ? most : workers, active: workers, fewest: workers, busiest: workers, cap: Infinity,
+    // One worker fewer than render now (a chunk that failed again), for the rest of the render whatever the heat: the
+    // ceiling comes down to it, so the governor adds none back, and `cap` holds it once no chunk is left to hand out,
+    // when the workers the count does not cover would otherwise all finish their own at once. At one it stays one.
+    // [before, after], or null when one already rendered
     shed() {
-      if (heat.active <= 1) return false;
-      heat.most = --heat.active; heat.fewest = Math.min(heat.fewest, heat.active);
-      return true;
+      const was = Math.min(heat.active, heat.cap), now = Math.max(1, was - 1);
+      heat.cap = heat.most = heat.active = now; heat.fewest = Math.min(heat.fewest, now);
+      return now < was ? [was, now] : null;
     } };
   if (thermo) {
     // the hold's ceiling and release, and inside them the count's band: one more well under the ceiling, one less as it nears it
@@ -676,8 +678,9 @@ async function selftest() {
   check(stop.code !== 0 && /frame 29 \(0\.97 s\), subframe 1 of 4 failed on 4 browsers in turn/.test(stop.log) && /RESUME=1 goes on from them/.test(stop.log) && !existsSync(join(dir, 'stop.mp4')),
     'a renderer that crashes at frame 29 every time: the render stopped after 4 browsers, naming the frame', stop);
   // the workers rendering then, and after (the heat may have added one meanwhile)
-  const [, were, now] = /one worker fewer from now on \((\d+) → (\d+)\)/.exec(stop.log) || [];
-  check(were > 1 && now === String(were - 1), `  from the second failure on, one worker fewer: ${were} → ${now}`, stop);
+  // (WORKERS=1, or the heat down to one: none to shed)
+  const [, were, now] = /one worker fewer from now on \((\d+) → (\d+)\)/.exec(stop.log) || [], one = !were && /on one worker from now on/.test(stop.log);
+  check(one || (were > 1 && now === String(were - 1)), `  from the second failure on, one worker fewer: ${one ? 'one rendered already' : `${were} → ${now}`}`, stop);
   check(kept > 0, `  its finished chunks kept: ${kept}`, stop);
   const range = render('range.mp4', { FROM: '0', TO: '0.5' });
   // (its frames are not compared with the film's: a lossy encode of 15 frames is not one of 30)
@@ -1063,13 +1066,19 @@ try {
     // between frames, and once no chunk is left to hand out it finishes its own (so a render never waits on a chunk
     // held by a worker that is waiting) or, never launched, ends
     const benched = (i) => i >= heat.active && next < todo.length;
+    // and after a shed, a worker renders only while fewer than `cap` of the workers before it hold a chunk unfinished:
+    // the first ones always go on, so a held chunk is always done
+    const holding = [], waits = (i) => benched(i) || holding.slice(0, i).filter(Boolean).length >= heat.cap;
     // a browser per worker: a browser encodes its screenshots on one thread, so eight pages in
     // one browser took turns — 223 ms a frame with grain, 22 ms with a browser each (measured).
     // gpu: its GPU process's pid at launch, which a failed chunk's log compares with the one then.
+    // its page's context first: a browser whose page had crashed took 16 s to close, 0.5 s that way
+    const retire = (own, page) => within((page ? page.context().close().catch(() => {}) : Promise.resolve()).then(() => own.close()), 10000);
     const launch = async () => {
       for (let attempt = 1; ; attempt++) {
-        const own = await launchChrome({ args: GL }), page = await openPage(own, META);
-        const same = digest(await shot(page, refT, refO)) === REF;
+        const own = await launchChrome({ args: GL });
+        let page, same;
+        try { page = await openPage(own, META); same = digest(await shot(page, refT, refO)) === REF; } catch (e) { await retire(own, page); throw e; }
         if (same || attempt === 3) {
           if (!same) console.log('a worker\'s browser still draws the reference frame differently after 3 launches: rendering on, but this render may not repeat to the byte');
           return { own, page, gpu: await gpuOf(own) };
@@ -1099,7 +1108,7 @@ try {
       { stdio: ['pipe', 'inherit', 'inherit'], onSpawn: (p) => (ff = p) });
       try {
         for (let f = c.f0; f < c.f1; f++) {
-          while (heat.hot || benched(i)) await sleep(500); // between frames only: a frame's subframes stay together
+          while (heat.hot || waits(i)) await sleep(500); // between frames only: a frame's subframes stay together
           at.f = f;
           if (f === crashF && crashes < crashN) { // (the command never answers: the page's crash does)
             crashes++; const crashed = new Promise((r) => page.once('crash', r));
@@ -1117,8 +1126,10 @@ try {
         }
         ff.stdin.end();
         await closed.catch((e) => { e.encoder = true; throw e; });
-      } catch (e) { // ffmpeg goes, with what it had: nothing written to it is left to fail later as a broken pipe
-        ff.stdin.destroy(); ff.kill('SIGKILL'); closed.catch(() => {}); rmSync(tmp, { force: true });
+      } catch (e) { // ffmpeg goes, with what it had: nothing written to it is left to fail later as a broken pipe. Its file
+        // is removed once it has gone (Windows refuses a file a process still holds), and a refusal never hides this error
+        ff.stdin.destroy(); ff.kill('SIGKILL'); await closed.catch(() => {});
+        try { rmSync(tmp, { force: true }); } catch { /* the next attempt writes over it (-y) */ }
         throw e;
       }
       renameSync(tmp, c.file); // only a finished chunk has the final name, so RESUME never trusts half of one
@@ -1136,11 +1147,13 @@ try {
           while (benched(i)) await sleep(500);
           if (next >= todo.length) break;
           const c = todo[next++];
+          holding[i] = true;
           for (let attempt = 1; ; attempt++) {
             const at = { f: c.f0, s: 0, frames: 0 };
             try {
-              if (!b) { while (benched(i)) await sleep(500); b = await launch(); }
+              if (!b) { while (waits(i)) await sleep(500); b = await launch(); }
               await renderChunk(i, b.page, c, at);
+              holding[i] = false;
               break;
             } catch (e) {
               done -= at.frames; doneSub -= at.frames * c.sub;
@@ -1148,8 +1161,7 @@ try {
               const whose = e.encoder ? 'the encoder\'s error' : e.seek && alive ? 'the page\'s own error' : null;
               const where = `worker ${i + 1}, chunk ${c.k}: ${b ? `frame ${at.f} (${(at.f / FPS).toFixed(2)} s), subframe ${at.s + 1} of ${c.sub}` : 'a fresh browser\'s launch'}`;
               const state = b ? await stateOf(b, alive) : null;
-              // its page's context first: a browser whose page had crashed took 16 s to close, 0.5 s that way
-              if (b) { const { own, page } = b; await within(page.context().close().catch(() => {}).then(() => own.close()), 10000); }
+              if (b) await retire(b.own, b.page);
               b = null;
               const why = String(e.message).split('\n')[0].trim();
               if (whose || attempt > RETRIES) {
@@ -1158,7 +1170,7 @@ try {
               }
               const fewer = attempt >= 2 && heat.shed();
               retried.push(at.f);
-              console.log(`${where} failed: ${why}${state ? ` (${state})` : ''}. A fresh browser and the chunk again (${attempt}/${RETRIES})${fewer ? `, with one worker fewer from now on (${heat.active + 1} → ${heat.active})` : ''}`);
+              console.log(`${where} failed: ${why}${state ? ` (${state})` : ''}. A fresh browser and the chunk again (${attempt}/${RETRIES})${fewer ? `, with one worker fewer from now on (${fewer[0]} → ${fewer[1]})` : attempt >= 2 ? ', on one worker from now on' : ''}`);
             }
           }
         }
