@@ -8,9 +8,19 @@ eyebrow: Reference
 
 <Lead>Every Manovella release, newest first.</Lead>
 
-<span id="releases" />25 releases, newest first. Click any version to unfold its notes.
+<span id="releases" />26 releases, newest first. Click any version to unfold its notes.
 
-<Release version="1.28.0" name="Subtitles as files" date="December 2026" latest>
+<Release version="1.29.0" name="Long renders that carry on" date="December 2026" latest>
+
+- A chunk that fails (a capture Chrome could not take, a page that crashed, a lost WebGL context, a subframe at another size) is done again on a fresh browser, up to three times, instead of stopping the render: one such capture stopped a 9:16 master 80 minutes in, and stopped it again at the same frames when resumed. A chunk only gets its final name once complete, so nothing half-done is kept.
+- From a chunk’s second failure the render goes on with one worker fewer each time, down to one, and the heat adds none back: those frames failed only with three 1080x1920 pages on one stretch at once, and the master got through by hand with `RESUME=1 WORKERS=2`.
+- Each failure is logged with the worker, the chunk, the frame and subframe, the error, and the state of the page, its GPU process, the memory free and the chip’s heat. A fourth failure stops the render naming the frame, the finished chunks kept for `RESUME=1`; the page’s own error (a `seek` that threw with its GPU fine) and the encoder’s stop it at once.
+- A `FROM`/`TO` range short of the whole film keeps its chunks in a folder of its own, named by its frames (`promo.html.range-150-300`), so a range run beside a stopped master leaves the master’s chunks for `RESUME=1`: two ranges run to find those failing frames had deleted its 27 finished chunks, about 80 minutes of work. A range stopped under 1.28.0 starts afresh.
+- `node render.mjs --selftest` checks both on a page of its own in about 30&nbsp;s, with a real renderer crash: the film comes out the same, frame for frame, as one with no fault. CI runs it on Linux and Windows.
+
+</Release>
+
+<Release version="1.28.0" name="Subtitles as files" date="December 2026">
 
 - A film that speaks ships its subtitles as files by default: `captions` is `file` in the Studio and in a brief, the Tutorial recipe’s included. The `.srt` and `.vtt` go beside the film, the `.srt` rides in the mp4 as a track the player turns on, and the frame carries none. Burned-in subtitles can never be turned off, and on YouTube or a YouTube embed they double the player’s own; as files, YouTube shows them on request, and a translation is one more file (`<name>.<lang>.srt`).
 - Burned in (`burned`, or `both` with the files) works as before, for a platform watched muted such as Instagram or TikTok. The Studio offers *As a file only* first and says under each choice what it is for; a brief remembered from before keeps the subtitles it had.
