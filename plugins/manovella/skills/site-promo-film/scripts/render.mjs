@@ -145,7 +145,7 @@
 // context or came out at another size) is done again on a fresh browser, up to 3 times, from the second
 // time with one worker fewer; each time the log names the worker, the frame, the error, and the state of
 // the page, its GPU process and the memory. A chunk that fails a fourth time stops the render, naming its
-// frame, the finished chunks kept for RESUME=1; so does the page's own error (a seek that threw), at once.
+// frame, the finished chunks kept for RESUME=1; so does the page's own error (a seek that threw, its GPU fine), at once.
 // CRASH_AT=f[:n] checks this: it crashes the page's renderer as frame f starts, its first n times (1).
 // And each cut (a page and its hash) keeps its chunks in .segments.noindex/<cut>/: a square cut after the
 // master leaves the master's kept chunks alone, and so does a range (FROM/TO short of the whole film,
@@ -671,7 +671,7 @@ async function selftest() {
   const ref = render('ref.mp4'), REF = md5s(join(dir, 'ref.mp4'));
   check(ref.code === 0 && REF.length === 30, `a render with no fault: ${REF.length} frames`, ref);
   const once = render('once.mp4', { CRASH_AT: '20' });
-  check(once.code === 0 && /frame 20 \(0\.67 s\), subframe 1 of 4 failed: .+A fresh browser and the chunk again \(1\/3\)/.test(once.log) && /1 failed chunk done again on a fresh browser, failed at frame 20/.test(once.log),
+  check(once.code === 0 && /frame 20 \(0\.67 s\), subframe 1 of 4 failed: .+A fresh browser and the chunk again \(1\/3\)/.test(once.log) && /a failed chunk done again on a fresh browser once, at frame 20/.test(once.log),
     'a renderer crashed at frame 20: the chunk done again on a fresh browser, and the render finished', once);
   check(md5s(join(dir, 'once.mp4')).join() === REF.join(), '  the same 30 frames as the render with no fault', once);
   const stop = render('stop.mp4', { CRASH_AT: '29:9' }), kept = chunks();
@@ -1136,10 +1136,12 @@ try {
       renameSync(tmp, c.file); // only a finished chunk has the final name, so RESUME never trusts half of one
     };
     // what the failed chunk's log says beside the error (`within` above: a hung browser holds nothing up)
+    // gpu: a WebGL context lost, or the GPU process gone or started again, so a seek that threw may not be the page's own
     const stateOf = async ({ own, page, gpu }, alive) => {
       const [gl, now] = await Promise.all([alive ? within(page.evaluate(() => window.__filmGL())) : null, gpuOf(own)]), mem = memoryFree();
       const g = now == null || gpu == null ? 'its GPU process not known' : !now ? `its GPU process (${gpu}) gone` : now === gpu ? `its GPU process (${gpu}) running` : `its GPU process started again (${gpu}, now ${now})`;
-      return `page ${alive ? 'answering' : 'not answering'}${gl?.[1] ? `, ${gl[0]} of its ${gl[1]} WebGL contexts lost` : ''}, ${g}${mem != null ? `, ${mem}% of the memory free` : ''}${heat.now != null ? `, ${heat.now} ${heat.unit}` : ''}`;
+      return { gpu: gl?.[0] > 0 || (now != null && gpu != null && now !== gpu),
+        text: `page ${alive ? 'answering' : 'not answering'}${gl?.[1] ? `, ${gl[0]} of its ${gl[1]} WebGL contexts lost` : ''}, ${g}${mem != null ? `, ${mem}% of the memory free` : ''}${heat.now != null ? `, ${heat.now} ${heat.unit}` : ''}` };
     };
     await Promise.all(Array.from({ length: Math.min(heat.most, todo.length) }, async (_, i) => {
       let b = null; // launched for its first chunk, and again for a chunk done again
@@ -1158,10 +1160,10 @@ try {
               break;
             } catch (e) {
               done -= at.frames; doneSub -= at.frames * c.sub;
-              const alive = !!b && await answers(b.page);
-              const whose = e.encoder ? 'the encoder\'s error' : e.seek && alive ? 'the page\'s own error' : null;
+              const alive = !!b && await answers(b.page), st = b ? await stateOf(b, alive) : null, state = st?.text;
+              // a page's own error: its seek threw while it answers and its GPU is fine (a WebGL look's own code throws on a lost context)
+              const whose = e.encoder ? 'the encoder\'s error' : e.seek && alive && !st.gpu ? 'the page\'s own error' : null;
               const where = `worker ${i + 1}, chunk ${c.k}: ${b ? `frame ${at.f} (${(at.f / FPS).toFixed(2)} s), subframe ${at.s + 1} of ${c.sub}` : 'a fresh browser\'s launch'}`;
-              const state = b ? await stateOf(b, alive) : null;
               if (b) await retire(b.own, b.page);
               b = null;
               const why = String(e.message).split('\n')[0].trim();
@@ -1178,7 +1180,7 @@ try {
       } finally { await b?.own.close(); }
     }));
     log(true);
-    if (retried.length) console.log(`${retried.length} failed chunk${retried.length === 1 ? '' : 's'} done again on a fresh browser, failed at frame${retried.length === 1 ? '' : 's'} ${retried.join(', ')}`);
+    if (retried.length) console.log(`a failed chunk done again on a fresh browser ${retried.length === 1 ? 'once' : `${retried.length} times`}, at frame${retried.length === 1 ? '' : 's'} ${retried.join(', ')}`);
     heat.stop();
 
     const list = join(segDir, 'list.txt');
