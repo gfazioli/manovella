@@ -671,7 +671,7 @@ async function selftest() {
   const ref = render('ref.mp4'), REF = md5s(join(dir, 'ref.mp4'));
   check(ref.code === 0 && REF.length === 30, `a render with no fault: ${REF.length} frames`, ref);
   const once = render('once.mp4', { CRASH_AT: '20' });
-  check(once.code === 0 && /frame 20 \(0\.67 s\), subframe 1 of 4 failed: .+A fresh browser and the chunk again \(1\/3\)/.test(once.log) && /a failed chunk done again on a fresh browser once, at frame 20/.test(once.log),
+  check(once.code === 0 && /frame 20 \(0\.67 s\), subframe 1 of 4 failed: .+A fresh browser and the chunk again \(1\/3\)/.test(once.log) && /a chunk done again on a fresh browser once, failed at frame 20/.test(once.log),
     'a renderer crashed at frame 20: the chunk done again on a fresh browser, and the render finished', once);
   check(md5s(join(dir, 'once.mp4')).join() === REF.join(), '  the same 30 frames as the render with no fault', once);
   const stop = render('stop.mp4', { CRASH_AT: '29:9' }), kept = chunks();
@@ -1180,7 +1180,7 @@ try {
       } finally { await b?.own.close(); }
     }));
     log(true);
-    if (retried.length) console.log(`a failed chunk done again on a fresh browser ${retried.length === 1 ? 'once' : `${retried.length} times`}, at frame${retried.length === 1 ? '' : 's'} ${retried.join(', ')}`);
+    if (retried.length) console.log(`${retried.length === 1 ? 'a chunk done again on a fresh browser once' : `chunks done again on a fresh browser ${retried.length} times`}, failed at frame${retried.length === 1 ? '' : 's'} ${retried.join(', ')}`);
     heat.stop();
 
     const list = join(segDir, 'list.txt');
