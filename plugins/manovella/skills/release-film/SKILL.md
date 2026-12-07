@@ -13,7 +13,7 @@ every claim is bounded by a tag, and the film is one episode of a series.
 **This skill extends `site-promo-film`, in the sibling directory `../site-promo-film/`.
 Read its SKILL.md first**: the contract, the storyboards' numbers, direction, the look, bans,
 build rules, canvas traps, stills before the render, the reviewer, render and verify all apply
-unchanged, and its `references/` hold the detail a step names (read one when that step says so).
+unchanged, and its `references/` hold the rest of each step (read a step's file when that step starts).
 This file carries only what a release adds.
 
 | File | What it is |
@@ -77,7 +77,7 @@ default:
 Then **one storyboard** on the beat grid when the product has a kit (the style is settled,
 only the content is a choice), **three** when this is its first film. Each is written in numbers,
 with the film's BANNED list and its DONE list (site-promo-film §0, *The brief and the storyboards,
-in numbers*); a release film's DONE adds two: every string on screen hits `git grep -nF` at the ref
+in numbers*, and its `references/ask.md`); a release film's DONE adds two: every string on screen hits `git grep -nF` at the ref
 (§2), and `clickcheck.mjs` exits 0 (§3b). Its BANNED list never holds the kit's look, type or
 version card: a series keeps them (§5) and varies the format (§3). Wait for a go.
 

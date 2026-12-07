@@ -212,7 +212,7 @@ read when that step names it. This page is the catalogue.
 | `scripts/deliver.mjs` | The finished films into a folder of their own, and the work folder to the Trash once its source is safe. `--for x`: X's limits for a video or a GIF, each measured on the file. |
 | `scripts/fonts.mjs` | Another family for the kit, from Google Fonts with its licence; `check`, `list`. |
 | `guide.md` | The guided mode: what `?` does. |
-| `references/` | What `SKILL.md`'s steps name and an agent reads on demand: the files one by one, the Studio and its settings, the brief's fields, formats, transitions, voice, music, looks, the build's traps, 3D, the render, the delivery. |
+| `references/` | The rest of each of `SKILL.md`'s steps, read when the step starts: the files one by one, the Studio and its settings, the brief's fields, the questions and the storyboards in numbers, formats, transitions, voice, music, direction, looks, the build and its traps, 3D, the stills and the reviewer, the render, the delivery. |
 | `studio/` | The Studio: `studio.mjs` (the server, the window, the brief), the wizard (`index.html`, `studio.js`, `studio.css`), `stage.html` (the stand-in everything is previewed on), `schema.json`, `studio.json` (its name and version) and `icon-1024.png` (its window app's), `selftest.mjs` and `transcheck.mjs` (every transition, held to the pixel at both ends). |
 | `../release-film/template/release.html` | A "what's new" film: the change happening in place, on a version card. |
 

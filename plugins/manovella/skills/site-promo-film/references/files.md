@@ -1,8 +1,7 @@
 # The kit's files, one by one
 
 Read this before the first use of a template or a script in a film: what it is, what it writes and
-its options. SKILL.md's table is the short version of this one, and each script is documented at its
-top as well.
+its options. Each script is documented at its top as well.
 
 | File | What it is |
 | --- | --- |

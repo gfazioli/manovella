@@ -1,8 +1,30 @@
 # Looks
 
-Read this before tuning a preset or writing a look of your own (§4), for a picture as the backdrop,
-and when a gradient bands or a film with grain comes out heavy. README.md has the presets in
-pictures.
+Read this at §4, before the look is chosen: its first section is the step itself. Then, before
+tuning a preset or writing a look of your own, for a picture as the backdrop, and when a gradient
+bands or a film with grain comes out heavy. README.md has the presets in pictures.
+
+## Choosing the look
+
+`fx.js` draws everything behind the product and the finish over it, as pure functions of
+`t` and the camera, so stills, loop and render keep their guarantees. The page names its
+look in one line — `FX.look({ preset, palette: C, …overrides })` — and the settings are
+documented at the top of `fx.js`.
+
+Twenty-three presets and `photo` (a picture you may publish): `plain`, `paper`, `dots` (the
+templates' default), `grid`, `aura`, `spotlight`, `night`, `studio`, `mesh`, `meshdark`, `silk`,
+`lava`, `aurora`, `sunrise`, `halo`, `caustics`, `topo`, `halftone`, `clouds`, `lines`, `dunes`,
+`floor`, `ember`. Below: what each preset is, the fields and their periods, a picture an image
+model makes, a backdrop per chapter (`FX.sequence`), parallax, `keys`, the effects
+(`LOOK.glass()`, `LOOK.ripple()`, `FX.focus()`), and what was measured.
+
+- **What the measurements left as rules** (their numbers are below, *Measured while building it*): a preset
+  with a gradient keeps its `dither`, which is what stops the encoder banding it; moving `grain` is
+  a choice made knowing its price in megabytes, seeded per frame, never per subframe; a
+  `ctx.filter` blur is scaled by the zoom by hand (`glass` does it); glass belongs to the flat
+  parts of the film, not inside an offscreen 3D layer; and **a scratch canvas is made once, at its
+  final size**: a frame that depends on what was drawn before it is not a function of `t`, and
+  `seekcheck` fails it.
 
 ## The presets
 
