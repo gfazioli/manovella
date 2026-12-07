@@ -12,8 +12,8 @@ Manovella is a film engine and a Studio for Claude Code: the skills `site-promo-
 - **Other agents**: Codex and Copilot CLI install the plugin from the same marketplace.
   Antigravity CLI (`agy plugin install` of the repository's URL) finds `plugins/` and installs
   `plugins/manovella`, its version `plugin.json`'s, and turns `commands/studio.md` into the skill
-  `manovella-cmd-studio` (seen with agy 1.5.25; its docs do not describe it): no manifest of its
-  own. Gemini CLI installs an extension, `manovella-gemini.tar.gz`, that `scripts/gemini-pack.mjs` builds from the
+  `manovella:manovella-cmd-studio` (seen with agy 1.5.25; its docs do not describe it): no
+  manifest of its own. Gemini CLI installs an extension, `manovella-gemini.tar.gz`, that `scripts/gemini-pack.mjs` builds from the
   skills and `gemini/commands/` (the manifest's version is `plugin.json`'s, written at build time)
   and `.github/workflows/gemini-extension.yml` attaches to every GitHub Release. Gemini takes a
   release's asset only when it is the only one: attach nothing else to a release. Without it a
