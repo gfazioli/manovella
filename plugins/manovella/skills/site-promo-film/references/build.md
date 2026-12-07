@@ -1,8 +1,24 @@
 # Build: the stage, the canvas traps, tooling notes
 
-Read this (§5) before drawing a raster, a shadow, digits that change, a word through a clip, a tilted
-or lifted layer, or a cursor; when a slow move steps or shimmers; and to port a kit built before the
-stage. It ends with the tooling notes (a page over `file://`, fonts, zsh, ffmpeg 7).
+Read this at §5, before the page is built: its first section is the step itself. Then before
+drawing a raster, a shadow, digits that change, a word through a clip, a tilted or lifted layer,
+or a cursor; when a slow move steps or shimmers; and to port a kit built before the stage. It ends
+with the tooling notes (a page over `file://`, fonts, zsh, ffmpeg 7).
+
+## Building the page
+
+- One HTML file at the output resolution. `seek(t, opts)` is a pure function of `t`: no
+  CSS transitions, no timers, no state between frames. The page exposes
+  `window.PROMO_META = { width, height, fps, duration, bpm }` and `window.ready` (a promise
+  resolved once the fonts and the look are loaded) — `render.mjs` reads both.
+- **Springs are closed-form step responses that return exactly 1 once the residual is
+  under 2e-5**, so an end state is exact and the loop can be pixel-identical. A value
+  with several targets is the sum of one spring per change; a target may itself move
+  (`S0 + Σ pᵢ·(Sᵢ(t) − Sᵢ₋₁(t))`), which is how a morph can land on a panel whose
+  height is still animating.
+- Camera: springs on x, y and **log** zoom.
+- Everything must be at rest at the loop point, so check settle times against the end:
+  `FILM.settle(f, ζ)` seconds: under ζ 1, ln(5·10⁴) / (ζ·2π·f); from ζ 1 up, longer (§0).
 
 ## The stage
 

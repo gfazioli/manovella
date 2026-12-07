@@ -321,7 +321,7 @@ Or just ask: *"a 15 s promo loop of acme.app, 16:9 and 9:16, with our music"*.
 
 | Path | What it is |
 | --- | --- |
-| `plugins/manovella/skills/site-promo-film/` | The method (`SKILL.md`: the contract and the steps; `references/`: what a step reads on demand), the engine (`template/`), its tools (`scripts/`: render, beats, voice, mix, deliver, blender), the Studio (`studio/`) and its window kit (`studio/window/`). |
+| `plugins/manovella/skills/site-promo-film/` | The method (`SKILL.md`: the contract and the steps; `references/`: the rest of each step, read when it starts), the engine (`template/`), its tools (`scripts/`: render, beats, voice, mix, deliver, blender), the Studio (`studio/`) and its window kit (`studio/window/`). |
 | `scripts/vendor-three.mjs` | Builds the three.js the engine ships (`template/three/`), from a pinned release. |
 | `plugins/manovella/skills/release-film/` | Release films, on the same engine. |
 | `plugins/manovella/commands/studio.md` | `/manovella:studio`. |

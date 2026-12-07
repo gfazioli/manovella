@@ -1,8 +1,57 @@
 # Render: what `render.mjs` does, and what was measured
 
-Read this (§7) when a render fails or is resumed, for another format (HEVC, ProRes, WebM, GIF, a
-4:4:4 master, alpha), to set the shutter, and before changing the workers or the heat defaults.
-`render.mjs` documents every setting at its top. A track and the beat are `references/music.md`.
+Read this at §7, before the first full render: its first section is the step itself. Then when a
+render fails, stops or is resumed (`RESUME=1`; `KEEP=1` keeps the chunks, so another format is an
+encode, not a render), for another format (HEVC, ProRes, WebM, GIF, a 4:4:4 master, alpha), to set
+the shutter, and before changing the workers or the heat defaults. `render.mjs` documents every
+setting at its top. A track and the beat are `references/music.md`: read it before a film gets a
+track.
+
+## Rendering a film
+
+The commands are SKILL.md §7's.
+
+- **16 subframes, not 4**, and 48 on fast frames, which `render.mjs` plans by itself (`SUB_FAST=0`
+  turns it off; `PREVIEW` never has it). The shutter is `PROMO_META.shutter` or `SHUTTER=`, in
+  degrees (360, the default; 270, 180, 0); its phase is `SHUTTER_PHASE=`.
+- **Heat: one render at a time, and the chip sets the pace** (the thermal defaults). `render.mjs`
+  runs at full speed (QoS `default`) from a third of the cores: while the chip stays 10 °C under
+  the 80 °C ceiling it adds a worker every 20 s, up to six in ten cores; from 3 °C under it, it takes
+  one away; at the ceiling every worker holds. Never set `WORKERS`, raise `TEMP_MAX` or switch the
+  governor off unless the user asks; `QOS=utility` or `QOS=background` for a cooler, slower master.
+- **`loopcheck` must print PSNR inf**, and exits 1 when the seam differs (a film with
+  `loop = false` passes by saying so), and
+  **`seekcheck` fails below 100 dB PSNR** at up to 12 distinct frames (`seekcheck 30` for more): the page carries
+  state between frames. `motioncheck.mjs` is the check on stills' blind side: a film can pass every
+  still and hold one picture for ten seconds (§3's dead time).
+- **A capture fails, and draws nothing wrong**, when the page lost a WebGL context (Chrome keeps 16
+  a page: each fx.js WebGL base is one, the shader transitions share one, the 3D shots share one)
+  or did not capture at the film's size.
+- **Formats**: the extension decides (`.mp4` H.264, or `HEVC=1`; `.mov` ProRes 422 HQ; `.webm` VP9;
+  `.gif`), all tagged BT.709. `CHROMA=444` is a master, never the delivered file; a transparent
+  film is the look `transparent` with `ALPHA=1`, into a `.mov` or a `.webm`; `PROMO_META.chapters`
+  go into .mp4 and .mov.
+- **Music**: `AUDIO=track.mp3 AUDIO_AT=12.4 node render.mjs video …` muxes the track from 12.4 s in
+  aiming at -14 LUFS with the true peak at or under -1.5 dBTP before the AAC encode, raised by 12 dB at
+  most (`AUDIO_LUFS=-16` for another target, `AUDIO_NORM=0` to keep it as it is): targets, not
+  guarantees, so a film's audio figures are the ones the render prints, measured on the encoded file
+  (`references/music.md`; a platform's own limits: `deliver.mjs --for`); `AUDIO=click` is a
+  metronome on the page's `bpm`. The track is checked
+  before the first frame: read what the log says of it. A voice over music is one track before the
+  render: `mix.mjs` (*A film that speaks*, §2b).
+- **The beat**: `node beats.mjs track.mp3` before the storyboard's beat grid is fixed gives the
+  tempo, whether it holds, the bars, the section starts, and the bpm and `AUDIO_AT` for the page (a
+  track that drifts: `--out src/beats.js` and `FILM.beats`). Every `render.mjs video` with
+  `AUDIO=<track>` first measures the page's `B(n)` against the track's beats; `render.mjs beats`
+  does only that: exit 1 when they miss (35 ms), 2 when nothing was measured.
+- **The file is probed when it is written**: its size, its frames, its length within one frame
+  plus 0.02 s, its BT.709 tags and, when `AUDIO` was given, its sound (a GIF has neither). A file that does not match fails the render with
+  what is wrong, the chunks kept.
+- **Draft, then final**: `PREVIEW=1` renders the whole film at one subframe and half size,
+  about 16x faster (a 17 s film at 720p: 15 s); `FROM=… TO=…` renders one chapter at full
+  quality, its chunks apart from a stopped master's; `RESUME=1` picks up a stopped render; `KEEP=1`
+  and a second run give another format in seconds. A chunk that fails is done again on a fresh
+  browser (below, *Capture, chunks, and what fails a render*), so one failed capture no longer stops a long render.
 
 ## Subframes, the shutter, the blend, colour
 

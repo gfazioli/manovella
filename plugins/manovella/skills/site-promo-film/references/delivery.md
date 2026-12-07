@@ -1,7 +1,60 @@
 # Delivery
 
-Read this (§8) before the first delivery of a film, for a film that goes to X or to YouTube, and
-before the work folder goes to the Trash.
+Read this at §8, before the first delivery of a film: its first section is the step itself. Then
+for a film that goes to X (`--for x`: every limit, and what is repaired) or to YouTube
+(`<name>-youtube.txt`: its three sections and how each is counted), and before `trash` (what
+counts as safe).
+
+## Delivering a film
+
+Two folders, so that the film can be moved without its scaffolding and the scaffolding thrown away
+without the film:
+
+| Folder | Holds | Lifetime |
+| --- | --- | --- |
+| `~/Downloads/<name>-work/` | `src/` (page, engine, fonts, tools, `node_modules`), stills, sheets, looks, drafts, the renders | until the film is out, then the Trash |
+| `<delivery>` | only what gets used: every format and aspect of the film, a cover per aspect, a chapter list for a long film | the user's, to use |
+
+`<delivery>` is a folder named `<name>/`. With `deliverToLibrary` on and a music library set (the Studio section) it is
+`<library>/<Brand>/video/<name>/`; otherwise where the project's own instructions keep finished
+media, else `<name>/` in the work root. `deliver.mjs` refuses a folder whose name the delivered
+files do not start with.
+
+Render the masters in the work folder, the poster too (`render.mjs stills stills 0`: frame 0 is the
+loop's title card), then deliver them, renaming as they go (the command is SKILL.md §8's).
+
+- `deliver.mjs` **copies** and never overwrites: a new cut is `-v2`, a new name. A draft (`draft`, `preview`,
+  `wip` in the name) is refused, and so is a delivery folder inside the work folder. Everything is
+  checked before anything is copied.
+- **Videos** are probed and printed; one with chapters gets `<name>-chapters.txt`. **Subtitles**
+  are copied byte for byte, named like the film. **Covers** go through ImageOptim when it is
+  installed, and each pair is compared.
+- **A platform's limits**: `--for x`, or `node deliver.mjs check <file> --for x` for a file not
+  delivered yet, measures each of X's limits on the finished file and stops the delivery on one not
+  met. X takes 40 fps at most and a render is 60 by default: frame rate, loudness and true peak
+  are fixed on the delivered copy (`--fix <out>`); anything else takes a new render.
+- **A film that goes to YouTube also gets `<name>-youtube.txt`** beside it, written by hand after
+  the delivery: a title (≤ 100 characters), a description (≤ 5,000) and tags (≤ 500).
+
+Then report in one message: the delivery folder and its `open` command, the specs, the
+YouTube title, description and tags (when there is a `-youtube.txt`) in a fenced block each, ready to paste, what was verified and how,
+and the one limitation worth knowing, not a list of everything that went right.
+The work folder's path and size go on the last line, with what happens to it.
+
+**The work folder waits for the release, then goes to the Trash, and never by hand.** Its `src/` is
+the product's film kit until the kit is committed (release-film §5), so when the user says the film
+is out:
+
+```sh
+DRY=1 node deliver.mjs trash ~/Downloads/<name>-work --kit <repo>/scripts/film   # what would be lost
+node deliver.mjs trash ~/Downloads/<name>-work --kit <repo>/scripts/film
+```
+
+- `trash` refuses while a source file is not reachable from a remote branch of the kit's repository, or
+  a render that is not a draft has not been delivered: what fails is listed, with why. That list
+  is the user's decision: show it, and pass `--discard` only on their word.
+- **The folders beside the source are not judged**: read the line `trash` prints for them to the
+  user before the folder goes.
 
 ## Why two folders
 

@@ -20,6 +20,9 @@ Manovella is a film engine and a Studio for Claude Code: the skills `site-promo-
   Gemini install fails, so a release made by hand carries it from the start:
   `node scripts/gemini-pack.mjs` then `gh release create <tag> manovella-gemini.tar.gz …`. A command added
   to `plugins/manovella/commands/` gets its Gemini twin in `gemini/commands/manovella/`.
+- **A skill's body stays under 24,000 bytes**: Antigravity CLI loads no more of it, and
+  `studio/selftest.mjs` fails above it. A step that grows moves its detail into the skill's
+  `references/`, and the step names the file.
 - **The promo site** (`site/`): a Next.js app on the author's `next-app-mantine-docs-template`
   (Mantine, `@next/mdx`, Pagefind; Yarn 4, Node 24). `cd site && yarn install && yarn dev`, or
   `yarn build && yarn serve` for the static export at `http://localhost:4173/`, served as Vercel

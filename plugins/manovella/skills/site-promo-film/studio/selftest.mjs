@@ -76,7 +76,7 @@
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execSync } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
-import { mkdtempSync, readFileSync, mkdirSync, existsSync, rmSync, writeFileSync, chmodSync, statSync, realpathSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, mkdirSync, existsSync, rmSync, writeFileSync, chmodSync, statSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -143,6 +143,13 @@ check(/^\d+\.\d+\.\d+$/.test(IDENTITY.version || '') && IDENTITY.name === 'Manov
   ]) if (existsSync(file)) versions.push(version(JSON.parse(readFileSync(file, 'utf8'))));
   // the repository has both or neither: Antigravity CLI installs it from where the marketplace is
   check(versions.length > 1 && versions.every((v) => v === IDENTITY.version) && existsSync(market) === existsSync(agy), `studio.json, plugin.json, the marketplace and the Antigravity manifest say one version (${versions.join(', ')}; the Antigravity manifest ${existsSync(agy) ? 'there' : 'missing'})`);
+  // Antigravity CLI loads the first 24,000 bytes of a skill's body and drops the rest (its docs,
+  // Skills): a step that grows moves its detail into the skill's references/
+  for (const skill of readdirSync(join(root, 'skills'))) {
+    const text = readFileSync(join(root, 'skills', skill, 'SKILL.md'), 'utf8');
+    const bytes = Buffer.byteLength(text.slice(text.indexOf('\n---', 3) + 4));
+    check(bytes <= 24000, `${skill}'s body fits the 24,000 bytes Antigravity CLI loads (${bytes})`);
+  }
 }
 check(ICON.toString('ascii', 1, 4) === 'PNG' && ICON.readUInt32BE(16) === 1024 && ICON.readUInt32BE(20) === 1024, 'and a 1024 px PNG icon for its window app');
 // the voices the Studio offers are the ones voice.mjs says, in the tones it reads
