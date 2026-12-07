@@ -130,14 +130,19 @@ function start(extra = [], env = {}, { given = true, cwd } = {}) {
 
 // studio.json is what the window app is built from (the studio-window kit), and the page shows its version
 check(/^\d+\.\d+\.\d+$/.test(IDENTITY.version || '') && IDENTITY.name === 'Manovella' && IDENTITY.id === 'manovella' && IDENTITY.ping === '/api/ping', `the Studio has a name, an id, a semver version and a ping path (${IDENTITY.version})`);
-// one version for Manovella: the Studio's is the plugin's and its marketplace entry's (where this copy has them)
+// one version for Manovella: the Studio's is the plugin's, its marketplace entry's and Antigravity CLI's
+// manifest's (where this copy has them)
 {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-  const plugin = join(root, '.claude-plugin', 'plugin.json'), market = join(root, '..', '..', '.claude-plugin', 'marketplace.json');
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), repo = join(root, '..', '..');
+  const market = join(repo, '.claude-plugin', 'marketplace.json'), agy = join(repo, '.antigravity-plugin', 'plugin.json');
   const versions = [IDENTITY.version];
-  if (existsSync(plugin)) versions.push(JSON.parse(readFileSync(plugin, 'utf8')).version);
-  if (existsSync(market)) versions.push(JSON.parse(readFileSync(market, 'utf8')).plugins.find((p) => p.name === 'manovella')?.version);
-  check(versions.length > 1 && versions.every((v) => v === IDENTITY.version), `studio.json, plugin.json and the marketplace say one version (${versions.join(', ')})`);
+  for (const [file, version] of [
+    [join(root, '.claude-plugin', 'plugin.json'), (m) => m.version],
+    [market, (m) => m.plugins.find((p) => p.name === 'manovella')?.version],
+    [agy, (m) => m.version],
+  ]) if (existsSync(file)) versions.push(version(JSON.parse(readFileSync(file, 'utf8'))));
+  // the repository has both or neither: Antigravity CLI installs it from where the marketplace is
+  check(versions.length > 1 && versions.every((v) => v === IDENTITY.version) && existsSync(market) === existsSync(agy), `studio.json, plugin.json, the marketplace and the Antigravity manifest say one version (${versions.join(', ')}; the Antigravity manifest ${existsSync(agy) ? 'there' : 'missing'})`);
 }
 check(ICON.toString('ascii', 1, 4) === 'PNG' && ICON.readUInt32BE(16) === 1024 && ICON.readUInt32BE(20) === 1024, 'and a 1024 px PNG icon for its window app');
 // the voices the Studio offers are the ones voice.mjs says, in the tones it reads
@@ -1378,15 +1383,18 @@ if (s.code() === null) s.p.kill();
   if (b.at && b.state) {
     const ctx = await context(b.at);
     const r = await toSent(b.at);
-    check(ctx.agent === null && ctx.agents.length === 4 && r.texts.every((t) => !/Claude/.test(t)) && r.texts.some((t) => /Your agent picks three/.test(t)), `no agent known: the copy says "your agent" (${ctx.agent})`);
+    check(ctx.agent === null && ctx.agents.length === 5 && r.texts.every((t) => !/Claude/.test(t)) && r.texts.some((t) => /Your agent picks three/.test(t)), `no agent known: the copy says "your agent" (${ctx.agent})`);
     check(process.platform === 'darwin' || r.texts.every((t) => !/this Mac|each Mac/.test(t)), 'off macOS no step says "this Mac": it says this computer');
-    check(/Back to your agent: it is reading the brief/.test(r.sent) && ['claude "/manovella:site-promo-film brief', 'codex "', 'copilot -i "', 'gemini -i "'].every((c) => r.sent.includes(c)), `no agent known: the end screen sends the user back to "your agent" and gives every agent's command (${r.sent.replace(/\s+/g, ' ').slice(-300)})`);
+    check(/Back to your agent: it is reading the brief/.test(r.sent) && ['claude "/manovella:site-promo-film brief', 'codex "', 'copilot -i "', 'agy -i "', 'gemini -i "'].every((c) => r.sent.includes(c)), `no agent known: the end screen sends the user back to "your agent" and gives every agent's command (${r.sent.replace(/\s+/g, ' ').slice(-300)})`);
     studio('--wait', b.state, '--for', '20');
   } else check(false, `--detach without --agent: ${b.d.stderr.trim()}`);
 
   // a Studio that stopped without an ending (killed): its heartbeat stops, and within 15 s --wait reads
-  // CLOSED and says where its log is; and --for takes a number of seconds, or says so
-  const c = detach('--agent', 'gemini');
+  // CLOSED and says where its log is; and --for takes a number of seconds, or says so. Started for
+  // Antigravity CLI, whose name and command the Studio knows by its binary's name, agy.
+  const c = detach('--agent', 'agy');
+  const cctx = c.at && await context(c.at);
+  check(!/not one of/.test(c.d.stderr) && cctx?.agent?.app === 'Antigravity CLI' && /^agy -i "Use the site-promo-film skill on the brief \{path\}"$/.test(cctx.agent.run), `--agent agy: the copy names Antigravity CLI and its end screen gives agy -i (${cctx?.agent?.run}; ${c.d.stderr.trim()})`);
   const pid = c.state && JSON.parse(readFileSync(c.state, 'utf8')).pid;
   const bad = c.state && studio('--wait', c.state, '--for', '50s');
   check(bad?.status === 2 && /--for takes seconds/.test(bad.stderr), `--wait --for 50s: refused, not taken as 240 (${bad?.status}: ${bad?.stderr.trim()})`);

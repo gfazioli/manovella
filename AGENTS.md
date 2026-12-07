@@ -3,14 +3,17 @@
 Manovella is a film engine and a Studio for Claude Code: the skills `site-promo-film` and
 `release-film`, and the command `/manovella:studio`.
 
-- **One version, three places**: `plugins/manovella/.claude-plugin/plugin.json`, the `plugins[]`
-  entry in `.claude-plugin/marketplace.json`, and `studio/studio.json`. Bump all three with every
-  change to what ships, `plugins/manovella/` (patch for a fix, minor for a feature), or
-  `plugin update` has nothing to fetch; `studio/selftest.mjs` fails when they disagree. Then
+- **One version, four places**: `plugins/manovella/.claude-plugin/plugin.json`, the `plugins[]`
+  entry in `.claude-plugin/marketplace.json`, `studio/studio.json` and
+  `.antigravity-plugin/plugin.json`. Bump all four with every change to what ships,
+  `plugins/manovella/` (patch for a fix, minor for a feature), or `plugin update` has nothing to
+  fetch; `studio/selftest.mjs` fails when they disagree. Then
   `claude plugin validate plugins/manovella` and `claude plugin validate .`. A change to the
   promo site alone (`site/`, `scripts/site.mjs`) ships nothing and bumps nothing.
-- **Other agents**: Codex and Copilot CLI install the plugin from the same marketplace. Gemini CLI
-  installs an extension, `manovella-gemini.tar.gz`, that `scripts/gemini-pack.mjs` builds from the
+- **Other agents**: Codex and Copilot CLI install the plugin from the same marketplace.
+  Antigravity CLI (`agy`) installs the repository itself: `.antigravity-plugin/plugin.json` at the
+  root names `plugins/manovella/skills`. No release asset, no commands (its Studio is asked for in
+  words). Gemini CLI installs an extension, `manovella-gemini.tar.gz`, that `scripts/gemini-pack.mjs` builds from the
   skills and `gemini/commands/` (the manifest's version is `plugin.json`'s, written at build time)
   and `.github/workflows/gemini-extension.yml` attaches to every GitHub Release. Gemini takes a
   release's asset only when it is the only one: attach nothing else to a release. Without it a

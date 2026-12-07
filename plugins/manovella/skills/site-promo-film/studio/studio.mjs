@@ -2,7 +2,7 @@
 // Manovella's Studio: a wizard for a film's brief, in a window of its own, on the real engine.
 //
 //   node studio.mjs [--out ~/Downloads] [--roots <dir>[,<dir>…]] [--product <path>] [--port N] [--no-open]
-//                   [--agent claude|codex|copilot|gemini] [--detach]
+//                   [--agent claude|codex|copilot|agy|gemini] [--detach]
 //   node studio.mjs --wait <state> [--for <seconds>]
 //
 // It serves the wizard (index.html), the engine pages it previews (../template, ../../release-film/
@@ -20,7 +20,7 @@
 // So a caller runs it in the background and is woken by its exit (site-promo-film SKILL.md, Studio).
 // The first line it prints is `STUDIO <url>`: the address, for a browser of your choice with --no-open.
 //
-// An agent that is not woken by a background command's exit (Codex, Copilot CLI, Gemini CLI) starts it
+// An agent that is not woken by a background command's exit (Codex, Copilot CLI, Antigravity CLI, Gemini CLI) starts it
 // with --detach: the Studio goes on in a process of its own, and this one prints `STUDIO <url>` and
 // `STATE <file>`, then exits at once. `--wait <file>` then blocks until the Studio ends and prints its
 // line, as above; after --for seconds (default 240, under a shell tool's timeout) it prints `WAITING`
@@ -134,6 +134,7 @@ const AGENTS = {
   claude: { name: 'Claude', app: 'Claude Code', run: 'claude "/manovella:site-promo-film brief {path}"' },
   codex: { name: 'Codex', app: 'Codex', run: ask('codex') },
   copilot: { name: 'Copilot', app: 'Copilot CLI', run: ask('copilot -i') },
+  agy: { name: 'Antigravity', app: 'Antigravity CLI', run: ask('agy -i') },
   gemini: { name: 'Gemini CLI', app: 'Gemini CLI', run: ask('gemini -i') }, // not just Gemini: the copy names the Gemini app, for music
 };
 const AGENT_ASKED = arg('--agent', '').toLowerCase();

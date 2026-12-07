@@ -1807,7 +1807,7 @@
       sent = h('div', { class: 'sent' }, h('h2', null, 'Brief saved'),
         h('p', null, h('code', null, tilde(r.path))),
         h('p', null, `Back to ${CTX.app}: it is reading the brief now, and this window closes on its own.`),
-        h('p', null, A ? `Opened the Studio outside a ${A.name} session? Start one with:` : 'Opened the Studio outside a session? Start one with any of these:'),
+        h('p', null, A ? `Opened the Studio without ${A.name}? Start it with:` : 'Opened the Studio outside a session? Start one with any of these:'),
         ...(A ? [A] : CTX.agents).map(cmd));
       live.playing = false; clearInterval(beat);
       render();

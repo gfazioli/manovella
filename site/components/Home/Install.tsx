@@ -8,7 +8,7 @@ import { CLAUDE_INSTALL } from './install-commands';
 import { InstallLine } from './InstallLine';
 import { tablistKeys } from './tablist-keys';
 
-/** A tab per agent; all four are in the served HTML, the others hidden */
+/** A tab per agent; all five are in the served HTML, the others hidden */
 const AGENTS = [
   { key: 'claude', name: 'Claude Code', lines: CLAUDE_INSTALL },
   {
@@ -26,6 +26,11 @@ const AGENTS = [
       'copilot plugin marketplace add gfazioli/manovella',
       'copilot plugin install manovella@manovella',
     ],
+  },
+  {
+    key: 'agy',
+    name: 'Antigravity CLI',
+    lines: ['agy plugin install https://github.com/gfazioli/manovella'],
   },
   {
     key: 'gemini',
@@ -125,7 +130,7 @@ export function Install() {
           <Link className="link" href="/docs#other-systems">
             Linux and Windows
           </Link>
-          , with Claude Code, Codex, Copilot CLI or Gemini CLI.
+          , with Claude Code, Codex, Copilot CLI, Antigravity CLI or Gemini CLI.
         </li>
         <li className="need" data-reveal>
           <span className="k need">required</span>
