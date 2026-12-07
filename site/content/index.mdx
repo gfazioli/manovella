@@ -50,7 +50,7 @@ To update by hand, run `claude plugin marketplace update manovella` and then `cl
 
 ### Other coding agents \{#agents\}
 
-The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so four other agents install Manovella too. How good a film is follows the agent’s model. The installs are tested; in Copilot CLI so is a film’s way from the Studio to its stills, and a film has been made end to end with Codex CLI; Antigravity CLI and Gemini CLI are next ([#1](https://github.com/gfazioli/manovella/issues/1)). This guide says Claude for the agent: in another one, read its name.
+The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so four other agents install Manovella too. How good a film is follows the agent’s model. The installs are tested, Antigravity CLI’s aside, which follows its docs and has not been run yet; in Copilot CLI so is a film’s way from the Studio to its stills, and a film has been made end to end with Codex CLI; Antigravity CLI and Gemini CLI are next ([#1](https://github.com/gfazioli/manovella/issues/1)). This guide says Claude for the agent: in another one, read its name.
 
 | Agent | Install |
 | --- | --- |
@@ -67,7 +67,7 @@ A film installs packages and voice models from the network, writes its work fold
 
 - **Codex**: its default sandbox (no network) asks at every such command; approve them, or start it with `--sandbox danger-full-access` for a film. A one-shot `codex exec` ends at each question the skill asks you; it goes on with `codex exec --sandbox danger-full-access resume --last "<answer>"`, once per question, or run Codex interactively.
 - **Copilot CLI**: `--add-dir ~/Downloads` (or `--allow-all-paths`) and `--allow-all-urls`, or `--allow-all` for both.
-- **Antigravity CLI**: it asks before each file write and each command. `--add-dir ~/Downloads` puts the work folder in its workspace, `--mode accept-edits` approves its file edits there (it still asks before each command), and `--dangerously-skip-permissions` approves every tool.
+- **Antigravity CLI**: on a personal account it starts in auto mode (since 1.5.7): its file edits in the workspace go through, and its commands run in a terminal sandbox with no network; a command that needs more (a download, Chrome) runs outside it, after asking unless Antigravity judges it safe and reversible. Elsewhere it starts in default mode and asks before each command; `--mode accept-edits` approves its file edits. Either way `--add-dir ~/Downloads` puts the work folder in its workspace, and `--dangerously-skip-permissions` approves every tool ([modes](https://antigravity.google/docs/cli/modes/), [sandbox](https://antigravity.google/docs/sandbox/)).
 - **Gemini CLI**: it asks before each tool; `--approval-mode auto_edit` approves its file edits, `yolo` every tool.
 - **Every agent**: a render at 1080p60 takes about 29 times the film’s length, so the shell’s command timeout must allow it, or the render goes on detached and resumes with `RESUME=1`.
 

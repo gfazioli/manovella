@@ -205,10 +205,11 @@ the skill installed by itself).
 ### Other coding agents
 
 The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so four other
-agents install Manovella too. The installs below are tested. Codex CLI (0.172) has made a film end to
+agents install Manovella too. The installs below are tested, Antigravity CLI's aside: it follows
+Antigravity's docs and has not been run yet. Codex CLI (0.172) has made a film end to
 end from a clean install from GitHub: the Studio detached and waited on, the brief, three storyboards,
 a page built, stills and contact sheets, a short render and the delivery. Copilot CLI has gone as far
-as the stills. Antigravity CLI and Gemini CLI install and list the skills; a film made with either is
+as the stills. Gemini CLI installs and lists the skills; a film made with it or with Antigravity CLI is
 not tested yet ([#1](https://github.com/gfazioli/manovella/issues/1)). How good the film is follows
 the agent's model.
 
@@ -237,9 +238,13 @@ Give the agent room for that:
   question: the flags go before `resume`, which rejects `--sandbox`. Or run Codex interactively.
 - **Copilot CLI**: `--add-dir ~/Downloads` (or `--allow-all-paths`) and `--allow-all-urls` for the
   downloads, or `--allow-all` for both.
-- **Antigravity CLI**: it asks before each file write and each command. `--add-dir ~/Downloads` puts
-  the work folder in its workspace, `--mode accept-edits` approves its file edits there (it still
-  asks before each command), and `--dangerously-skip-permissions` approves every tool.
+- **Antigravity CLI**: on a personal account it starts in auto mode (since 1.5.7): its file edits in
+  the workspace go through, and its commands run in a terminal sandbox with no network; a command
+  that needs more (a download, Chrome) runs outside it, after asking unless Antigravity judges it
+  safe and reversible. Elsewhere it starts in default mode and asks before each command;
+  `--mode accept-edits` approves its file edits. Either way `--add-dir ~/Downloads` puts the work
+  folder in its workspace, and `--dangerously-skip-permissions` approves every tool
+  ([modes](https://antigravity.google/docs/cli/modes/), [sandbox](https://antigravity.google/docs/sandbox/)).
 - **Gemini CLI**: it asks before each tool; `--approval-mode auto_edit` approves its file edits,
   `yolo` every tool.
 - **Every agent**: a render at 1080p60 takes about 29 times the film's length, so the shell's

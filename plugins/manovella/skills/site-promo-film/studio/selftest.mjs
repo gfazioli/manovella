@@ -145,7 +145,7 @@ check(/^\d+\.\d+\.\d+$/.test(IDENTITY.version || '') && IDENTITY.name === 'Manov
   check(versions.length > 1 && versions.every((v) => v === IDENTITY.version) && existsSync(market) === existsSync(agy), `studio.json, plugin.json, the marketplace and the Antigravity manifest say one version (${versions.join(', ')}; the Antigravity manifest ${existsSync(agy) ? 'there' : 'missing'})`);
   // Antigravity CLI loads the first 24,000 bytes of a skill's body and drops the rest (its docs,
   // Skills): a step that grows moves its detail into the skill's references/
-  for (const skill of readdirSync(join(root, 'skills'))) {
+  for (const skill of readdirSync(join(root, 'skills')).filter((d) => existsSync(join(root, 'skills', d, 'SKILL.md')))) {
     const text = readFileSync(join(root, 'skills', skill, 'SKILL.md'), 'utf8');
     const bytes = Buffer.byteLength(text.slice(text.indexOf('\n---', 3) + 4));
     check(bytes <= 24000, `${skill}'s body fits the 24,000 bytes Antigravity CLI loads (${bytes})`);
