@@ -216,7 +216,7 @@ the agent's model.
 | --- | --- | --- |
 | Codex CLI | `codex plugin marketplace add gfazioli/manovella`, then `codex plugin add manovella@manovella` | ask for Manovella's Studio |
 | GitHub Copilot CLI | `copilot plugin marketplace add gfazioli/manovella`, then `copilot plugin install manovella@manovella` | ask for Manovella's Studio |
-| Antigravity CLI | `agy plugin install https://github.com/gfazioli/manovella`; to update, `agy plugin uninstall manovella`, then install it again. Before 1.30.0 it loads only the first half of `site-promo-film` | ask for Manovella's Studio (the command arrives as the skill `manovella-cmd-studio`) |
+| Antigravity CLI | `agy plugin install https://github.com/gfazioli/manovella`; to update, `agy plugin uninstall manovella`, then install it again. Before 1.30.0 it loads only the first half of `site-promo-film` | ask for Manovella's Studio (the command arrives as the skill `manovella:manovella-cmd-studio`) |
 | Gemini CLI | `gemini extensions install https://github.com/gfazioli/manovella` (since 1.22.0), and `gemini extensions update manovella` to update. A skill installed by itself (`gemini skills install`) overrides the extension's: uninstall it first | `/manovella:studio` |
 
 Google moved its free, Google AI Pro and Google AI Ultra accounts from Gemini CLI to Antigravity CLI
