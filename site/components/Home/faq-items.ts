@@ -38,7 +38,7 @@ export const FAQ: FaqItem[] = [
   {
     question: 'What do I need to run it?',
     answer:
-      "<p>macOS on Apple Silicon, Linux or Windows; Claude Code, Codex, Copilot CLI or Gemini CLI; Node, ffmpeg and Google Chrome; and, optionally on a Mac, the Xcode Command Line Tools for the Studio's own window and the chip's thermometer. Voices are optional: Python 3.13 on a Mac (3.12 elsewhere) and a one-time setup, or a macOS voice. Blender (4.2 LTS or later) only to prepare a 3D model or render a hero shot.</p>",
+      "<p>macOS on Apple Silicon, Linux or Windows; Claude Code, Codex, Copilot CLI, Antigravity CLI or Gemini CLI; Node, ffmpeg and Google Chrome; and, optionally on a Mac, the Xcode Command Line Tools for the Studio's own window and the chip's thermometer. Voices are optional: Python 3.13 on a Mac (3.12 elsewhere) and a one-time setup, or a macOS voice. Blender (4.2 LTS or later) only to prepare a 3D model or render a hero shot.</p>",
   },
   {
     question: 'Does it run on Linux or Windows?',
@@ -46,9 +46,9 @@ export const FAQ: FaqItem[] = [
       '<p>Yes, since 1.22. The engine, the Studio and the renders run on Linux (Windows through WSL2 too) and on Windows, and CI runs them on both. macOS on Apple Silicon is still its home: the Studio\'s own window, the macOS voices and SF Pro are the Mac\'s, and the voice models run on MLX there and, all but Qwen3 (the Italian voice, Apple Silicon only), on PyTorch elsewhere, best on an NVIDIA GPU. <a href="/docs/#other-systems">What changes</a>.</p>',
   },
   {
-    question: 'Does it work with Codex, Copilot CLI or Gemini CLI?',
+    question: 'Does it work with Codex, Copilot CLI, Antigravity CLI or Gemini CLI?',
     answer:
-      '<p>Yes, since 1.22. Codex CLI and GitHub Copilot CLI install the plugin from the same marketplace, and Gemini CLI as an extension. The engine is Node, Chrome and ffmpeg and the instructions are Agent Skills, so how good a film is follows the agent\'s model. <a href="/docs/#agents">How to install each</a>.</p>',
+      '<p>Yes. Codex CLI and GitHub Copilot CLI install the plugin from the same marketplace (since 1.22), Antigravity CLI installs this repository as a plugin (since 1.30), and Gemini CLI, which Google now serves only to a paid API key or a Code Assist licence, installs it as an extension. The engine is Node, Chrome and ffmpeg and the instructions are Agent Skills, so how good a film is follows the agent\'s model. <a href="/docs/#agents">How to install each</a>.</p>',
   },
   {
     question: 'Which files do I get?',

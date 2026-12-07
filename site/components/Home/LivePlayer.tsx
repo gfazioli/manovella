@@ -567,7 +567,7 @@ export function LivePlayer() {
         <b>Claude Code</b>
         <b>Codex CLI</b>
         <b>Copilot CLI</b>
-        <b>Gemini CLI</b>
+        <b>Antigravity CLI</b>
         <span className="os">macOS · Linux · Windows</span>
         <ProductHunt />
       </div>

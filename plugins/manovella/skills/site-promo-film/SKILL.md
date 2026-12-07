@@ -80,9 +80,9 @@ chosen), and every choice written to one `brief.json`. Nothing is installed and 
   siblings are the products offered), and say in one line that the window is open. It ends on its
   own with one line: `BRIEF <path>`, or `CANCELLED`, `CLOSED`, `TIMEOUT` (say so and stop).
   - In Claude Code: run it in the background, and its exit brings you that line.
-  - In any other agent (Codex, Copilot CLI, Gemini CLI…), always detached and outside your sandbox:
-    add `--detach --agent codex` (or `copilot`, `gemini`), which returns at once with `STUDIO <url>`
-    and `STATE <file>`; then `node <this skill's dir>/studio/studio.mjs --wait <file> --for <seconds>`,
+  - In any other agent (Codex, Copilot CLI, Antigravity CLI, Gemini CLI…), always detached and outside
+    your sandbox: add `--detach --agent codex` (or `copilot`, `agy`, `gemini`), which returns at once
+    with `STUDIO <url>` and `STATE <file>`; then `node <this skill's dir>/studio/studio.mjs --wait <file> --for <seconds>`,
     a `--for` below your shell tool's command timeout, again until it prints the ending line and not
     `WAITING`. Where nothing may run outside the sandbox, use the guided mode (below).
     `references/studio.md` has why, the window it opens and how to close it early.

@@ -30,9 +30,9 @@ export function Hero() {
         </div>
         <div className="hero-r">
           <p className="lede">
-            A plugin for <b>Claude Code</b>, <b>Codex</b>, <b>Copilot CLI</b> and <b>Gemini CLI</b>{' '}
-            that makes promo, launch, release and tutorial films of your product, on your own
-            machine.
+            A plugin for <b>Claude Code</b>, <b>Codex</b>, <b>Copilot CLI</b> and{' '}
+            <b>Antigravity CLI</b> that makes promo, launch, release and tutorial films of your
+            product, on your own machine.
           </p>
           <InstallLine lines={CLAUDE_INSTALL} />
           <div className="hero-actions">

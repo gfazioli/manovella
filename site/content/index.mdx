@@ -1,12 +1,12 @@
 ---
 title: "Getting started"
-description: "Install Manovella, product films as code, in Claude Code, Codex, Copilot CLI or Gemini CLI, and take it from the Studio to a first film."
+description: "Install Manovella, product films as code, in Claude Code, Codex, Copilot CLI or Antigravity CLI, and take it from the Studio to a first film."
 eyebrow: Guide
 ---
 
 # Getting started
 
-<Lead>Manovella makes product films as code inside a coding agent, Claude Code, Codex, Copilot CLI or Gemini CLI: promo loops, teasers, tutorials and release films, built from your product’s own brand and interface.</Lead>
+<Lead>Manovella makes product films as code inside a coding agent, Claude Code, Codex, Copilot CLI or Antigravity CLI: promo loops, teasers, tutorials and release films, built from your product’s own brand and interface.</Lead>
 
 ## What it is \{#what\}
 
@@ -19,7 +19,7 @@ You ask for a film in words, or brief it in the [Studio](/docs/studio). Claude a
 ## Requirements \{#requirements\}
 
 - **macOS on Apple Silicon**, Manovella’s home, or [Linux and Windows](#other-systems).
-- **A coding agent**: Claude Code, or [Codex CLI, GitHub Copilot CLI or Gemini CLI](#agents).
+- **A coding agent**: Claude Code, or [Codex CLI, GitHub Copilot CLI, Antigravity CLI or Gemini CLI](#agents).
 - **Node** (tested with 24.3), **ffmpeg** (tested with 9.0.2) and **Google Chrome**. The renderer drives Chrome through `playwright-core`, installed in each film’s work folder: nothing else is downloaded. With Homebrew: `brew install node ffmpeg`.
 - **Xcode Command Line Tools** (`swiftc`), optional: for the Studio’s own window and the chip’s thermometer. Without them the Studio opens in a Chrome app window, and renders are held on macOS’s thermal state.
 - **Blender, optional**: only to make a 3D model ready for a film or to render a hero shot (see [3D](/docs/3d)). Blender 4.2 LTS or later, free: `brew install --cask blender`, or blender.org. A model that is already a GLB without Draco or meshopt compression needs none: three.js is in the kit, and nothing is downloaded for it. A compressed one, or any other format, goes through Blender.
@@ -50,20 +50,24 @@ To update by hand, run `claude plugin marketplace update manovella` and then `cl
 
 ### Other coding agents \{#agents\}
 
-The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so three other agents install Manovella too. How good a film is follows the agent’s model. The installs are tested; in Copilot CLI so is a film’s way from the Studio to its stills, and a film has been made end to end with Codex CLI; Gemini CLI is next ([#1](https://github.com/gfazioli/manovella/issues/1)). This guide says Claude for the agent: in another one, read its name.
+The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so four other agents install Manovella too. How good a film is follows the agent’s model. The installs are tested; in Copilot CLI so is a film’s way from the Studio to its stills, and a film has been made end to end with Codex CLI; Antigravity CLI and Gemini CLI are next ([#1](https://github.com/gfazioli/manovella/issues/1)). This guide says Claude for the agent: in another one, read its name.
 
 | Agent | Install |
 | --- | --- |
 | Codex CLI | `codex plugin marketplace add gfazioli/manovella`, then `codex plugin add manovella@manovella` |
 | GitHub Copilot CLI | `copilot plugin marketplace add gfazioli/manovella`, then `copilot plugin install manovella@manovella` |
+| Antigravity CLI | `agy plugin install https://github.com/gfazioli/manovella`; to update, `agy plugin uninstall manovella`, then install it again |
 | Gemini CLI | `gemini extensions install https://github.com/gfazioli/manovella`, and `gemini extensions update manovella` to update |
 
-For the Studio, ask Codex or Copilot CLI for Manovella’s Studio; Gemini CLI has `/manovella:studio`.
+Google moved its free, Google AI Pro and Google AI Ultra accounts from Gemini CLI to Antigravity CLI on 2026-06-18 ([Google’s note](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/)). Antigravity CLI installs from its [getting started](https://antigravity.google/docs/getting-started/) page, or with `brew install --cask antigravity-cli`. Gemini CLI still serves a paid Gemini API key and a Gemini Code Assist Standard or Enterprise licence; Homebrew disables its formula on 2026-12-18, so install it with `npm install -g @google/gemini-cli`.
+
+For the Studio, ask Codex, Copilot CLI or Antigravity CLI for Manovella’s Studio; Gemini CLI has `/manovella:studio`.
 
 A film installs packages and voice models from the network, writes its work folder outside the project, starts Chrome and the Studio, and renders for minutes. Give the agent room for that:
 
 - **Codex**: its default sandbox (no network) asks at every such command; approve them, or start it with `--sandbox danger-full-access` for a film. A one-shot `codex exec` ends at each question the skill asks you; it goes on with `codex exec --sandbox danger-full-access resume --last "<answer>"`, once per question, or run Codex interactively.
 - **Copilot CLI**: `--add-dir ~/Downloads` (or `--allow-all-paths`) and `--allow-all-urls`, or `--allow-all` for both.
+- **Antigravity CLI**: it asks before each file write and each command. `--add-dir ~/Downloads` puts the work folder in its workspace, `--mode accept-edits` approves its file edits there (it still asks before each command), and `--dangerously-skip-permissions` approves every tool.
 - **Gemini CLI**: it asks before each tool; `--approval-mode auto_edit` approves its file edits, `yolo` every tool.
 - **Every agent**: a render at 1080p60 takes about 29 times the film’s length, so the shell’s command timeout must allow it, or the render goes on detached and resumes with `RESUME=1`.
 
@@ -76,7 +80,7 @@ S=$(ls -d ~/.claude/plugins/cache/manovella/manovella/*/skills/site-promo-film |
 "$S/studio/window/build.sh" "$S/studio"     # installs ~/Applications/Manovella.app
 ```
 
-In another agent the skill is elsewhere: `~/.codex/plugins/cache/manovella/manovella/<version>/skills/site-promo-film` (Codex), `~/.copilot/installed-plugins/manovella/manovella/skills/site-promo-film` (Copilot CLI), `~/.gemini/extensions/manovella/skills/site-promo-film` (Gemini CLI).
+In another agent the skill is elsewhere: `~/.codex/plugins/cache/manovella/manovella/<version>/skills/site-promo-film` (Codex), `~/.copilot/installed-plugins/manovella/manovella/skills/site-promo-film` (Copilot CLI), `~/.gemini/config/plugins/manovella/plugins/manovella/skills/site-promo-film` (Antigravity CLI), `~/.gemini/extensions/manovella/skills/site-promo-film` (Gemini CLI).
 
 ## A first film \{#first-film\}
 

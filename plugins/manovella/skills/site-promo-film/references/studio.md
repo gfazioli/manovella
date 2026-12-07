@@ -6,10 +6,10 @@ itself. SKILL.md's *Studio* section has when to open it and what its ending line
 
 ## Running it from an agent other than Claude Code
 
-- In any other agent (Codex, Copilot CLI, Gemini CLI…), always this way, even where your shell
-  can keep a command running and read it later: a Studio held by your shell ends with your
+- In any other agent (Codex, Copilot CLI, Antigravity CLI, Gemini CLI…), always this way, even
+  where your shell can keep a command running and read it later: a Studio held by your shell ends with your
   session or the command's time limit, while the user is still choosing. Add
-  `--detach --agent codex` (or `copilot`, `gemini`: the Studio then names you and shows your
+  `--detach --agent codex` (or `copilot`, `agy`, `gemini`: the Studio then names you and shows your
   command). Run that command outside your
   sandbox (in Codex, with escalated permissions): the Studio writes its cache and listens on
   127.0.0.1. It returns at once with `STUDIO <url>` and `STATE <file>`. Then run
