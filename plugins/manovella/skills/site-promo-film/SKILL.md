@@ -106,7 +106,8 @@ scraped, and the app's own strings can be verified instead of guessed.
 Then ask, in one message, **every question in `references/ask.md`**, each with its default, and
 **wait**: the website URL, the duration, the format (§2), the output (**a promo is made in two
 versions by default, 16:9 and 9:16**, each composed for its own frame), the vibe, the accent, the
-look (§4), the sound, a reference, and where it goes (§8). Read that file before asking.
+look (§4), the sound, a reference, and where it goes (§8). Read that file before asking, and with a
+track `references/music.md` before the storyboards: the beat grid comes from it.
 
 Then show **three storyboards** as tables on the beat grid (time · beats · what
 happens), each on a different format from §2, recommend one, and let them pick or
