@@ -48,7 +48,7 @@ export const FAQ: FaqItem[] = [
   {
     question: 'Does it work with Codex, Copilot CLI, Antigravity CLI or Gemini CLI?',
     answer:
-      '<p>Yes. Codex CLI and GitHub Copilot CLI install the plugin from the same marketplace (since 1.22), Antigravity CLI installs this repository as a plugin (since 1.30), and Gemini CLI, which Google now serves only to a paid API key or a Code Assist licence, installs it as an extension. The engine is Node, Chrome and ffmpeg and the instructions are Agent Skills, so how good a film is follows the agent\'s model. <a href="/docs/#agents">How to install each</a>.</p>',
+      '<p>Yes. Codex CLI and GitHub Copilot CLI install the plugin from the same marketplace (since 1.22), Antigravity CLI installs it from the same repository, and Gemini CLI, which Google now serves only to a paid API key or a Code Assist licence, installs it as an extension. The engine is Node, Chrome and ffmpeg and the instructions are Agent Skills, so how good a film is follows the agent\'s model. <a href="/docs/#agents">How to install each</a>.</p>',
   },
   {
     question: 'Which files do I get?',

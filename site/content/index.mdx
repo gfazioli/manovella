@@ -50,13 +50,13 @@ To update by hand, run `claude plugin marketplace update manovella` and then `cl
 
 ### Other coding agents \{#agents\}
 
-The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so four other agents install Manovella too. How good a film is follows the agent’s model. The installs are tested, Antigravity CLI’s aside, which follows its docs and has not been run yet; in Copilot CLI so is a film’s way from the Studio to its stills, and a film has been made end to end with Codex CLI; Antigravity CLI and Gemini CLI are next ([#1](https://github.com/gfazioli/manovella/issues/1)). This guide says Claude for the agent: in another one, read its name.
+The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so four other agents install Manovella too. How good a film is follows the agent’s model. The installs are tested; in Copilot CLI so is a film’s way from the Studio to its stills, and a film has been made end to end with Codex CLI; Antigravity CLI and Gemini CLI are next ([#1](https://github.com/gfazioli/manovella/issues/1)). This guide says Claude for the agent: in another one, read its name.
 
 | Agent | Install |
 | --- | --- |
 | Codex CLI | `codex plugin marketplace add gfazioli/manovella`, then `codex plugin add manovella@manovella` |
 | GitHub Copilot CLI | `copilot plugin marketplace add gfazioli/manovella`, then `copilot plugin install manovella@manovella` |
-| Antigravity CLI | `agy plugin install https://github.com/gfazioli/manovella`; to update, `agy plugin uninstall manovella`, then install it again |
+| Antigravity CLI | `agy plugin install https://github.com/gfazioli/manovella`; to update, `agy plugin uninstall manovella`, then install it again. Before 1.30.0 it loads only the first half of `site-promo-film` |
 | Gemini CLI | `gemini extensions install https://github.com/gfazioli/manovella`, and `gemini extensions update manovella` to update |
 
 Google moved its free, Google AI Pro and Google AI Ultra accounts from Gemini CLI to Antigravity CLI on 2026-06-18 ([Google’s note](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/)). Antigravity CLI installs from its [getting started](https://antigravity.google/docs/getting-started/) page, or with `brew install --cask antigravity-cli`. Gemini CLI still serves a paid Gemini API key and a Gemini Code Assist Standard or Enterprise licence; Homebrew disables its formula on 2026-12-18, so install it with `npm install -g @google/gemini-cli`.
@@ -80,7 +80,7 @@ S=$(ls -d ~/.claude/plugins/cache/manovella/manovella/*/skills/site-promo-film |
 "$S/studio/window/build.sh" "$S/studio"     # installs ~/Applications/Manovella.app
 ```
 
-In another agent the skill is elsewhere: `~/.codex/plugins/cache/manovella/manovella/<version>/skills/site-promo-film` (Codex), `~/.copilot/installed-plugins/manovella/manovella/skills/site-promo-film` (Copilot CLI), `~/.gemini/config/plugins/manovella/plugins/manovella/skills/site-promo-film` (Antigravity CLI), `~/.gemini/extensions/manovella/skills/site-promo-film` (Gemini CLI).
+In another agent the skill is elsewhere: `~/.codex/plugins/cache/manovella/manovella/<version>/skills/site-promo-film` (Codex), `~/.copilot/installed-plugins/manovella/manovella/skills/site-promo-film` (Copilot CLI), `~/.gemini/config/plugins/manovella/skills/site-promo-film` (Antigravity CLI), `~/.gemini/extensions/manovella/skills/site-promo-film` (Gemini CLI).
 
 ## A first film \{#first-film\}
 

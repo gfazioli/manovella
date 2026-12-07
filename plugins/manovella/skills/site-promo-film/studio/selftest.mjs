@@ -130,19 +130,14 @@ function start(extra = [], env = {}, { given = true, cwd } = {}) {
 
 // studio.json is what the window app is built from (the studio-window kit), and the page shows its version
 check(/^\d+\.\d+\.\d+$/.test(IDENTITY.version || '') && IDENTITY.name === 'Manovella' && IDENTITY.id === 'manovella' && IDENTITY.ping === '/api/ping', `the Studio has a name, an id, a semver version and a ping path (${IDENTITY.version})`);
-// one version for Manovella: the Studio's is the plugin's, its marketplace entry's and Antigravity CLI's
-// manifest's (where this copy has them)
+// one version for Manovella: the Studio's is the plugin's and its marketplace entry's (where this copy has them)
 {
-  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'), repo = join(root, '..', '..');
-  const market = join(repo, '.claude-plugin', 'marketplace.json'), agy = join(repo, '.antigravity-plugin', 'plugin.json');
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+  const plugin = join(root, '.claude-plugin', 'plugin.json'), market = join(root, '..', '..', '.claude-plugin', 'marketplace.json');
   const versions = [IDENTITY.version];
-  for (const [file, version] of [
-    [join(root, '.claude-plugin', 'plugin.json'), (m) => m.version],
-    [market, (m) => m.plugins.find((p) => p.name === 'manovella')?.version],
-    [agy, (m) => m.version],
-  ]) if (existsSync(file)) versions.push(version(JSON.parse(readFileSync(file, 'utf8'))));
-  // the repository has both or neither: Antigravity CLI installs it from where the marketplace is
-  check(versions.length > 1 && versions.every((v) => v === IDENTITY.version) && existsSync(market) === existsSync(agy), `studio.json, plugin.json, the marketplace and the Antigravity manifest say one version (${versions.join(', ')}; the Antigravity manifest ${existsSync(agy) ? 'there' : 'missing'})`);
+  if (existsSync(plugin)) versions.push(JSON.parse(readFileSync(plugin, 'utf8')).version);
+  if (existsSync(market)) versions.push(JSON.parse(readFileSync(market, 'utf8')).plugins.find((p) => p.name === 'manovella')?.version);
+  check(versions.length > 1 && versions.every((v) => v === IDENTITY.version), `studio.json, plugin.json and the marketplace say one version (${versions.join(', ')})`);
   // Antigravity CLI loads the first 24,000 bytes of a skill's body and drops the rest (its docs,
   // Skills): a step that grows moves its detail into the skill's references/
   for (const skill of readdirSync(join(root, 'skills')).filter((d) => existsSync(join(root, 'skills', d, 'SKILL.md')))) {
