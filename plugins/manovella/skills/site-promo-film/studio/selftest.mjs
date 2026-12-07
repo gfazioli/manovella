@@ -1443,6 +1443,18 @@ writeFileSync(join(BIN, 'close'), '');
 await until(() => s.code() !== null);
 check(s.lines.includes('CLOSED') && s.code() === 0 && log().includes('CLOSE') && !log().includes('TERM'), 'the app quitting (its window closed): CLOSED, exit 0');
 
+// A sandbox that lets the Studio listen but start no program (Antigravity CLI's, by default) keeps the
+// window from opening: --detach then says the Studio did not start and gives no address, which a
+// Studio published before its window would have handed out after it was gone
+if (existsSync('/usr/bin/sandbox-exec')) {
+  reset();
+  const deny = `(version 1)(allow default)(deny process-exec)(allow process-exec (literal "${process.execPath}"))`;
+  const sb = spawnSync('/usr/bin/sandbox-exec', ['-p', deny, process.execPath, STUDIO, '--detach', '--out', join(TMP, 'out'), ...(ROOTS ? ['--roots', ROOTS] : [])],
+    { encoding: 'utf8', env: { ...process.env, STUDIO_PREFS: join(TMP, 'prefs'), ...appEnv } });
+  check(sb.status === 1 && !/^STUDIO /m.test(sb.stdout) && /did not start[\s\S]*cannot open the Studio's window \(EPERM\)/.test(sb.stderr) && !log(),
+    `in a sandbox that starts nothing, --detach says the Studio did not start, and why (${sb.status}: ${sb.stdout.trim()} ${sb.stderr.trim().split('\n').at(-1)})`);
+}
+
 // The switch can be tried only with a headless Chrome, and STUDIO_CHROME_ARGS keeps Chrome by itself
 // too: this proves the app is passed over, not which of the two did it (telling them apart would mean
 // opening a visible Chrome, which a test does not do).
