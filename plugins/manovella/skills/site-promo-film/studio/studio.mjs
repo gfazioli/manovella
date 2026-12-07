@@ -1023,11 +1023,13 @@ ROOTS = await roots();
 server.listen(PORT, '127.0.0.1', () => {
   const url = `http://127.0.0.1:${server.address().port}/?k=${KEY}`;
   console.log(`STUDIO ${url}`);
+  if (OPEN) { // before the address is published: a sandbox that lets the Studio listen but start nothing (Antigravity CLI's) then ends it here, and --detach says so instead of handing out an address nobody serves
+    try { win = openWindow(url); } catch (e) { console.error(`cannot open the Studio's window (${e.code || e.message}): in an agent's sandbox, run it outside`); process.exit(1); }
+    win?.on('error', (e) => { console.error(`the Studio's window: ${e.message}`); finish('CLOSED'); });
+    win?.on('exit', () => { if (!done) finish('CLOSED'); }); // the window went away without a brief
+  }
   writeState({ pid: process.pid, url, at: Date.now() });
   if (STATE) setInterval(() => { try { writeState({ at: Date.now() }); } catch { /* the next beat */ } }, 5000).unref(); // the heartbeat --wait reads
-  if (!OPEN) return;
-  win = openWindow(url);
-  win?.on('exit', () => { if (!done) finish('CLOSED'); }); // the window went away without a brief
 });
 
 // The window, ours to close. The Studio's own app where this Mac has built it — studio.json and
