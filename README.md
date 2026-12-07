@@ -198,26 +198,25 @@ S=$(ls -d ~/.claude/plugins/cache/manovella/manovella/*/skills/site-promo-film |
 
 In another agent the skill is elsewhere: `~/.codex/plugins/cache/manovella/manovella/<version>/skills/site-promo-film`
 (Codex), `~/.copilot/installed-plugins/manovella/manovella/skills/site-promo-film` (Copilot CLI),
-`~/.gemini/config/plugins/manovella/plugins/manovella/skills/site-promo-film` (Antigravity CLI),
+`~/.gemini/config/plugins/manovella/skills/site-promo-film` (Antigravity CLI),
 `~/.gemini/extensions/manovella/skills/site-promo-film` (Gemini CLI's extension; `~/.gemini/skills/site-promo-film` for
 the skill installed by itself).
 
 ### Other coding agents
 
 The engine is Node, Chrome and ffmpeg, and the instructions are two Agent Skills, so four other
-agents install Manovella too. The installs below are tested, Antigravity CLI's aside: it follows
-Antigravity's docs and has not been run yet. Codex CLI (0.172) has made a film end to
+agents install Manovella too. The installs below are tested. Codex CLI (0.172) has made a film end to
 end from a clean install from GitHub: the Studio detached and waited on, the brief, three storyboards,
 a page built, stills and contact sheets, a short render and the delivery. Copilot CLI has gone as far
-as the stills. Gemini CLI installs and lists the skills; a film made with it or with Antigravity CLI is
-not tested yet ([#1](https://github.com/gfazioli/manovella/issues/1)). How good the film is follows
+as the stills. Antigravity CLI (1.5.25) installs both skills and the Studio's command, and Gemini CLI
+installs and lists the skills; a film made with either is not tested yet ([#1](https://github.com/gfazioli/manovella/issues/1)). How good the film is follows
 the agent's model.
 
 | Agent | Install | The Studio |
 | --- | --- | --- |
 | Codex CLI | `codex plugin marketplace add gfazioli/manovella`, then `codex plugin add manovella@manovella` | ask for Manovella's Studio |
 | GitHub Copilot CLI | `copilot plugin marketplace add gfazioli/manovella`, then `copilot plugin install manovella@manovella` | ask for Manovella's Studio |
-| Antigravity CLI | `agy plugin install https://github.com/gfazioli/manovella` (since 1.30.0); to update, `agy plugin uninstall manovella`, then install it again | ask for Manovella's Studio |
+| Antigravity CLI | `agy plugin install https://github.com/gfazioli/manovella`; to update, `agy plugin uninstall manovella`, then install it again. Before 1.30.0 it loads only the first half of `site-promo-film` | ask for Manovella's Studio (the command arrives as the skill `manovella-cmd-studio`) |
 | Gemini CLI | `gemini extensions install https://github.com/gfazioli/manovella` (since 1.22.0), and `gemini extensions update manovella` to update. A skill installed by itself (`gemini skills install`) overrides the extension's: uninstall it first | `/manovella:studio` |
 
 Google moved its free, Google AI Pro and Google AI Ultra accounts from Gemini CLI to Antigravity CLI
