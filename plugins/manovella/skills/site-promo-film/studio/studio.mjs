@@ -201,7 +201,7 @@ if (argv.includes('--detach')) {
   const t0 = Date.now();
   while (!gone && Date.now() - t0 < 60_000) {
     const s = readJSON(state);
-    if (s?.url) { console.log(`STUDIO ${s.url}`); console.log(`STATE ${state}`); process.exit(0); }
+    if (s?.url && !s.end) { console.log(`STUDIO ${s.url}`); console.log(`STATE ${state}`); process.exit(0); }
     await sleep(100);
   }
   if (!gone) child.kill(); // too slow to start: not left to open a window nobody waits for
@@ -1022,14 +1022,20 @@ const server = createServer(async (req, res) => {
 ROOTS = await roots();
 server.listen(PORT, '127.0.0.1', () => {
   const url = `http://127.0.0.1:${server.address().port}/?k=${KEY}`;
-  console.log(`STUDIO ${url}`);
-  if (OPEN) { // before the address is published: a sandbox that lets the Studio listen but start nothing (Antigravity CLI's) then ends it here, and --detach says so instead of handing out an address nobody serves
-    try { win = openWindow(url); } catch (e) { console.error(`cannot open the Studio's window (${e.code || e.message}): in an agent's sandbox, run it outside`); process.exit(1); }
-    win?.on('error', (e) => { console.error(`the Studio's window: ${e.message}`); finish('CLOSED'); });
-    win?.on('exit', () => { if (!done) finish('CLOSED'); }); // the window went away without a brief
-  }
-  writeState({ pid: process.pid, url, at: Date.now() });
-  if (STATE) setInterval(() => { try { writeState({ at: Date.now() }); } catch { /* the next beat */ } }, 5000).unref(); // the heartbeat --wait reads
+  const ready = () => {
+    console.log(`STUDIO ${url}`);
+    writeState({ pid: process.pid, url, at: Date.now() });
+    if (STATE) setInterval(() => { try { writeState({ at: Date.now() }); } catch { /* the next beat */ } }, 5000).unref(); // the heartbeat --wait reads
+  };
+  // The address goes out once the window has started: in a sandbox that lets the Studio listen but
+  // start nothing (Antigravity CLI's), spawn fails, at once or a tick later, and --detach gets no address
+  const failed = (e) => { console.error(`cannot open the Studio's window (${e.code || e.message}): in an agent's sandbox, run it outside`); process.exit(1); };
+  if (!OPEN) return ready();
+  try { win = openWindow(url); } catch (e) { return failed(e); }
+  if (!win) return ready(); // the default browser, or no desktop: nothing of ours to wait for
+  win.once('spawn', ready);
+  win.on('error', (e) => (win.pid ? finish('CLOSED') : failed(e))); // started, then lost: as if closed
+  win.on('exit', () => { if (!done) finish('CLOSED'); }); // the window went away without a brief
 });
 
 // The window, ours to close. The Studio's own app where this Mac has built it — studio.json and

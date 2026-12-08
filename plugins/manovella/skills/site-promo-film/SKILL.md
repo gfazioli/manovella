@@ -284,8 +284,8 @@ Render one still per scene, the settled moment plus one mid-morph where a morph 
 build the contact sheet (`node contact.mjs stills contact-sheet.png`). Look at every frame yourself
 first, then run `clickcheck.mjs`, `layoutcheck.mjs` and `motioncheck.mjs` on the page; fix and
 re-render, have it reviewed (§6b), then show the user the contact sheet with one line per scene,
-and the looks sheet (§4) while the look is still open, and **wait for a go** before the full
-render. Review material and scratch files stay in the work folder, never in `/tmp`. Read
+the reviewer's findings with their answers (§6b) and the looks sheet (§4) while the look is still
+open, and **wait for a go** before the full render. Review material and scratch files stay in the work folder, never in `/tmp`. Read
 `references/review.md` before the first still: this step and the next, in full.
 
 ## 6b — The reviewer is not the builder
