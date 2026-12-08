@@ -2,7 +2,7 @@
 
 Read this when a film starts from a brief (the argument `brief <path>`, a `BRIEF` line from the
 Studio): what each field means and how the page takes it. The brief answers §0, and a `null` is my
-pick. The sections it names (§0 to §8) are SKILL.md's.
+pick, except the look's: the user picks that on the looks sheet. The sections it names (§0 to §8) are SKILL.md's.
 
 - `formats: []` is my pick of three. For a promo or a film in chapters, one, two or three named are
   the storyboards' formats, in that order, and I pick the rest, each a different one; a release's
