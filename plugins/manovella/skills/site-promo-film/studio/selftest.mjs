@@ -115,8 +115,9 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
 // given: the folders the wizards' runs are given (--out, --roots, the music library), which the Settings then show
 // and do not change; false, a run that takes them from its settings.json, as a user's does
+const GIVEN = ['--out', join(TMP, 'out'), ...(ROOTS ? ['--roots', ROOTS] : [])]; // the folders a run is given
 function start(extra = [], env = {}, { given = true, cwd } = {}) {
-  const p = spawn('node', [STUDIO, ...(given ? ['--out', join(TMP, 'out'), ...(ROOTS ? ['--roots', ROOTS] : [])] : []), ...extra],
+  const p = spawn('node', [STUDIO, ...(given ? GIVEN : []), ...extra],
     // CLAUDECODE: the copy names Claude, as these checks read it, wherever the test runs from (another agent's below)
     { cwd, stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, STUDIO_PREFS: join(TMP, 'prefs'), MANOVELLA_MUSIC: given ? BRAND : '', CLAUDECODE: '1', ...env } });
   const lines = [];
@@ -1347,7 +1348,7 @@ if (s.code() === null) s.p.kill();
   const env = { ...process.env, STUDIO_PREFS: join(TMP, 'prefs'), MANOVELLA_MUSIC: BRAND, CLAUDECODE: '' };
   const studio = (...a) => spawnSync('node', [STUDIO, ...a], { encoding: 'utf8', env });
   const detach = (...a) => {
-    const d = studio('--detach', '--no-open', '--out', join(TMP, 'out'), ...(ROOTS ? ['--roots', ROOTS] : []), ...a);
+    const d = studio('--detach', '--no-open', ...GIVEN, ...a);
     return { d, at: d.stdout.match(/^STUDIO (\S+)$/m)?.[1], state: d.stdout.match(/^STATE (.+)$/m)?.[1] };
   };
   // every step's text, from the first to the end screen, through the shortest brief: a promo loop of the first product
@@ -1443,17 +1444,26 @@ writeFileSync(join(BIN, 'close'), '');
 await until(() => s.code() !== null);
 check(s.lines.includes('CLOSED') && s.code() === 0 && log().includes('CLOSE') && !log().includes('TERM'), 'the app quitting (its window closed): CLOSED, exit 0');
 
-// A sandbox that lets the Studio listen but start no program (Antigravity CLI's, by default) keeps the
-// window from opening: --detach then says the Studio did not start and gives no address, which a
-// Studio published before its window would have handed out after it was gone
+// --detach gives an address only once the window has started. A sandbox that lets the Studio listen
+// but start no program (Antigravity CLI's, by default) makes the spawn throw EPERM; a window that
+// cannot run fails a tick later, EACCES. Either way --detach says why, and gives no address.
+const noWindow = (code, cmd, ...pre) => {
+  const r = spawnSync(cmd, [...pre, STUDIO, '--detach', ...GIVEN], { encoding: 'utf8', env: { ...process.env, STUDIO_PREFS: join(TMP, 'prefs'), ...appEnv } });
+  const left = r.stdout.match(/^STATE (.+)$/m)?.[1]; // a failing check leaves no Studio behind
+  if (left) try { process.kill(JSON.parse(readFileSync(left, 'utf8')).pid); } catch { /* gone */ }
+  const ok = r.status === 1 && !/^STUDIO /m.test(r.stdout) && /did not start/.test(r.stderr) && r.stderr.includes(`cannot open the Studio's window (${code})`) && !log();
+  return ok ? '' : ` (${r.status}: ${r.stdout.trim()} ${r.stderr.trim().split('\n').at(-1)})`;
+};
 if (existsSync('/usr/bin/sandbox-exec')) {
   reset();
-  const deny = `(version 1)(allow default)(deny process-exec)(allow process-exec (literal "${process.execPath}"))`;
-  const sb = spawnSync('/usr/bin/sandbox-exec', ['-p', deny, process.execPath, STUDIO, '--detach', '--out', join(TMP, 'out'), ...(ROOTS ? ['--roots', ROOTS] : [])],
-    { encoding: 'utf8', env: { ...process.env, STUDIO_PREFS: join(TMP, 'prefs'), ...appEnv } });
-  check(sb.status === 1 && !/^STUDIO /m.test(sb.stdout) && /did not start[\s\S]*cannot open the Studio's window \(EPERM\)/.test(sb.stderr) && !log(),
-    `in a sandbox that starts nothing, --detach says the Studio did not start, and why (${sb.status}: ${sb.stdout.trim()} ${sb.stderr.trim().split('\n').at(-1)})`);
+  const why = noWindow('EPERM', '/usr/bin/sandbox-exec', '-p', `(version 1)(allow default)(deny process-exec)(allow process-exec (literal "${process.execPath}"))`, process.execPath);
+  check(!why, `in a sandbox that starts nothing, --detach says the Studio did not start, and why${why}`);
 }
+reset();
+chmodSync(join(BIN, IDENTITY.name), 0o644);
+const why = noWindow('EACCES', process.execPath);
+chmodSync(join(BIN, IDENTITY.name), 0o755);
+check(!why, `a window that fails after its spawn (not executable): --detach says so, and gives no address${why}`);
 
 // The switch can be tried only with a headless Chrome, and STUDIO_CHROME_ARGS keeps Chrome by itself
 // too: this proves the app is passed over, not which of the two did it (telling them apart would mean
