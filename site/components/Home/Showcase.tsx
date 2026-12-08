@@ -10,7 +10,7 @@ import { tablistKeys } from './tablist-keys';
 const MEDIA = '/media/showcase';
 /** H.264 High at a level, as the browser is told: 1F is 3.1, 28 is 4.0 */
 const h264 = (level: string) => `video/mp4; codecs="avc1.6400${level}"`;
-const OUT = { target: '_blank', rel: 'noopener noreferrer' };
+const OUT = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
 const tabId = (slug: string) => `showcase-tab-${slug}`;
 const panelId = (slug: string) => `showcase-${slug}`;
@@ -145,18 +145,15 @@ function Film({
  * The Showcase: the films made with Manovella, one on the stage at a time. With one film there is
  * the stage alone; from two on, a row of tabs over it (arrow keys move, as the catalogue's), and
  * every film's words are in the served HTML, the hidden ones `display: none`, so only the chosen
- * film's posters and loops are requested. The loops are the site's own files, muted; YouTube is a
- * plain link, and nothing is loaded from it.
+ * film's posters and loops are requested (and each tab's thumbnail). The loops are the site's own
+ * files, muted; YouTube is a plain link, and nothing is loaded from it.
  */
 export function Showcase() {
-  const [chosen, setChosen] = useState(FILMS[0]?.slug ?? '');
-  // only a film the reader chose comes in moving: the served page is at rest
-  const [moved, setMoved] = useState(false);
+  // null until the reader picks a film: the served page is at rest, and only a picked film comes
+  // in moving
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosen = picked ?? FILMS[0].slug;
   const tabbed = FILMS.length > 1;
-  const choose = (slug: string) => {
-    setChosen(slug);
-    setMoved(true);
-  };
 
   return (
     <section className="sec wrap" id="showcase" aria-labelledby="showcase-h">
@@ -176,7 +173,7 @@ export function Showcase() {
           onKeyDown={tablistKeys(
             FILMS.map((film) => film.slug),
             chosen,
-            choose,
+            setPicked,
             tabId
           )}
           data-reveal
@@ -191,7 +188,7 @@ export function Showcase() {
               aria-selected={film.slug === chosen}
               aria-controls={panelId(film.slug)}
               tabIndex={film.slug === chosen ? 0 : -1}
-              onClick={() => choose(film.slug)}
+              onClick={() => setPicked(film.slug)}
             >
               <img
                 src={`${MEDIA}/${film.slug}-640.jpg`}
@@ -217,7 +214,7 @@ export function Showcase() {
             n={number(i)}
             tabbed={tabbed}
             chosen={film.slug === chosen}
-            entering={moved}
+            entering={picked !== null}
           />
         ))}
       </div>
