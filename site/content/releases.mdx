@@ -8,9 +8,19 @@ eyebrow: Reference
 
 <Lead>Every Manovella release, newest first.</Lead>
 
-<span id="releases" />26 releases, newest first. Click any version to unfold its notes.
+<span id="releases" />27 releases, newest first. Click any version to unfold its notes.
 
-<Release version="1.29.0" name="Long renders that carry on" date="December 2026" latest>
+<Release version="1.30.0" name="Antigravity CLI" date="December 2026" latest>
+
+- Antigravity CLI, where Google moved its free, Google AI Pro and Google AI Ultra accounts from Gemini CLI, installs Manovella from this repository: `agy plugin install https://github.com/gfazioli/manovella`. Both skills come with it, and the Studio’s command arrives as the skill `manovella:manovella-cmd-studio`. Tried with agy 1.5.25 from the install through the Studio and the storyboards to a film’s looks sheet and checks, without one approval asked.
+- `site-promo-film` fits in the 24,000 bytes of a skill Antigravity loads: the body was 50,783 bytes, so an agent there saw nothing past §2b. Every step keeps its rules and its check in SKILL.md and names the file in `references/` that holds the rest of it, read when the step starts; nothing was dropped, and the selftest fails a body that grows past the limit.
+- The Studio starts its window before it gives out its address: in an agent’s sandbox that lets it listen but start nothing, it used to print an address and then crash, and now says its window could not start and to run it outside the sandbox. `--agent agy` names Antigravity CLI in the Studio and gives `agy -i` on its last screen.
+- When the brief leaves the look open, the user picks it on the looks sheet, shown at the go with the contact sheet and the reviewer’s findings.
+- Gemini CLI stays, for a paid Gemini API key or a Gemini Code Assist licence; Homebrew disables its formula on 2026-12-18, so it installs with npm.
+
+</Release>
+
+<Release version="1.29.0" name="Long renders that carry on" date="December 2026">
 
 - A chunk that fails (a capture Chrome could not take, a page that crashed, a lost WebGL context, a subframe at another size) is done again on a fresh browser, up to three times, instead of stopping the render: one such capture stopped a 9:16 master 80 minutes in, and stopped it again at the same frames when resumed. A chunk only gets its final name once complete, so nothing half-done is kept.
 - From a chunk’s second failure the render goes on with one worker fewer each time, down to one, and the heat adds none back: those frames failed only with three 1080x1920 pages on one stretch at once, and the master got through by hand with `RESUME=1 WORKERS=2`.
