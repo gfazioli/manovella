@@ -1,0 +1,67 @@
+/**
+ * The Showcase's films, the series "Made with Manovella.mov", in the series' order: the first is
+ * on the stage when the page opens, and from two films on each gets a tab.
+ *
+ * To add a film: one entry in `FILMS`, and its media in `public/media/showcase/`, named by the
+ * entry's `slug` (the page builds every path from it, `Showcase.tsx`):
+ *
+ *   <slug>-960.mp4            960 x 540   the 16:9 loop
+ *   <slug>-640.mp4            640 x 360   the same, for a phone
+ *   <slug>-640.jpg, <slug>-960.jpg, <slug>-1280.jpg   its poster, the film's frame 0
+ *
+ * and, when the entry has `vertical`, its 9:16 cut:
+ *
+ *   <slug>-vertical-432.mp4   432 x 768
+ *   <slug>-vertical-432.jpg   its poster, the cut's frame 0
+ *
+ * The encodes are H.264 High, yuv420p, at the film's frame rate, without an audio track, with
+ * faststart (level 3.1 for the 640, 4.0 for the other two: `Showcase.tsx` names them to the
+ * browser); the posters go through ImageOptim. A YouTube id is left out until its video is
+ * public: the link is then not drawn, and adding it later is one line. Only the ids: never a
+ * title copied from YouTube.
+ */
+export interface ShowcaseFilm {
+  /** Names the media files, the panel's and the tab's ids */
+  slug: string;
+  title: string;
+  /** The look, in a few words */
+  style: string;
+  /** What happens in it and what it shows of the engine, one or two sentences */
+  text: string;
+  seconds: number;
+  fps: number;
+  /** The 16:9 master's size */
+  wide: string;
+  /** The 9:16 master's size: the film has a vertical cut, and its two media files */
+  vertical?: string;
+  sound: string;
+  /** The lines on screen, as written in the film */
+  says: string[];
+  /** The poster's alt: the film's frame 0 */
+  alt: string;
+  /** YouTube's id of the 16:9 video */
+  youtube?: string;
+  /** YouTube's id of the Short, the 9:16 cut */
+  short?: string;
+}
+
+/** YouTube's id of the series' playlist; empty, the section's link to it is not drawn */
+export const PLAYLIST = 'PLQ-tsGVZJ2oQ';
+
+export const FILMS: ShowcaseFilm[] = [
+  {
+    slug: 'checkered-ball',
+    title: 'The checkered ball',
+    style: 'A light set, a grid in perspective, serif headlines',
+    text: 'A red-and-white checkered ball bounces over a floor of grid lines. One freeze counts the sixteen subframes behind its blur, and the film ends on the frame it began with, so it loops with no seam.',
+    seconds: 7.7,
+    fps: 60,
+    wide: '1920 × 1080',
+    vertical: '1080 × 1920',
+    sound: 'Music only, no voice',
+    says: ['Real motion blur.', 'Loops exact to the pixel.'],
+    alt: 'The first frame of The checkered ball: the Manovella logo over manovella.mov, on a light lavender set crossed by a purple grid',
+    youtube: 'CQTRx6RaMPU',
+    short: 'boA_hK3wv-Y',
+  },
+];

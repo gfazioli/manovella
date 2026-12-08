@@ -21,10 +21,12 @@ Yarn 4 runs no `pre…` script: each command names `scripts/engine.mjs` itself.
   `content/_meta.tsx` orders the sidebar and the previous / next links, in its three groups. Legal
   and Privacy are pages without a place in the sidebar.
 - `components/Home/`: the home, a component a section, on the approved design (the Fable
-  prototype): `Hero` with `LivePlayer` (the engine, live), `LaunchFilm`, `Features`, `Studio`,
-  `Catalogue` (`catalogue-data.ts` reads its counts from the engine's `studio/schema.json` at
-  build time), `HowItIsMade`, `Install`, `Faq` (`faq-items.ts`: the questions, and the FAQPage
-  data made from them), `ClosingCall`, `HomeFooter` (the site footer, the sponsor wall);
+  prototype): `Hero` with `LivePlayer` (the engine, live), `LaunchFilm`, `Showcase`
+  (`showcase-films.ts`: a film is one entry there and its media in `public/media/showcase/`),
+  `Features`, `Studio`, `Catalogue` (`catalogue-data.ts` reads its counts from the engine's
+  `studio/schema.json` at build time), `HowItIsMade`, `Install`, `Faq` (`faq-items.ts`: the
+  questions, and the FAQPage data made from them), `ClosingCall`, `HomeFooter` (the site footer,
+  the sponsor wall);
   `HomeEffects` (reveals, the tiles' light, the figures, zoom). Drawn by `home.css` and
   `footer.css` under `.home`.
 - `components/shell/`, `components/docs/`, `lib/`: the template's docs engine (`SiteShell`,

@@ -15,6 +15,7 @@ export interface FilmLoopProps {
   poster: string;
   posterSrcSet?: string;
   sizes?: string | null;
+  /** The poster's size: the loop takes its aspect, 16:9 or a vertical cut's 9:16 */
   width: number;
   height: number;
   alt: string;
@@ -134,6 +135,7 @@ export function FilmLoop({
     <div
       ref={root}
       className={`${classes.loop} ${className ?? ''}`}
+      style={{ aspectRatio: `${width} / ${height}` }}
       data-shown={shown || undefined}
       data-state={want === null ? undefined : want ? 'playing' : 'paused'}
     >

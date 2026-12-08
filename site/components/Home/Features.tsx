@@ -23,7 +23,7 @@ const BARS = [38, 62, 48, 84, 70, 96, 58];
 export function Features() {
   return (
     <section className="sec wrap" id="apart" aria-labelledby="apart-h">
-      <Chapter n="02">Features</Chapter>
+      <Chapter n="03">Features</Chapter>
       <h2 className="t" id="apart-h" data-reveal>
         What sets it apart
       </h2>

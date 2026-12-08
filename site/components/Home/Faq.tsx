@@ -10,7 +10,7 @@ import { FAQ } from './faq-items';
 export function Faq() {
   return (
     <section className="sec wrap" id="faq" aria-labelledby="faq-h">
-      <Chapter n="07">Questions</Chapter>
+      <Chapter n="08">Questions</Chapter>
       <div className="qa">
         <div className="qa-l" data-reveal>
           <h2 className="t" id="faq-h">

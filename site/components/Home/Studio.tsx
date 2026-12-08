@@ -64,7 +64,7 @@ export function Studio() {
 
   return (
     <section className="sec wrap" id="studio" aria-labelledby="studio-h">
-      <Chapter n="03">The Studio</Chapter>
+      <Chapter n="04">The Studio</Chapter>
       <h2 className="t" id="studio-h" data-reveal>
         The Studio
       </h2>
