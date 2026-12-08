@@ -8,7 +8,8 @@
 // It serves the wizard (index.html), the engine pages it previews (../template, ../../release-film/
 // template) and a small API on 127.0.0.1, opens the wizard in a window it owns and closes when it is
 // done — the Studio's own app where this Mac has built it (openWindow), else a Chrome app window
-// with a profile of its own — and waits. It ends by printing exactly one of these lines, then exits 0:
+// with a profile of its own — and waits. It ends by printing exactly one of these lines, then exits 0
+// (or, when its window cannot start, exits 1 with the reason):
 //
 //   BRIEF <path>   the user pressed Create: <work root>/<name>-work/brief.json is written (the work
 //                  root: --out, else workRoot in settings.json, else ~/Downloads) (an earlier brief
@@ -154,7 +155,7 @@ const copyOf = (v) => (typeof v === 'string' ? agentCopy(v) : Array.isArray(v) ?
 const SCHEMA_COPY = AGENT === AGENTS.claude && ON_MAC ? SCHEMA : copyOf(SCHEMA);
 
 // ---------------------------------------------------------------- --detach and --wait
-// The state file is a detached Studio's: its log from the start, its pid and address once it listens, its
+// The state file is a detached Studio's: its log from the start, its pid and address once its window has started, its
 // heartbeat (`at`, every 5 s while it runs) and its last line once it ends (finish). --wait judges a Studio
 // by its heartbeat, not by its pid: a sandbox may hide the pid, and a pid is reused.
 const STATE = arg('--state', null);
@@ -1029,12 +1030,12 @@ server.listen(PORT, '127.0.0.1', () => {
   };
   // The address goes out once the window has started: in a sandbox that lets the Studio listen but
   // start nothing (Antigravity CLI's), spawn fails, at once or a tick later, and --detach gets no address
-  const failed = (e) => { console.error(`cannot open the Studio's window (${e.code || e.message}): in an agent's sandbox, run it outside`); process.exit(1); };
+  const failed = (e) => { console.error(`cannot open the Studio's window (${e.code || e.message}): run outside the agent's sandbox, if one runs it`); process.exit(1); };
   if (!OPEN) return ready();
   try { win = openWindow(url); } catch (e) { return failed(e); }
   if (!win) return ready(); // the default browser, or no desktop: nothing of ours to wait for
   win.once('spawn', ready);
-  win.on('error', (e) => (win.pid ? finish('CLOSED') : failed(e))); // started, then lost: as if closed
+  win.on('error', (e) => (win.pid ? finish('CLOSED') : failed(e))); // after a start, never a crash
   win.on('exit', () => { if (!done) finish('CLOSED'); }); // the window went away without a brief
 });
 

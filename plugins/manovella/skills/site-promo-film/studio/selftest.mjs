@@ -1451,7 +1451,7 @@ const noWindow = (code, cmd, ...pre) => {
   const r = spawnSync(cmd, [...pre, STUDIO, '--detach', ...GIVEN], { encoding: 'utf8', env: { ...process.env, STUDIO_PREFS: join(TMP, 'prefs'), ...appEnv } });
   const left = r.stdout.match(/^STATE (.+)$/m)?.[1]; // a failing check leaves no Studio behind
   if (left) try { process.kill(JSON.parse(readFileSync(left, 'utf8')).pid); } catch { /* gone */ }
-  const ok = r.status === 1 && !/^STUDIO /m.test(r.stdout) && /did not start/.test(r.stderr) && r.stderr.includes(`cannot open the Studio's window (${code})`) && !log();
+  const ok = r.status === 1 && !/^STUDIO /m.test(r.stdout) && /did not start/.test(r.stderr) && r.stderr.includes(`cannot open the Studio's window (${code}): run outside the agent's sandbox`) && !log();
   return ok ? '' : ` (${r.status}: ${r.stdout.trim()} ${r.stderr.trim().split('\n').at(-1)})`;
 };
 if (existsSync('/usr/bin/sandbox-exec')) {

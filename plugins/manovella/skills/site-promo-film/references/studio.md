@@ -11,8 +11,8 @@ itself. SKILL.md's *Studio* section has when to open it and what its ending line
   session or the command's time limit, while the user is still choosing. Add
   `--detach --agent codex` (or `copilot`, `agy`, `gemini`: the Studio then names you and shows your
   command). Run that command outside your
-  sandbox (in Codex, with escalated permissions): the Studio writes its cache and listens on
-  127.0.0.1. It returns at once with `STUDIO <url>` and `STATE <file>`. Then run
+  sandbox (in Codex, with escalated permissions): the Studio writes its cache, listens on
+  127.0.0.1 and starts its window, which a sandbox may forbid (it then says so and exits 1). It returns at once with `STUDIO <url>` and `STATE <file>`. Then run
   `node <this skill's dir>/studio/studio.mjs --wait <file> --for <seconds>`, a `--for` below
   your shell tool's command timeout (`--for 50` under a 60 s limit; 240 when not given), or
   the command's timeout set above it: it prints the ending line, or `WAITING`; run it again

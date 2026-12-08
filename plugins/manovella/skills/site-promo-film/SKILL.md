@@ -247,13 +247,14 @@ what reads on a phone, marks, camera language and the effects, each in full. In 
 
 ## 4 — The look: backdrop, light, texture
 
-`fx.js` draws everything behind the product and the finish over it, as pure functions of `t` and
-the camera; the page names its look in one line, `FX.look({ preset, palette: C, …overrides })`, from
-twenty-three presets and `photo`. **Choose on a sheet, not in words**: `node render.mjs looks looks
-3.5`, then `node contact.mjs looks looks.png 4`, on a frame with the UI, a headline and some empty
-backdrop; two or three left, compare them over the whole film. Read `references/looks.md` before
-choosing: its first section is this step, with the rules the measurements left (a gradient keeps its
-`dither`; a scratch canvas is made once, at its final size).
+`fx.js` draws everything behind the product and the finish over it, as pure functions of `t` and the
+camera; the page names its look in one line, `FX.look({ preset, palette: C, …overrides })`, from
+twenty-three presets and `photo`. **Choose on a sheet, not in words** (with `look: null` the user
+chooses, at §6): `node render.mjs looks looks 3.5`, then `node contact.mjs looks looks.png 4`, on a
+frame with the UI, a headline and some empty backdrop; two or three left, compare them over the
+whole film. Read `references/looks.md` before choosing: its first section is this step, with the
+rules the measurements left (a gradient keeps its `dither`; a scratch canvas is made once, at its
+final size).
 
 ## 5 — Build
 
