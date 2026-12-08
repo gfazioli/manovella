@@ -1,8 +1,8 @@
 /* A rendered loop: the poster the page serves, the film over it once it plays, and its pause
-   button. On the home and in the guide. */
+   button. On the home and in the guide. Its aspect is the poster's width and height, set by the
+   component. */
 .loop {
   position: relative;
-  aspect-ratio: 16 / 9;
   overflow: hidden;
   background: #0c0a1c;
 
