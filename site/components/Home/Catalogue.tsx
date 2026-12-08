@@ -10,7 +10,7 @@ export function Catalogue() {
   const { tabs, recipes } = catalogue();
   return (
     <section className="sec wrap" id="catalogue" aria-labelledby="cat-h">
-      <Chapter n="04">The catalogue</Chapter>
+      <Chapter n="05">The catalogue</Chapter>
       <h2 className="t" id="cat-h" data-reveal>
         The catalogue
       </h2>

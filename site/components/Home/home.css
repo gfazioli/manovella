@@ -796,6 +796,229 @@
   font: 500 13px var(--mv-mono);
 }
 
+/* ---------- showcase: the films made with it, one on the stage at a time */
+.home .sub b {
+  color: var(--mv-ink);
+  font-weight: 500;
+}
+/* from two films on: a row of tabs, a strip that scrolls sideways past four */
+.home .reel-tabs {
+  display: flex;
+  gap: 10px;
+  margin: 34px -6px -6px;
+  padding: 6px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 6px;
+  scrollbar-width: none;
+}
+.home .reel-tabs::-webkit-scrollbar {
+  display: none;
+}
+.home .reel-tab {
+  flex: 1 0 220px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 8px 8px;
+  border: 1px solid var(--mv-line);
+  border-radius: 12px;
+  background: rgba(31, 29, 57, 0.6);
+  color: var(--mv-muted);
+  font: 500 14.5px/1.25 var(--mv-sans);
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    color 0.2s;
+}
+.home .reel-tab img {
+  flex: none;
+  width: 80px;
+  height: auto;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  border-radius: 7px;
+  background: var(--mv-sunken);
+}
+.home .reel-tab span {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.home .reel-tab i {
+  font: 500 11.5px/1 var(--mv-mono);
+  color: var(--mv-faint);
+}
+.home .reel-tab b {
+  font-weight: 600;
+}
+.home .reel-tab:hover {
+  border-color: var(--mv-hair-strong);
+}
+.home .reel-tab[aria-selected='true'] {
+  border-color: var(--mv-lilac);
+  background: var(--mv-accent-soft);
+  color: var(--mv-ink);
+}
+.home .reel-tab[aria-selected='true'] i {
+  color: var(--mv-lilac);
+}
+/* the stage: a dark well lit from above, so a light film sits in it as a screen in a room */
+.home .reels {
+  margin-top: 40px;
+}
+.home .reel-tabs + .reels {
+  margin-top: 16px;
+}
+.home .reel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head links'
+    'body body';
+  gap: 28px 32px;
+  padding: 28px;
+  border: 1px solid var(--mv-hair-strong);
+  border-radius: 22px;
+  background:
+    radial-gradient(760px 340px at 30% 0, rgba(137, 52, 250, 0.2), transparent 70%),
+    var(--mv-sunken);
+  box-shadow: var(--mv-shadow-card);
+}
+.home .reel-head {
+  grid-area: head;
+}
+.home .reel-n {
+  margin: 0 0 14px;
+  font: 500 11.5px/1 var(--mv-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mv-faint);
+}
+.home .reel-n i {
+  font-style: normal;
+  color: var(--mv-lilac);
+  margin-right: 8px;
+}
+.home .reel h3 {
+  font-size: 26px;
+  letter-spacing: -0.025em;
+}
+.home .reel-head p:last-child {
+  max-width: 42em;
+  margin: 0;
+  color: var(--mv-muted);
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+.home .reel-links {
+  grid-area: links;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+.home .reel-links .btn {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 14.5px;
+}
+.home .reel-links .btn svg {
+  width: 15px;
+  height: 15px;
+  color: var(--mv-lilac);
+}
+/* the two cuts take widths as 256 to 81, their aspects' ratio: one height for both */
+.home .reel-body {
+  grid-area: body;
+  display: grid;
+  grid-template-columns: minmax(0, 256fr) minmax(0, 81fr) 228px;
+  column-gap: 26px;
+  align-items: start;
+}
+.home .reel-body[data-solo] {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+.home .cut {
+  min-width: 0;
+  margin: 0;
+}
+.home .cut-loop {
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--mv-hair-strong),
+    0 26px 70px -30px rgba(201, 166, 255, 0.55);
+}
+/* the 9:16 cut in a phone's bezel, drawn outside its box */
+.home .cut-v .cut-loop {
+  border-radius: 15px;
+  box-shadow:
+    0 0 0 5px var(--mv-pit),
+    0 0 0 6px var(--mv-hair-strong),
+    0 26px 70px -30px rgba(201, 166, 255, 0.55);
+}
+.home .cut figcaption {
+  margin-top: 16px;
+  font: 500 11.5px/1 var(--mv-mono);
+  letter-spacing: 0.04em;
+  color: var(--mv-faint);
+  white-space: nowrap;
+}
+.home .cut figcaption b {
+  margin-right: 6px;
+  font-weight: 500;
+  color: var(--mv-soft);
+}
+.home .slate {
+  display: grid;
+  margin: 0;
+  padding-left: 6px;
+}
+.home .slate div {
+  padding: 13px 0;
+  border-top: 1px solid var(--mv-hair);
+}
+.home .slate div:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.home .slate dt {
+  margin-bottom: 7px;
+  font: 500 10.5px/1 var(--mv-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mv-faint);
+}
+.home .slate dd {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--mv-soft);
+}
+.home .slate .num {
+  font: 500 13.5px/1.45 var(--mv-mono);
+}
+.home .slate q {
+  display: block;
+  font-weight: 500;
+  color: var(--mv-ink);
+}
+/* a film the reader chose comes in: never the one the page is served with */
+@keyframes mv-reel-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home .reel[data-entering] {
+    animation: mv-reel-in 0.4s ease-out;
+  }
+}
+
 /* ---------- features: three laws, then a bento */
 .home .laws {
   display: grid;
@@ -1791,6 +2014,29 @@
   .home .panel-txt {
     padding: 0 6px 8px;
   }
+  .home .reel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'head' 'links' 'body';
+    row-gap: 22px;
+  }
+  .home .reel-body {
+    grid-template-columns: minmax(0, 256fr) minmax(0, 81fr);
+    row-gap: 26px;
+  }
+  .home .reel-body[data-solo] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home .slate {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 20px 26px;
+    padding-left: 0;
+  }
+  .home .slate div,
+  .home .slate div:first-child {
+    padding: 13px 0 0;
+    border-top: 1px solid var(--mv-hair);
+  }
   .home .p-code {
     display: none;
   }
@@ -1855,6 +2101,54 @@
   }
   .home .fl.b {
     display: none;
+  }
+  .home .reel-tabs {
+    margin-inline: calc(-1 * var(--mv-gutter));
+    padding-inline: var(--mv-gutter);
+    scroll-padding-inline: var(--mv-gutter);
+  }
+  .home .reel-tab {
+    flex: 0 0 72%;
+  }
+  .home .reel {
+    grid-template-areas: 'head' 'body' 'links';
+    padding: 20px 16px;
+    border-radius: 18px;
+  }
+  .home .reel h3 {
+    font-size: 22px;
+  }
+  .home .reel-links {
+    flex-wrap: wrap;
+  }
+  .home .reel-links .btn {
+    flex: 1 1 auto;
+    height: 46px;
+  }
+  .home .reel-body {
+    grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+    column-gap: 20px;
+  }
+  .home .cut:not(.cut-v) {
+    grid-column: 1 / -1;
+  }
+  .home .cut-v {
+    margin-left: 6px;
+  }
+  .home .slate {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .home .reel-body[data-solo] .slate {
+    grid-column: 1 / -1;
+  }
+  .home .slate div {
+    padding: 12px 0;
+  }
+  .home .slate div:first-child {
+    padding: 0 0 12px;
+    border-top: 0;
   }
   .home .counts {
     gap: 8px;

@@ -46,7 +46,7 @@ export function Install() {
 
   return (
     <section className="sec wrap" id="install" aria-labelledby="install-h">
-      <Chapter n="06">Install</Chapter>
+      <Chapter n="07">Install</Chapter>
       <h2 className="t" id="install-h" data-reveal>
         Install and requirements
       </h2>

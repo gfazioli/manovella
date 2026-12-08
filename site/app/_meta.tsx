@@ -4,6 +4,7 @@
  */
 export default {
   index: { display: 'hidden' },
+  showcase: { type: 'page', title: 'Showcase', href: '/#showcase' },
   features: { type: 'page', title: 'Features', href: '/#apart' },
   studio: { type: 'page', title: 'Studio', href: '/#studio' },
   catalogue: { type: 'page', title: 'Catalogue', href: '/#catalogue' },

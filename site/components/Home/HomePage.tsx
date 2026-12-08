@@ -8,6 +8,7 @@ import { HomeEffects } from './HomeEffects';
 import { HowItIsMade } from './HowItIsMade';
 import { Install } from './Install';
 import { LaunchFilm } from './LaunchFilm';
+import { Showcase } from './Showcase';
 import { Studio } from './Studio';
 import './home.css';
 
@@ -49,6 +50,7 @@ export function HomePage() {
       <JsonLd data={faqJsonLd()} />
       <Hero />
       <LaunchFilm />
+      <Showcase />
       <Features />
       <Studio />
       <Catalogue />

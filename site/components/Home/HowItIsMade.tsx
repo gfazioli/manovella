@@ -4,7 +4,7 @@ import { Chapter } from './Chapter';
 export function HowItIsMade() {
   return (
     <section className="sec wrap" id="how" aria-labelledby="how-h">
-      <Chapter n="05">How a film is made</Chapter>
+      <Chapter n="06">How a film is made</Chapter>
       <div className="how">
         <div className="how-l" data-reveal>
           <h2 className="t" id="how-h">
