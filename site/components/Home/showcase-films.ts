@@ -106,5 +106,7 @@ export const FILMS: ShowcaseFilm[] = [
     sound: 'Music only, no voice',
     says: ['Drawn by three.js inside seek(t).', 'Real motion blur.'],
     alt: 'The first frame of The reel in the maze: the Manovella logo, a purple film camera, over the name Manovella and manovella.mov, on green baize',
+    youtube: 'WIKxhS-8y4U',
+    short: 'zvro4OKDn48',
   },
 ];
