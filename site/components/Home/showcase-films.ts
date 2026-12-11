@@ -94,4 +94,17 @@ export const FILMS: ShowcaseFilm[] = [
     youtube: '9Chdl3K3UsE',
     short: '_a01rpZ8d5Q',
   },
+  {
+    slug: 'film-reel-maze',
+    title: 'The reel in the maze',
+    style: 'A wooden maze on green baize, a purple reel, 3D by three.js',
+    text: 'A purple reel rolls through a tilting wooden maze, winding up the film laid along its path, as two cranks on the box turn on the beat and tilt the board. The last frame of film goes in seen from above, and the film ends on the frame it began with, so it loops with no seam.',
+    seconds: 9.6,
+    fps: 60,
+    wide: '1920 × 1080',
+    vertical: '1080 × 1920',
+    sound: 'Music only, no voice',
+    says: ['Drawn by three.js inside seek(t).', 'Real motion blur.'],
+    alt: 'The first frame of The reel in the maze: the Manovella logo, a purple film camera, over the name Manovella and manovella.mov, on green baize',
+  },
 ];
