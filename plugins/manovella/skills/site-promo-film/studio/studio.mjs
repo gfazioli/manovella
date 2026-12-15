@@ -603,7 +603,7 @@ async function prepared(id, kind) {
 
 // ---------------------------------------------------------------- the brief
 const SLUG = /^[a-z0-9][a-z0-9.-]{0,62}$/;
-function check(body) {
+async function check(body) {
   const err = [], F = SCHEMA.fields, b = {};
   const opt = (k) => F[k].options.map((o) => o.value);
   for (const k of ['kind', 'tone', 'fps', 'resolution', 'music']) {
@@ -716,12 +716,13 @@ function check(body) {
   b.reference = String(body.reference || '').slice(0, 500);
   b.notes = String(body.notes || '').slice(0, 4000);
   b.recipe = String(body.recipe || 'custom').slice(0, 40);
-  // a Year reel's: its scenes, and the year's JSON, read here from disk when it is named (null: I ask for it)
+  // a Year reel's: its scenes, and the year's JSON, read here from disk when it is named (null: I ask for it);
+  // through local(), since a file still in the cloud cannot be read by a Studio started in the background
   if (b.recipe === 'year') {
     const file = String(body.yearData || '').trim().slice(0, 500);
     b.year = { source: file || null, data: null, scenes: multi('yearScenes') || [] };
     if (file) {
-      try { const d = yearData(JSON.parse(readFileSync(resolve(untilde(file)), 'utf8'))); Object.assign(b.year, { login: d.login, year: d.year, finished: d.finished, through: d.through }); }
+      try { const d = yearData(JSON.parse(readFileSync(await local(resolve(untilde(file))), 'utf8'))); Object.assign(b.year, { login: d.login, year: d.year, finished: d.finished, through: d.through }); }
       catch (e) { err.push(`yearData: ${file}: ${e.code === 'ENOENT' ? 'no such file' : e instanceof SyntaxError ? 'not JSON' : e.message}`); }
     }
   }
@@ -1008,7 +1009,7 @@ const server = createServer(async (req, res) => {
         await voices(); // and a voice against the ones this Mac has
         // and a track of the library against the ones listed (a Studio started again knows none: it lists them)
         if (!TRACKS.size) await listTracks('').catch(() => {});
-        const { err, brief } = check(await body(req));
+        const { err, brief } = await check(await body(req));
         if (err.length) return json(res, 400, { errors: err });
         const file = await writeBrief(brief);
         json(res, 200, { ok: true, path: file });
