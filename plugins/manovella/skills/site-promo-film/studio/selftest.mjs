@@ -1212,6 +1212,15 @@ const year = await wizard('year', async ({ page, idle, shot }) => {
   const src = () => page.evaluate(() => [...document.querySelectorAll('#liveA, #liveB')].map((f) => f.src).filter((u) => /template\/year\.html/.test(u)).sort((a, b) => Number(b.match(/[?&]n=(\d+)/)?.[1] || 0) - Number(a.match(/[?&]n=(\d+)/)?.[1] || 0))[0] || '');
   check(/template\/year\.html\?n=\d+.*#.*aspect=16%3A9/.test(await src()) && /scenes=calendar%2Ccounters%2Cmonths%2Crepos%2Cclosing(&|$)/.test(await src()) && /duration=20/.test(await src()), `year: the preview is the reel itself, in the aspect looked at, with the scenes chosen (${(await src()).split('#')[1]})`);
   await page.waitForTimeout(900); await shot('output');
+  // the preview runs the length chosen, to its closing card, not the recipe's own 20 s
+  const clock = async (len) => { // the viewer's own clock, once the reel of that length is the one showing (a slow machine takes its time)
+    await page.click(`.dpanel .seg button:has(> span:text-is("${len} s"))`); await page.mouse.move(700, 40); await idle();
+    await page.waitForFunction((n) => document.querySelector('#time').textContent.trim().endsWith(`/ ${n}.0 s`), len, { timeout: 20000 }).catch(() => {});
+    return (await page.textContent('#time')).trim();
+  };
+  await openFold(page, 'film');
+  const at30 = await clock(30), at20 = await clock(20);
+  check(/ \/ 30\.0 s$/.test(at30) && / \/ 20\.0 s$/.test(at20), `year: the preview runs the length chosen, all of it (30 s: ${at30}; 20 s: ${at20})`);
   // the look step and the review show the reel as well, on the look chosen
   await page.click('#steps li[data-step=look] button'); await idle();
   await page.click('.card:has(.lbl:text-is("paper"))'); await page.mouse.move(700, 40); await idle();
