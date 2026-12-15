@@ -614,11 +614,13 @@ function check(body) {
   const durs = F.duration.byKind[b.kind] || [], span = F.duration.range?.[b.kind];
   b.duration = body.duration ?? durs[0];
   if (!durs.includes(b.duration) && !(span && Number.isInteger(b.duration) && b.duration >= span[0] && b.duration <= span[1])) err.push(`duration: ${b.duration} does not fit a ${b.kind} (${durs.join(', ')}${span ? `, or any whole number of seconds from ${span[0]} to ${span[1]}` : ''})`);
-  for (const k of ['aspects', 'files']) {
+  // a field of several choices: the ones given, in the schema's order, or null with its error said
+  const multi = (k) => {
     const v = body[k] ?? F[k].default;
-    if (!Array.isArray(v) || v.length < (F[k].min || 0) || v.some((x) => !opt(k).includes(x))) err.push(`${k}: ${JSON.stringify(v)}`);
-    else b[k] = opt(k).filter((x) => v.includes(x)); // the schema's order
-  }
+    if (Array.isArray(v) && v.length >= (F[k].min || 0) && v.every((x) => opt(k).includes(x))) return opt(k).filter((x) => v.includes(x));
+    err.push(`${k}: ${JSON.stringify(v)}`); return null;
+  };
+  for (const k of ['aspects', 'files']) { const v = multi(k); if (v) b[k] = v; }
   const formats = body.formats || [];
   const ids = SCHEMA.formats.map((f) => f.id);
   if (!Array.isArray(formats) || formats.length > 3 || formats.some((f) => !ids.includes(f))) err.push(`formats: ${JSON.stringify(formats)} (up to three of ${ids.join(', ')})`);
@@ -716,9 +718,8 @@ function check(body) {
   b.recipe = String(body.recipe || 'custom').slice(0, 40);
   // a Year reel's: its scenes, and the year's JSON, read here from disk when it is named (null: I ask for it)
   if (b.recipe === 'year') {
-    const sc = body.yearScenes ?? F.yearScenes.default, file = String(body.yearData || '').trim().slice(0, 500);
-    if (!Array.isArray(sc) || sc.length < (F.yearScenes.min || 0) || sc.some((x) => !opt('yearScenes').includes(x))) err.push(`yearScenes: ${JSON.stringify(sc)}`);
-    b.year = { source: file || null, data: null, scenes: Array.isArray(sc) ? opt('yearScenes').filter((x) => sc.includes(x)) : [] };
+    const file = String(body.yearData || '').trim().slice(0, 500);
+    b.year = { source: file || null, data: null, scenes: multi('yearScenes') || [] };
     if (file) {
       try { const d = yearData(JSON.parse(readFileSync(resolve(untilde(file)), 'utf8'))); Object.assign(b.year, { login: d.login, year: d.year, finished: d.finished, through: d.through }); }
       catch (e) { err.push(`yearData: ${file}: ${e.code === 'ENOENT' ? 'no such file' : e instanceof SyntaxError ? 'not JSON' : e.message}`); }
