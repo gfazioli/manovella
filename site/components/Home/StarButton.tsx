@@ -4,7 +4,10 @@ import { IconGithub } from '@/components/Icons/Icons';
 import config from '@/config';
 import { useStars } from '@/lib/stars';
 
-/** "Star", the repository's count beside it once GitHub answers (none otherwise, never a zero) */
+/**
+ * "Star", the repository's count beside it: the build's, in the served HTML, then the page's own
+ * answer from GitHub (none when neither answered, never a zero)
+ */
 export function StarButton() {
   const stars = useStars();
   return (
