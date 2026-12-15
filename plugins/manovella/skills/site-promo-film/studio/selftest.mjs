@@ -1186,7 +1186,8 @@ check(spoken.voice?.kind === 'model' && spoken.voice?.captions === 'file', `prom
 const KIT = join(dirname(fileURLToPath(import.meta.url)), '..'), YEAR_JSON = join(KIT, 'template', 'year.json'), YEAR_MJS = join(KIT, 'scripts', 'year.mjs');
 {
   const made = join(TMP, 'year-data.js'), run = spawnSync(process.execPath, [YEAR_MJS, YEAR_JSON, '--out', made], { encoding: 'utf8' });
-  check(run.status === 0 && readFileSync(made, 'utf8') === readFileSync(join(KIT, 'template', 'year-data.js'), 'utf8') && /^@acme, 2026: /.test(run.stdout.trim()), `year: the template's data is what year.mjs makes of the sample year (${run.stdout.trim() || run.stderr.trim()})`);
+  const lf = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); // a Windows checkout has the committed file with CRLF, year.mjs writes LF
+  check(run.status === 0 && lf(made) === lf(join(KIT, 'template', 'year-data.js')) && /^@acme, 2026: /.test(run.stdout.trim()), `year: the template's data is what year.mjs makes of the sample year (${run.stdout.trim() || run.stderr.trim()})`);
   writeFileSync(join(TMP, 'not-a-year.json'), JSON.stringify({ login: 'acme', total: 3 }));
   const no = spawnSync(process.execPath, [YEAR_MJS, join(TMP, 'not-a-year.json'), '--out', join(TMP, 'no.js')], { encoding: 'utf8' });
   check(no.status === 1 && /glancecard year/.test(no.stderr) && !existsSync(join(TMP, 'no.js')), `year: a file that is not a year's model is refused, saying how to make one, and nothing is written (${no.status})`);
@@ -1201,7 +1202,7 @@ const year = await wizard('year', async ({ page, idle, shot }) => {
   await page.mouse.move(700, 40); await page.waitForTimeout(900); await shot('1');
   await page.click('#next'); await pickProduct(page);
   await page.click('#steps li[data-step=output] button'); await idle();
-  check((await deckIds(page)).split(' ').some((c) => c.replace('*', '') === 'year') && await foldSum(page, 'year') === 'No file yet · Every scene', `year: the output step has the year's card, which says nothing is named yet (${await deckIds(page)}: ${await foldSum(page, 'year')})`);
+  check((await deckIds(page)).split(' ').some((c) => c.replaceAll('*', '') === 'year') && await foldSum(page, 'year') === 'No file yet · Every scene', `year: the output step has the year's card, which says nothing is named yet (${await deckIds(page)}: ${await foldSum(page, 'year')})`);
   await openFold(page, 'year');
   await page.fill('input[placeholder="~/year.json"]', YEAR_JSON);
   await page.click('.dpanel .seg button:has-text("Highlights")'); await page.mouse.move(700, 40); await idle();
