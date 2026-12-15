@@ -59,6 +59,7 @@
           6,
           10,
           15,
+          20,
           30,
           0
         ],
@@ -96,6 +97,10 @@
         {
           "value": 15,
           "label": "15 s"
+        },
+        {
+          "value": 20,
+          "label": "20 s"
         },
         {
           "value": 30,
@@ -359,6 +364,64 @@
         "kind": "tutorial"
       },
       "description": "Claude writes the story from this, a sentence a step, and shows it to you before anything is drawn."
+    },
+    "yearData": {
+      "type": "string",
+      "label": "The year’s JSON",
+      "placeholder": "~/year.json",
+      "showIf": {
+        "recipe": "year"
+      },
+      "description": "The file `npx glancecard year <login> --json > year.json` prints (glancecard 1.1.0 or later): the numbers its year-in-review card draws. It is read from disk and copied beside the film; nothing is fetched and no token is asked for. Left empty, Claude asks for it."
+    },
+    "yearScenes": {
+      "type": "multi",
+      "label": "Scenes",
+      "default": [
+        "calendar",
+        "counters",
+        "months",
+        "repos",
+        "highlights",
+        "closing"
+      ],
+      "min": 1,
+      "showIf": {
+        "recipe": "year"
+      },
+      "description": "They share the film’s length. The closing card is also what the film opens on, so the loop closes; without it the film is not a loop.",
+      "options": [
+        {
+          "value": "calendar",
+          "label": "Calendar",
+          "hint": "the days filling, one by one"
+        },
+        {
+          "value": "counters",
+          "label": "Counters",
+          "hint": "contributions, commits, pull requests, releases, stars"
+        },
+        {
+          "value": "months",
+          "label": "Months",
+          "hint": "month by month, the busiest named"
+        },
+        {
+          "value": "repos",
+          "label": "Repositories",
+          "hint": "the top ones and their languages"
+        },
+        {
+          "value": "highlights",
+          "label": "Highlights",
+          "hint": "longest streak, busiest day"
+        },
+        {
+          "value": "closing",
+          "label": "Closing card",
+          "hint": "the login and the year"
+        }
+      ]
     },
     "voice": {
       "type": "enum",
@@ -794,6 +857,37 @@
       }
     },
     {
+      "id": "year",
+      "label": "Year reel",
+      "about": "A GitHub year in 20 s: the calendar filling day by day, the counters, the months, the top repositories, from the JSON glancecard prints.",
+      "preview": {
+        "page": "template/year.html",
+        "from": 0,
+        "to": 20
+      },
+      "set": {
+        "kind": "promo",
+        "duration": 20,
+        "aspects": [
+          "16:9",
+          "1:1",
+          "9:16"
+        ],
+        "formats": [
+          "data"
+        ],
+        "files": [
+          "mp4"
+        ],
+        "tone": "bold",
+        "motion": {
+          "text": "rise",
+          "transition": "push",
+          "pace": "brisk"
+        }
+      }
+    },
+    {
       "id": "custom",
       "label": "From scratch",
       "about": "Every choice open, the defaults in place.",
@@ -919,7 +1013,12 @@
       "label": "Data story",
       "about": "A number that grows, a chart that draws itself: the measurement is the hero.",
       "fits": "monitoring, analytics, a quota",
-      "preview": null
+      "preview": {
+        "page": "template/year.html",
+        "from": 0,
+        "to": 20
+      },
+      "demo": "a GitHub year, the Year reel’s sample"
     },
     {
       "id": "tutorial",
