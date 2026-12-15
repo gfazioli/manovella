@@ -60,8 +60,14 @@ order, sharing the film's length by weight. At 20 s:
 - **The loop**: the film opens on the closing card exactly as it ends on it, so `loopcheck` prints
   PSNR inf in every aspect. Without `closing` the film starts on its first scene and is not a loop
   (`PROMO_META.loop` is false): say so when the brief leaves it out of a 1:1 cut meant to loop.
-- **Length**: 20 s by default, 15 to 30 reads well. Under about 10 s with every scene on, the
-  counters stop too late to be read: drop scenes before shortening further.
+- **Length**: 20 s by default, and 20 s is what every scene together needs: `layoutcheck` wants
+  each scene's title on screen long enough to be read, about 3 s a scene. Measured: 15 s carries
+  five scenes (the card among them), 10 s three (the calendar, one more, the card), 6 s the
+  calendar and the card. Any length starts, loops and seeks exactly: a scene too short for its own
+  pace plays faster, so every number still stops on its value before the cut, and a cut longer
+  than a scene it joins is shortened (under 0.15 s the two scenes just cut). But 6 s with every
+  scene on gives each about a second, and `layoutcheck` fails it on reading time (the page warns
+  on the console too): say so and drop scenes, never ship it unread.
 - **Three layouts, never a crop**: `#aspect=16:9`, `1:1` or `9:16` on one page. The vertical one
   keeps what it says inside what Reels and Shorts both leave clear of their own interface
   (`layoutcheck`'s bands: at rest nothing is right of x 888 or below y 1248 of 1080 × 1920); only

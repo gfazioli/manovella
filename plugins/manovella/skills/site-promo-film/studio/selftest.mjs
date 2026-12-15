@@ -1226,6 +1226,47 @@ const year = await wizard('year', async ({ page, idle, shot }) => {
 check(year.recipe === 'year' && year.kind === 'promo' && year.duration === 20 && JSON.stringify(year.aspects) === '["16:9","1:1","9:16"]' && JSON.stringify(year.formats) === '["data"]' && /-year-reel$/.test(year.name || ''), `year: a 20 s promo in the three aspects, one format, named <product>-year-reel (${year.name}, ${year.duration} s, ${year.aspects})`);
 check(year.year?.source === YEAR_JSON && year.year?.login === 'acme' && year.year?.year === 2026 && year.year?.finished === true && JSON.stringify(year.year?.scenes) === '["calendar","counters","months","repos","closing"]', `year: the brief names the file, whose year it is and the scenes (${JSON.stringify({ ...year.year, source: undefined, data: undefined })})`);
 check(!!year.year?.data && year.year.data === join(year.work || '', 'src', 'year.json') && readFileSync(year.year.data, 'utf8') === readFileSync(YEAR_JSON, 'utf8'), `year: the year's JSON is copied beside the film, byte for byte (${year.year?.data})`);
+// the shortest reel the Studio offers, 6 s: with every scene on, the opening card is shorter than the film's own cut,
+// so each cut takes what the two scenes it joins can give. In every aspect the page starts, its seam closes to the
+// pixel, and a frame is the same whatever was drawn before it (the pictures are screenshots, as a render's are)
+{
+  const SIZE = { '16:9': [1920, 1080], '1:1': [1080, 1080], '9:16': [1080, 1920] }, reel = pathToFileURL(join(KIT, 'template', 'year.html')).href;
+  const open = async (aspect, more) => {
+    const [width, height] = SIZE[aspect], pg = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 }), errs = [];
+    pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    await pg.goto(`${reel}#aspect=${aspect}&duration=6${more}`);
+    const meta = await pg.evaluate(() => Promise.race([window.ready, new Promise((ok) => setTimeout(ok, 60000, 'late'))]).then((r) => (r === 'late' ? null : window.PROMO_META))).catch((e) => { errs.push(e.message); return null; });
+    const at = async (t) => { await pg.evaluate((tt) => window.seek(tt, { loopcheck: true }), t); return (await pg.screenshot()).toString('base64'); };
+    return { pg, errs, meta, at };
+  };
+  // the same picture: the same bytes, or no pixel more than a rasteriser's last levels apart (an edge's antialiasing
+  // has measured 5 of 255 on a busy machine; a frame that carries another's state is far from it)
+  const cmp = await browser.newPage();
+  const same = async (a, b) => a === b || await cmp.evaluate(async ([a, b]) => {
+    const px = await Promise.all([a, b].map(async (s) => { const im = new Image(); im.src = `data:image/png;base64,${s}`; await im.decode(); const c = new OffscreenCanvas(im.width, im.height), g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, im.width, im.height).data; }));
+    if (px[0].length !== px[1].length) return false;
+    for (let i = 0; i < px[0].length; i++) if (Math.abs(px[0][i] - px[1][i]) > 12) return false;
+    return true;
+  }, [a, b]);
+  for (const [what, more, loops] of [['every scene', '', true], ['the closing card alone', '&scenes=closing', true], ['the calendar alone', '&scenes=calendar', false]]) {
+    for (const aspect of Object.keys(SIZE)) {
+      const a = await open(aspect, more), started = !!a.meta && !a.errs.length && a.meta.duration === 6 && a.meta.loop !== !loops;
+      check(started, `year: a 6 s reel of ${what} starts in ${aspect}${started ? '' : ` (${a.errs.join(' | ') || JSON.stringify(a.meta)})`}`);
+      if (started) {
+        const last = (a.meta.fps * 6 - 1) / a.meta.fps, ts = [0.2, 0.75, 1.6, 2.9, 4.4, 5.6].map((t) => Math.round(t * a.meta.fps) / a.meta.fps);
+        if (loops) check(await same(await a.at(0), await a.at(last + 1 / a.meta.fps)) && (what === 'the closing card alone' || !await same(await a.at(0), await a.at(3))), `year: its seam closes: the frame after the last is the first (${what}, ${aspect})`);
+        const b = await open(aspect, more), fwd = [], back = [];
+        for (const t of ts) fwd.push(await a.at(t));
+        for (const t of [...ts].reverse()) back.unshift(await b.at(t));
+        const off = []; for (const [i, t] of ts.entries()) if (!await same(fwd[i], back[i])) off.push(t);
+        check(!b.errs.length && !off.length && (what === 'the closing card alone' || new Set(fwd).size === ts.length), `year: each frame is the same whatever was drawn before it (${what}, ${aspect}${off.length ? `: ${off.map((t) => t.toFixed(2)).join(', ')} s differ` : ''})`);
+        await b.pg.close();
+      }
+      await a.pg.close();
+    }
+  }
+  await cmp.close();
+}
 
 // Sara chosen in the voice step: the brief names Kokoro, her voice, her language, and no tone
 const kokoro = await wizard('tutorial-kokoro', async ({ page, idle }) => {
