@@ -13,6 +13,7 @@ export default {
   studio: 'The Studio',
   films: 'Making a film',
   'release-films': 'Release films',
+  'year-reel': 'Year reel',
   sound: 'Sound',
   '3d': '3D',
   settings: 'Settings',
