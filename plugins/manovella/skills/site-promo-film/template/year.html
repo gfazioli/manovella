@@ -72,8 +72,10 @@ if (!Y) throw new Error('year-data.js is missing: node year.mjs <year.json> --ou
 const FRAME = {
   '16:9': { w: 1920, h: 1080, box: { x: 130, y: 96, w: 1660, h: 888 }, wide: true },
   '1:1': { w: 1080, h: 1080, box: { x: 84, y: 84, w: 912, h: 912 } },
-  // the box is what Reels and Shorts leave clear of their own interface (scripts/layoutcheck.mjs has the bands)
-  '9:16': { w: 1080, h: 1920, box: { x: 84, y: 300, w: 912, h: 950 }, tall: true },
+  // the box is what Reels and Shorts both leave clear of their own interface (scripts/layoutcheck.mjs has the bands:
+  // Shorts takes 288 px on top, 672 below and 192 on the right, Reels 6% on the left), less the 2.2% a scene's
+  // drift grows it by: at rest nothing the film says is left of x 65, right of 888, above y 288 or below 1248
+  '9:16': { w: 1080, h: 1920, box: { x: 76, y: 304, w: 804, h: 936 }, tall: true },
 }[SETUP.aspect];
 if (!FRAME) throw new Error(`no aspect '${SETUP.aspect}' (16:9, 1:1, 9:16)`);
 const K = SETUP.short / 1080, FW = FRAME.w, FH = FRAME.h, B = FRAME.box, WIDE = !!FRAME.wide;
@@ -380,7 +382,8 @@ const LANGS = Y.languages.map((l) => ({ ...l, col: rgba(hex(l.color)), share: l.
 function drawRepos(lt) {
   header(lt, COPY.repos);
   const h = B.y + B.h - TOP;
-  const lw = WIDE ? 1010 : B.w, rowsH = WIDE ? h : LANGS.length ? h - 234 : Math.min(h, 40 + REPOS.length * 110), row = (rowsH - 40) / Math.max(REPOS.length, 5), size = WIDE ? 36 : 31;
+  const cols = FRAME.tall ? 2 : 3, legendH = FRAME.tall ? 274 : 234; // the languages' panel under the rows: its bar and its legend, three a row, or two and a row more in the vertical frame
+  const lw = WIDE ? 1010 : B.w, rowsH = WIDE ? h : LANGS.length ? h - legendH : Math.min(h, 40 + REPOS.length * 110), row = (rowsH - 40) / Math.max(REPOS.length, 5), size = WIDE ? 36 : 31;
   arrive(lt, 0.25, () => plate(B.x, TOP, lw, rowsH));
   REPOS.forEach((r, i) => arrive(lt, 0.4 + i * 0.07, () => {
     const x = B.x + 36, y = TOP + 20 + i * row + row / 2, right = B.x + lw - 36;
@@ -409,11 +412,11 @@ function drawRepos(lt) {
       let x = x0;
       for (const l of LANGS) { const w = bw * l.share; ctx.fillStyle = l.col; ctx.fillRect(x, y + 68, w * grow + 0.5, 22); x += w * grow; }
       ctx.restore();
-      LANGS.slice(0, 6).forEach((l, i) => { // the legend: three a row
-        const lx = x0 + (i % 3) * (bw / 3), ly = y + 128 + Math.floor(i / 3) * 40;
+      LANGS.slice(0, 6).forEach((l, i) => { // the legend: three a row, two in the vertical frame
+        const lx = x0 + (i % cols) * (bw / cols), ly = y + 128 + Math.floor(i / cols) * 40;
         dot(lx + 8, ly - 9, 8, l.col);
-        T(fit(l.name, bw / 3 - 122, 25, 600), lx + 26, ly, 25, { w: 600, col: ink() });
-        T(l.pct, lx + bw / 3 - 22, ly, 25, { w: 500, col: dim(), align: 'right' });
+        T(fit(l.name, bw / cols - 122, 25, 600), lx + 26, ly, 25, { w: 600, col: ink() });
+        T(l.pct, lx + bw / cols - 22, ly, 25, { w: 500, col: dim(), align: 'right' });
       });
     });
   }

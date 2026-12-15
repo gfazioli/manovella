@@ -63,8 +63,9 @@ order, sharing the film's length by weight. At 20 s:
 - **Length**: 20 s by default, 15 to 30 reads well. Under about 10 s with every scene on, the
   counters stop too late to be read: drop scenes before shortening further.
 - **Three layouts, never a crop**: `#aspect=16:9`, `1:1` or `9:16` on one page. The vertical one
-  keeps everything inside what Reels and Shorts leave clear of their own interface (`layoutcheck`'s
-  bands); the year's numeral, faint, fills the room under it.
+  keeps what it says inside what Reels and Shorts both leave clear of their own interface
+  (`layoutcheck`'s bands: at rest nothing is right of x 888 or below y 1248 of 1080 × 1920); only
+  the backdrop and the year's numeral, faint, fill the room under it, where the platform writes.
 - **Signature move**: the calendar filling. It is GitHub's own picture of a year, which is why it
   opens the film and comes back whole on the card.
 
