@@ -1,0 +1,81 @@
+---
+title: "Year reel"
+description: "Year reel in Manovella: a GitHub year as a 20 s loop, its calendar filling day by day, made from the JSON glancecard prints. No token, no network call."
+eyebrow: Guide
+---
+
+# Year reel
+
+<Lead>A year on GitHub as a film: the calendar filling day by day, the counters, the months, the repositories, in a loop for every feed.</Lead>
+
+The year-in-review card says a year in one picture. The Year reel tells the same numbers in time: 20 seconds, six scenes, three layouts. Choose the **Year reel** recipe in [the Studio](/docs/studio), or ask for it in words.
+
+<Shot src="/img/year.jpg" width={1600} height={700} alt="The Year reel on its sample year: the calendar filled, the counters, the months, the repositories and their languages, the highlights, the closing card" priority>
+The six scenes on the kit’s sample year, a made-up account.
+</Shot>
+
+## The data: one file \{#data\}
+
+The film is made from one JSON file, the one [glancecard](https://github.com/gfazioli/glancecard#readme) prints for its year-in-review card (version 1.1.0 or later). You make it, in your own terminal, with your own token:
+
+```bash
+npx glancecard year acme --json > year.json
+```
+
+- **Manovella never asks for a token and never calls GitHub.** It reads `year.json` from disk, and the page it builds loads nothing from the network: the avatar’s address in the file is left out for that reason.
+- **Every number on screen is the file’s own.** Nothing is recomputed or filled in: a count the file does not hold gives its place to one it does, and a scene with nothing to show is left out.
+- **The card and the film agree**, since both are drawn from the same model.
+- **The year is the file’s own**: the one still running from 1 December, the last finished one before that.
+
+In the Studio the file is named on the last step, in the card **The year**; Claude asks for it when the brief has none.
+
+<AsksTable>
+
+| Ask | You get |
+| --- | --- |
+| *A year reel from ~/year.json, in our brand colour.* | The 20 s loop in 16:9, 1:1 and 9:16, every scene on. |
+| *My GitHub year for Shorts: calendar, counters and the closing card, 12 s.* | The vertical layout, three scenes sharing 12 s. |
+| *The year reel again, with a voice and our usual track.* | The same film told, a sentence a scene, the cuts on the beat. |
+
+</AsksTable>
+
+## The six scenes \{#scenes\}
+
+Each one can be left out; the ones that stay share the film’s length.
+
+| Scene | What it shows |
+| --- | --- |
+| Calendar | The year’s days filling one by one, in GitHub’s own levels, while the contributions count up beside the date reached. |
+| Counters | Contributions, then commits, pull requests, releases and stars earned, counting up. |
+| Months | Twelve bars, the busiest month named with its count. |
+| Repositories | The repositories that took the most commits, each in its language’s colour, and the languages by commits. |
+| Highlights | The longest streak with its dates, the busiest day, the days with a contribution. |
+| Closing card | The year, the login on the brand’s colour, the whole calendar, the total. |
+
+The film opens on the closing card exactly as it ends on it, which is what makes it **an exact loop** in every aspect. Without the closing card it starts on its first scene and is not a loop.
+
+## A year still running \{#so-far\}
+
+glancecard reviews the current year from 1 December, before it is over. The film says so rather than passing it off as the whole year: the card reads *The year so far* and the day it was counted through, the totals say *so far*, the days to come stay outlined and the months to come dashed. Make it again from a fresh file once the year is over.
+
+## Three layouts \{#aspects\}
+
+| Aspect | Layout |
+| --- | --- |
+| 16:9 | The calendar as one strip of weeks; repositories and languages side by side. |
+| 1:1 | The calendar as twelve months; the highlights as rows. |
+| 9:16 | The square’s layout, inside what Reels and Shorts leave clear of their own interface. |
+
+A second aspect is a second layout of the same film, never a crop of the first. Every [look](/docs/looks), every [type set](/docs/type), every headline style and every cut the Studio offers applies, and [music and a voice](/docs/sound) as for any film. A long login or a seven-figure year is set smaller to fit; a long repository name is cut with an ellipsis.
+
+## By hand \{#by-hand\}
+
+The page is `template/year.html`, with its choices in `SETUP` at its top; `scripts/year.mjs` turns the JSON into the data it loads. The same checks as any film, once per aspect:
+
+```bash
+node year.mjs year.json                                  # writes year-data.js, says whose year it is
+PAGE='year.html#aspect=9:16' node render.mjs sheet sheet-916
+PAGE='year.html#aspect=1:1' node render.mjs loopcheck   # PSNR inf: the loop is exact
+```
+
+[By hand](/docs/by-hand) has the rest of the kit, and [Rendering](/docs/rendering) the render itself.
