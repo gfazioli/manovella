@@ -166,9 +166,8 @@ and the template and helpers it is built from.
   its topology drawing, its diff opening. It is what makes the film this product's, and
   no preset gives it.
 - A long film is several formats in a row, each a chapter (§2b).
-- **A GitHub year** (the Studio's Year reel, a brief with `"recipe": "year"`, or a year in review asked
-  for in words) is a Data story with its page written, `template/year.html`, from a JSON the user
-  makes with glancecard, read from disk: no token, no network call. `references/year.md` is that film.
+- **A GitHub year** (the Studio's Year reel, `"recipe": "year"` in a brief, or a year in review asked
+  for in words) is a Data story with its page written: `references/year.md` is that film.
 
 **Patterns that land**, whatever the format (`references/formats.md` spells each out: read it when a
 storyboard uses one): one object morphing through the product's surfaces; the loop point a title

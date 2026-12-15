@@ -17,6 +17,21 @@ the build like any other; the stops of §0 and §6 hold. The sections it names (
   file). It prints whose year it is, through which day, and its total: say that line to the user.
   A file that is not the model exits 1 and says which fields are missing. The avatar's address is
   left out: a page that loaded it would make a network call.
+- **`window.YEAR`, as `year.html` reads it** (the model's own numbers, none recomputed; what the
+  page can work out from these, the year's length, the weekday of 1 January, the days counted, is
+  not written):
+
+  | Field | What it is |
+  | --- | --- |
+  | `login`, `name` | Whose year (`name` is `null` when the profile has none). |
+  | `year`, `finished`, `through` | The year, whether it is over, and the last day counted (`YYYY-MM-DD`). |
+  | `counts`, `levels` | A number a day from 1 January to `through`, and GitHub's own level of each day (a string of `0` to `4`; quartiles of the busiest day when the model has no calendar). |
+  | `total`, `commits`, `prs`, `issues`, `reviews` | The year's counters. |
+  | `releases` | `{ count, repos }`. |
+  | `stars` | Stars earned, `null` when they were not counted. |
+  | `activeDays`, `longest`, `busiestDay`, `busiestMonth` | The highlights: `{ days, from, to }`, `{ day, count }`, `{ month, count }`, each `null` when the year has none. |
+  | `months` | Twelve of `{ count, future }`. |
+  | `repos`, `languages` | `[{ label, commits, color, language }]` by commits, and `[{ name, color, count }]`. |
 - **Every number on screen is the file's own.** Nothing is recomputed, rounded up or filled in: a
   count the file does not hold (the stars, when glancecard was run without them) gives its place
   to one it does (the issues opened), and a scene with nothing to show is left out.

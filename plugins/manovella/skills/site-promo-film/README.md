@@ -323,12 +323,9 @@ in `TYPE.draw`:
 
 ## Year reel
 
-The Studio's **Year reel** recipe is a GitHub year as a 20 s loop: the calendar filling day by day,
-the counters, the months, the top repositories and their languages, the highlights and a closing
-card, in 16:9, 1:1 and 9:16. It is made from one file, the JSON `npx glancecard year <login> --json`
-prints (glancecard 1.1.0 or later), read from disk: no token, no network call. `scripts/year.mjs`
-turns it into the data `template/year.html` draws; a year still running is told as the year so far.
-`references/year.md` is the storyboard and the build.
+The Studio's **Year reel** recipe is a GitHub year as a 20 s loop, in 16:9, 1:1 and 9:16: the
+calendar filling day by day, the counters, the months, the top repositories and their languages,
+the highlights and a closing card. `references/year.md` has its data, its storyboard and its build.
 
 ![The Year reel on its sample year: the calendar, the counters, the months, the repositories, the highlights, the closing card](docs/year.jpg)
 
