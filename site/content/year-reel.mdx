@@ -22,9 +22,8 @@ The film is made from one JSON file, the one [glancecard](https://github.com/gfa
 npx glancecard year acme --json > year.json
 ```
 
-- **Manovella never asks for a token and never calls GitHub.** It reads `year.json` from disk, and the page it builds loads nothing from the network: the avatar’s address in the file is left out for that reason.
-- **Every number on screen is the file’s own.** Nothing is recomputed or filled in: a count the file does not hold gives its place to one it does, and a scene with nothing to show is left out.
-- **The card and the film agree**, since both are drawn from the same model.
+- **Manovella never asks for a token and never calls GitHub**: it reads `year.json` from disk, and the film’s page loads nothing from the network.
+- **Every number on screen is the file’s own**, so the card and the film agree. A scene the file has nothing for is left out.
 - **The year is the file’s own**: the one still running from 1 December, the last finished one before that.
 
 In the Studio the file is named on the last step, in the card **The year**; Claude asks for it when the brief has none.
