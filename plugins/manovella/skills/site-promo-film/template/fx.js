@@ -565,23 +565,41 @@ void main() {
   }
 
   // ---------------------------------------------------------------- grain tiles
+  // Four, from one seeded sequence, so every worker and every machine draws the same grain. A look's
+  // `ready` makes them one a task (together they were most of a page's start, one long task);
+  // tiles() makes at once whatever is not made yet, for a page that draws before `ready`.
+  const nextTask = () => new Promise((r) => setTimeout(r));
   const TILE = 512;
-  let TILES = null;
-  function tiles() { // seeded, so every worker and every machine draws the same grain
-    if (TILES) return TILES;
-    let s = 0x2545F491;
-    const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
-    TILES = [0, 1, 2, 3].map(() => {
-      const c = document.createElement('canvas'); c.width = c.height = TILE;
-      const x = c.getContext('2d'), img = x.createImageData(TILE, TILE), d = img.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const n = (rnd() + rnd() + rnd() - 1.5) / 1.5; // near-normal in [-1, 1], σ = 1/3
-        d[i] = d[i + 1] = d[i + 2] = n > 0 ? 255 : 0; d[i + 3] = Math.round(Math.abs(n) * 255);
-      }
-      x.putImageData(img, 0, 0);
-      return c;
-    });
+  const TILES = [];
+  let maker = null;
+  function tile() {
+    // the sequence's state stays in the maker's closure, outside the loop's function: kept in
+    // tile()'s own scope or the file's, Chromium ran the loop three times slower
+    maker ??= (() => {
+      let s = 0x2545F491;
+      const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+      return () => {
+        const c = document.createElement('canvas'); c.width = c.height = TILE;
+        const x = c.getContext('2d'), img = x.createImageData(TILE, TILE), d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const n = (rnd() + rnd() + rnd() - 1.5) / 1.5; // near-normal in [-1, 1], σ = 1/3
+          d[i] = d[i + 1] = d[i + 2] = n > 0 ? 255 : 0; d[i + 3] = Math.round(Math.abs(n) * 255);
+        }
+        x.putImageData(img, 0, 0);
+        return c;
+      };
+    })();
+    TILES.push(maker());
+  }
+  function tiles() {
+    while (TILES.length < 4) tile();
     return TILES;
+  }
+  async function tilesSoon() {
+    while (TILES.length < 4) {
+      await nextTask();
+      if (TILES.length < 4) tile();
+    }
   }
   const hash = (n) => {
     let h = Math.imul((n | 0) ^ 0x9E3779B9, 0x85EBCA6B);
@@ -819,7 +837,10 @@ void main() {
     const fixedCols = kind && !palAt ? baseCols(pal) : null;
     const colorsAt = (t) => fixedCols || baseCols(palAt(t));
     const clk = kind ? clock(DUR, base.period ?? 24) : null;
-    const glk = GL_KINDS.includes(kind) ? glBackdrop(kind, base, { W, H, clk, colorsAt, labOf: toLab }) : null;
+    // the WebGL backdrop (its context, its shaders): built in a task of its own by `ready`, or by
+    // the first frame drawn before it
+    let glBuilt = null;
+    const glk = GL_KINDS.includes(kind) ? () => (glBuilt ??= glBackdrop(kind, base, { W, H, clk, colorsAt, labOf: toLab })) : null;
     let shade;
     const toneShade = () => { shade = dark ? [0, 0, 0] : mix(base.rgb ?? base.from ?? (kind ? colorsAt(0).under : null) ?? [128, 128, 128], [0, 0, 0], 0.62); };
     toneShade();
@@ -848,7 +869,7 @@ void main() {
     // file:// taints its canvas with a file:// picture, and there the tone stays as set.
     let baked = null;
     const clkImg = base.image && base.drift ? clock(DUR, base.period ?? 24) : null;
-    const ready = base.image ? (async () => {
+    const baking = base.image ? (async () => {
       const img = new Image(); img.src = base.image; await img.decode();
       const s = Math.max(W / img.naturalWidth, H / img.naturalHeight) * 1.12;
       const c = document.createElement('canvas'); c.width = Math.ceil(img.naturalWidth * s); c.height = Math.ceil(img.naturalHeight * s);
@@ -878,8 +899,8 @@ void main() {
         } catch { /* a tainted canvas: keep the tone as set */ }
       }
       baked = c;
-    })() : Promise.resolve();
-    const grainTiles = L.grain || L.dither ? tiles() : null;
+    })() : null;
+    const ready = Promise.all([baking, L.grain || L.dither ? tilesSoon() : null, glk && nextTask().then(glk)]);
 
     const lcam = (cam, k) => ({ x: cam.x * k, y: cam.y * k, z: Math.pow(cam.z, k) });
     // identity on the device's own pixels, without film.js's subpixel jitter when it is installed
@@ -996,9 +1017,10 @@ void main() {
           ctx.fillStyle = rgba(cols[i + 1]); ctx.fill(); ctx.restore();
         }
       } else if (glk) { // the jitter enters the shader; the blit stays on the pixel grid with its dither
-        glk.render(t, lcam(cam, base.depth ?? 0.1), ctx.jitter || [0, 0]);
+        const g = glk();
+        g.render(t, lcam(cam, base.depth ?? 0.1), ctx.jitter || [0, 0]);
         ctx.save(); pixelGrid(ctx);
-        if (glk.cv.width === W) ctx.drawImage(glk.cv, 0, 0); else ctx.drawImage(glk.cv, 0, 0, W, H); // a preview's share, stretched
+        if (g.cv.width === W) ctx.drawImage(g.cv, 0, 0); else ctx.drawImage(g.cv, 0, 0, W, H); // a preview's share, stretched
         ctx.restore();
       } else if (kind) { // a multi-stop 2D gradient; linear is painted on the frame, radial and conic have a centre
         const cols = colorsAt(t), c = lcam(cam, base.depth ?? 0.15);
@@ -1036,7 +1058,7 @@ void main() {
       }
       if (spot) { const c = lcam(cam, spot.depth), [x, y] = place(spot.at, c); glow(ctx, x, y, spot.r * LONG * c.z, spot.rgb, spot.a); }
       ctx.globalCompositeOperation = 'source-over';
-      if (L.dither) noise(ctx, grainTiles[0], 0, 0, L.dither); // static, so loopcheck keeps it
+      if (L.dither) noise(ctx, tiles()[0], 0, 0, L.dither); // static, so loopcheck keeps it
       if (L.grainOn !== 'frame') grain(ctx, t, opts);
       ctx.restore();
     }
@@ -1055,7 +1077,7 @@ void main() {
       // whole frames only: a pattern that changed mid-frame would be averaged down by the blend.
       // A subframe a hair under an integer frame still belongs to it, hence the epsilon.
       const f = Math.floor(Math.floor(t * fps + 1e-6) / (L.grainEvery || 1)), h = hash(f);
-      noise(ctx, grainTiles[h & 3], (h >>> 2) % TILE, (h >>> 11) % TILE, L.grain);
+      noise(ctx, tiles()[h & 3], (h >>> 2) % TILE, (h >>> 11) % TILE, L.grain);
     }
 
     function finish(ctx, t, opts = {}) { // over everything: the vignette, and grain when grainOn is 'frame'
