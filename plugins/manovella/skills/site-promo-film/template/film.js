@@ -78,6 +78,7 @@
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const lerp = (a, b, p) => a + (b - a) * p;
   const ease5 = (x) => { x = clamp(x); return x * x * x * (x * (6 * x - 15) + 10); };
+  const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
   const rgba = (c, a = 1) => (typeof c === 'string' ? c : `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`);
 
   // ---------------------------------------------------------------- the stage: jitter on the frame's context
@@ -950,7 +951,7 @@ void main(){
     try { return draw(); } finally { markName = prev; }
   };
 
-  const exported = { mark, bboxOf, markScope: () => markName, stage, draw, load, tint, pyramid, trilinear, spr, track, settle, camera, ease5, beats, timeline, selective, knockout, typed, captions, word, narrated };
+  const exported = { mark, bboxOf, markScope: () => markName, stage, draw, load, tint, pyramid, trilinear, clamp, lerp, smooth, rgba, spr, track, settle, camera, ease5, beats, timeline, selective, knockout, typed, captions, word, narrated };
   exported.TRANSITIONS = Object.fromEntries(Object.entries(TRANSITIONS).map(([k, v]) => [k, v[0]]));
   exported.GL_TRANSITIONS = Object.keys(GLT); // the kinds drawn by a shader: one WebGL2 context a page between them
   window.FILM = Object.assign(window.FILM || {}, exported);

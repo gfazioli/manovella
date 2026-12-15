@@ -2,27 +2,10 @@
 //
 //   node year.mjs <year.json> [--out year-data.js]
 //
-// <year.json> is what `npx glancecard year <login> --json > year.json` prints (glancecard 1.1.0 or
-// later): the model its year-in-review card draws, so the card and the film tell the same numbers.
-// This script reads that one file from disk and nothing else: no token, no network call, and the
-// avatar's address in it is left out of what the page gets (a page that loaded it would make one).
-// It writes `window.YEAR = {…};` (default: year-data.js beside the page, in the folder it is run
-// from), which year.html loads as a script, since a page opened from disk may not fetch a JSON
-// file. Without --out's file being writable, or with a file that is not a year's model, it says
-// what is missing and exits 1; 2 for a wrong command line.
-//
-// The data, as year.html reads it (every number is the model's own, none is recomputed here but the
-// ranks' order and the calendar's packing):
-//   login, name            whose year
-//   year, finished         the year, and whether it is over; `through` (YYYY-MM-DD) is the last day
-//                          counted and `elapsed` how many days that is: a year still running stops there
-//   counts, levels         a number a day from 1 January to `through`; GitHub's own level of each, 0-4
-//   start                  the weekday of 1 January (0 Sunday), yearDays 365 or 366
-//   total, commits, prs, issues, reviews, releases { count, repos }, stars (null when not counted)
-//   activeDays, longest { days, from, to } | null, busiestDay { day, count } | null,
-//   busiestMonth { month, count } | null
-//   months                 [{ count, future }] × 12
-//   repos                  [{ label, commits, color, language }], by commits; languages [{ name, color, count }]
+// <year.json> is the JSON glancecard prints for a year; references/year.md has where it comes from
+// and the contract of what this writes: `window.YEAR = {…};` (default: year-data.js, in the folder it
+// is run from), the script year.html loads. A file that is not a year's model, or an --out that
+// cannot be written, exits 1 saying what is missing; a wrong command line, 2.
 //
 // It exports yearData(model) → that object (throws, saying what is missing, on anything else).
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -33,7 +16,6 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HOW = 'make it with `npx glancecard year <login> --json > year.json` (glancecard 1.1.0 or later)';
 const count = (v) => Number.isInteger(v) && v >= 0;
 const colour = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : /^#[0-9a-f]{3}$/i.test(c || '') ? '#' + [...c.slice(1)].map((x) => x + x).join('') : '#6e7681');
-const weekdayOf = (day) => new Date(`${day}T00:00:00Z`).getUTCDay();
 
 export function yearData(m) {
   const miss = [];
@@ -60,11 +42,9 @@ export function yearData(m) {
   const most = Math.max(1, ...m.days.map((d) => d.count));
   const levels = m.days.map((d) => level.get(d.day) ?? (d.count ? Math.min(4, Math.ceil((d.count / most) * 4)) : 0)).join('');
   const span = (x) => (x && count(x.days) && x.days > 0 && DAY.test(x.from || '') && DAY.test(x.to || '') ? { days: x.days, from: x.from, to: x.to } : null);
-  const leap = (m.year % 4 === 0 && m.year % 100 !== 0) || m.year % 400 === 0;
   return {
     login: m.user.login, name: typeof m.user.name === 'string' && m.user.name.trim() ? m.user.name.trim() : null,
-    year: m.year, finished: m.finished, through: m.through, elapsed: m.days.length,
-    start: weekdayOf(first), yearDays: leap ? 366 : 365,
+    year: m.year, finished: m.finished, through: m.through,
     counts: m.days.map((d) => d.count), levels,
     total: m.total, commits: m.commits, prs: m.prs, issues: m.issues, reviews: m.reviews,
     releases: { count: m.releases.count, repos: count(m.releases.repos) ? m.releases.repos : 0 },
@@ -80,7 +60,7 @@ export function yearData(m) {
 }
 
 /** The line a run prints: whose year, how far it goes, its total. */
-export const summary = (d) => `@${d.login}, ${d.year}${d.finished ? '' : ` so far (through ${d.through})`}: ${d.total} contributions over ${d.elapsed} days, ${d.repos.length} repositories, ${d.languages.length} languages`;
+export const summary = (d) => `@${d.login}, ${d.year}${d.finished ? '' : ` so far (through ${d.through})`}: ${d.total} contributions over ${d.counts.length} days, ${d.repos.length} repositories, ${d.languages.length} languages`;
 
 if (process.argv[1] && import.meta.url.endsWith('/' + basename(process.argv[1]))) {
   const args = process.argv.slice(2), at = args.indexOf('--out');

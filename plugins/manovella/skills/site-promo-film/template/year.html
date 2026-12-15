@@ -18,8 +18,7 @@ canvas{display:block}
 'use strict';
 /*
  * Year reel: a GitHub year as a film, on the Data story format. The numbers are window.YEAR's
- * (year-data.js, which scripts/year.mjs writes from the JSON `npx glancecard year <login> --json`
- * prints): the page reads that file from disk and nothing else, no token and no network call.
+ * (year-data.js, written by scripts/year.mjs): references/year.md has the data and its contract.
  *
  * Six scenes on a timeline, each optional (SETUP.scenes), sharing the film's length by weight:
  *   calendar    the year's days filling one by one, the contributions counting with them
@@ -86,14 +85,10 @@ cv.width = W; cv.height = H;
 const mainCtx = cv.getContext('2d');
 const STAGE = FILM.stage(mainCtx); // subpixel jitter per subframe, 'high' smoothing
 let ctx = mainCtx, OPTS = {};
-const { spr, track, ease5, settle } = FILM;
+const { spr, track, ease5, settle, clamp, lerp, smooth, rgba } = FILM;
 
-// ---------------------------------------------------------------- math, colour
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const lerp = (a, b, p) => a + (b - a) * p;
-const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+// ---------------------------------------------------------------- colour
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const rgba = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
 const mixc = (a, b, p) => [lerp(a[0], b[0], p), lerp(a[1], b[1], p), lerp(a[2], b[2], p)];
 const C = { // replace with the brand's tokens; the languages keep the colours the data gives them
   canvas: hex('#F6F4EF'), ink: hex('#1A1C24'), dim: hex('#6B6F7B'), accent: hex('#5B5BF7'), a: hex('#2FBFA8'), b: hex('#E8833A'),
@@ -126,12 +121,20 @@ function T(s, x, y, size, o = {}) {
 // that size is drawn on a canvas the CPU rasterizes, which is the same every time, and laid on the frame
 // pixel for pixel. Whatever the resolution, some number of this film is that size.
 const SLOW = document.createElement('canvas'), slow = SLOW.getContext('2d', { willReadFrequently: true });
+const BOXES = new Map(); // a string's box at a font, measured once: a counter draws the same few numbers frame after frame
 function bigText(s, x, y, font, col, align, base, ls, m, k) {
-  RULER.font = font; RULER.letterSpacing = ls + 'px'; RULER.textAlign = align; RULER.textBaseline = base;
-  const b = RULER.measureText(s), J = ctx.jitter || [0, 0], pad = 3;
+  const key = `${font}|${ls}|${align}|${base}|${s}`;
+  let b = BOXES.get(key);
+  if (!b) {
+    RULER.font = font; RULER.letterSpacing = ls + 'px'; RULER.textAlign = align; RULER.textBaseline = base;
+    const tm = RULER.measureText(s);
+    if (BOXES.size > 6000) BOXES.clear();
+    BOXES.set(key, b = { l: tm.actualBoundingBoxLeft, r: tm.actualBoundingBoxRight, a: tm.actualBoundingBoxAscent, d: tm.actualBoundingBoxDescent });
+  }
+  const J = ctx.jitter || [0, 0], pad = 3;
   const ox = m.a * x + m.c * y + m.e + J[0], oy = m.b * x + m.d * y + m.f + J[1];
-  const x0 = Math.floor(ox - b.actualBoundingBoxLeft * k) - pad, y0 = Math.floor(oy - b.actualBoundingBoxAscent * k) - pad;
-  const w = Math.ceil(ox + b.actualBoundingBoxRight * k) + pad - x0, h = Math.ceil(oy + b.actualBoundingBoxDescent * k) + pad - y0;
+  const x0 = Math.floor(ox - b.l * k) - pad, y0 = Math.floor(oy - b.a * k) - pad;
+  const w = Math.ceil(ox + b.r * k) + pad - x0, h = Math.ceil(oy + b.d * k) + pad - y0;
   if (w < 1 || h < 1) return;
   if (SLOW.width < w || SLOW.height < h) { SLOW.width = Math.max(SLOW.width, w); SLOW.height = Math.max(SLOW.height, h); }
   slow.setTransform(1, 0, 0, 1, 0, 0); slow.clearRect(0, 0, w, h);
@@ -148,14 +151,20 @@ function MW(s, size, w = 500, fam = BODY, ls = 0) {
   return MWC.get(key);
 }
 /** Width of a string set with tabular figures, as TN draws it. */
-const TW = (s, size, w, fam) => [...s].reduce((a, ch) => a + MW(/[0-9]/.test(ch) ? '0' : ch, size, w, fam), 0);
+const isDigit = (ch) => { const c = ch.charCodeAt(0); return c >= 48 && c <= 57; };
+function TW(s, size, w, fam) {
+  const dw = MW('0', size, w, fam);
+  let sum = 0;
+  for (const ch of s) sum += isDigit(ch) ? dw : MW(ch, size, w, fam);
+  return sum;
+}
 /** Tabular figures: canvas has no font-variant-numeric, so every digit gets the same cell and a counter holds still. */
 function TN(s, x, y, size, o = {}) {
   const { w = 700, fam = DISPLAY, align = 'left' } = o;
   const dw = MW('0', size, w, fam);
   let cx = align === 'right' ? x - TW(s, size, w, fam) : align === 'center' ? x - TW(s, size, w, fam) / 2 : x;
   for (const ch of s) {
-    const digit = /[0-9]/.test(ch), cw = MW(ch, size, w, fam);
+    const digit = isDigit(ch), cw = MW(ch, size, w, fam);
     T(ch, cx + (digit ? (dw - cw) / 2 : 0), y, size, { ...o, w, fam, align: 'left' });
     cx += digit ? dw : cw;
   }
@@ -163,18 +172,30 @@ function TN(s, x, y, size, o = {}) {
 /** The size a number is set at so that it fits a width: its own, or smaller for a year with more digits. */
 const sized = (s, size, max, w = 700, fam = DISPLAY) => { const tw = TW(s, size, w, fam); return tw <= max ? size : Math.floor((size * max) / tw); };
 /** A string cut to a width, with an ellipsis. */
+const FITS = new Map();
 function fit(s, max, size, w, fam = BODY) {
-  if (MW(s, size, w, fam) <= max) return s;
-  let n = s.length;
-  while (n > 1 && MW(s.slice(0, n) + '…', size, w, fam) > max) n--;
-  return s.slice(0, n) + '…';
+  const key = `${s}|${max}|${size}|${w}|${fam}`;
+  if (!FITS.has(key)) {
+    let n = s.length, out = s;
+    if (MW(s, size, w, fam) > max) { while (n > 1 && MW(s.slice(0, n) + '…', size, w, fam) > max) n--; out = s.slice(0, n) + '…'; }
+    if (FITS.size > 2000) FITS.clear();
+    FITS.set(key, out);
+  }
+  return FITS.get(key);
 }
-/** An arrival: alpha and a short rise, at rest exactly once its spring is. */
-function arrive(lt, t0, fn, { f = 2.2, z = 0.9, dy = 18 } = {}) {
-  const p = spr(lt, t0, f, z);
+/** What arrives, at p of its way in: alpha and a rise of dy, at rest exactly at p = 1. */
+function rise(p, dy, fn) {
   if (p <= 0.001) return;
-  ctx.save(); ctx.globalAlpha *= clamp(p * 1.5); ctx.translate(0, (1 - p) * dy); fn(p); ctx.restore();
+  ctx.save(); ctx.globalAlpha *= clamp(p * 1.5); ctx.translate(0, (1 - p) * dy); fn(); ctx.restore();
 }
+/** An arrival on a spring that starts at t0. */
+const arrive = (lt, t0, fn) => rise(spr(lt, t0, 2.2, 0.9), 18, fn);
+/** A bar on its track: p of the width w, never shorter than its own round end. */
+function bar(x, y, w, p, col) {
+  rr(x, y, w, 10, 5); ctx.fillStyle = TRACK; ctx.fill();
+  rr(x, y, Math.max(10, w * p), 10, 5); ctx.fillStyle = col; ctx.fill();
+}
+function dot(x, y, r, col) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); }
 /** The surface the data sits on, so it reads on any look: a scrim on a dark one, a sheet on a light one. */
 function plate(x, y, w, h, r = 28) {
   const dark = LOOK.tone === 'dark';
@@ -183,39 +204,61 @@ function plate(x, y, w, h, r = 28) {
   ctx.lineWidth = 1.5; ctx.strokeStyle = dark ? 'rgba(255,255,255,0.10)' : 'rgba(20,22,40,0.07)'; ctx.stroke();
 }
 const fmtN = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, COPY.sep);
+const TRACK = ink(0.1), TOTAL = fmtN(Y.total);
 
 // ---------------------------------------------------------------- the year, as days
-const N = Y.elapsed, DAYS = Y.yearDays;
+const N = Y.counts.length; // the days counted: the whole year, or up to `through` in one still running
 const MONTH_START = Array.from({ length: 13 }, (_, m) => Math.round((Date.UTC(Y.year, m, 1) - Date.UTC(Y.year, 0, 1)) / 864e5));
+const DAYS = MONTH_START[12], START = new Date(Date.UTC(Y.year, 0, 1)).getUTCDay(); // the year's days; the weekday of 1 January, 0 Sunday
+const SHORT = COPY.months.map((m) => m.slice(0, 3));
+const LEVELS = Uint8Array.from(Y.levels, Number); // GitHub's level of each day, 0 to 4
 const monthOf = (i) => { let m = 11; while (m > 0 && i < MONTH_START[m]) m--; return m; };
 const dayIndex = (day) => Math.round((Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) - Date.UTC(Y.year, 0, 1)) / 864e5);
-const shortMonth = (m) => COPY.months[m].slice(0, 3);
-const dateOf = (i) => { const m = monthOf(i); return `${shortMonth(m)} ${i - MONTH_START[m] + 1}`; };
+const dateOf = (i, m = monthOf(i)) => `${SHORT[m]} ${i - MONTH_START[m] + 1}`;
 const CUM = [0];
 Y.counts.forEach((c, i) => CUM.push(CUM[i] + c));
-const LEVEL_A = [0, 0.32, 0.54, 0.77, 1];
-/** One day of the calendar: a slot, then its level once the fill has reached it (front: a day index, null for all). */
-function cell(x, y, s, r, i, front) {
-  if (i >= N) { // a day to come: an outline
-    rr(x + 0.75, y + 0.75, s - 1.5, s - 1.5, r); ctx.lineWidth = 1.5; ctx.strokeStyle = ink(0.16); ctx.stroke();
-    return;
+const COLS = Math.ceil((START + DAYS) / 7);
+const LEVEL_A = [0, 0.32, 0.54, 0.77, 1], WHITE = [255, 255, 255];
+const SLOT = ink(0.075), TO_COME = ink(0.16), LEVEL_COL = LEVEL_A.map((a) => rgba(C.accent, a));
+/** A calendar whose weeks are `pitch` apart: a day's side and corner, and the box the year's strip is centred by (its cell nominal, 0.8 of the pitch). */
+const geom = (pitch) => { const s = pitch - Math.max(3, Math.round(pitch * 0.2)); return { s, r: Math.max(2, s * 0.24), w: (COLS - 1) * pitch + pitch * 0.8, h: 6 * pitch + pitch * 0.8 }; };
+/** Where the strip people know puts day i: a column a week, Sunday on top, from (x, y). */
+const stripAt = (x, y, pitch) => (i) => [x + Math.floor((START + i) / 7) * pitch, y + ((START + i) % 7) * pitch];
+/** A calendar's days as paths, built once for a layout (at(i, m) → day i's corner): the slots of the days counted,
+ *  the outlines of the days to come, and each month's days by level, so a month at rest is four fills and only
+ *  the days still arriving are drawn one by one. */
+function calendar(pitch, at) {
+  const { s, r } = geom(pitch), slots = new Path2D(), toCome = new Path2D(), months = [], xy = [];
+  for (let m = 0; m < 12; m++) {
+    const byLevel = [null, new Path2D(), new Path2D(), new Path2D(), new Path2D()];
+    for (let i = MONTH_START[m]; i < MONTH_START[m + 1]; i++) {
+      const [x, y] = xy[i] = at(i, m);
+      if (i >= N) toCome.roundRect(x + 0.75, y + 0.75, s - 1.5, s - 1.5, r);
+      else { slots.roundRect(x, y, s, s, r); if (LEVELS[i]) byLevel[LEVELS[i]].roundRect(x, y, s, s, r); }
+    }
+    months.push(byLevel);
   }
-  rr(x, y, s, s, r); ctx.fillStyle = ink(0.075); ctx.fill();
-  const lv = +Y.levels[i], a = front == null ? 1 : clamp((front - i) / 3);
-  if (!lv || a <= 0) return;
-  const k = 0.55 + 0.45 * smooth(a), d = (s * (1 - k)) / 2;
-  rr(x + d, y + d, s * k, s * k, r * k);
-  ctx.fillStyle = rgba(mixc(C.accent, [255, 255, 255], (1 - a) * 0.55), LEVEL_A[lv] * clamp(a * 1.6)); ctx.fill();
+  return { s, r, slots, toCome, months, xy };
 }
-const COLS = Math.ceil((Y.start + DAYS) / 7);
-/** The year as the strip people know: a column a week, Sunday on top. Returns its size. */
-function strip(x, y, pitch, front, alpha = 1) {
-  const s = pitch - Math.max(3, Math.round(pitch * 0.2)), r = Math.max(2, s * 0.24);
-  ctx.save(); ctx.globalAlpha *= alpha;
-  for (let i = 0; i < DAYS; i++) cell(x + Math.floor((Y.start + i) / 7) * pitch, y + ((Y.start + i) % 7) * pitch, s, r, i, front);
-  ctx.restore();
-  return { w: (COLS - 1) * pitch + s, h: 6 * pitch + s };
+/** The calendar, filled up to `front` (a day index; null: all of it): a day pops in over the three that follow it. */
+function days(cal, front) {
+  const { s, r } = cal, atRest = front == null ? N : Math.floor(front - 3) + 1; // the days before this one have arrived
+  ctx.lineWidth = 1.5; ctx.strokeStyle = TO_COME; ctx.stroke(cal.toCome);
+  ctx.fillStyle = SLOT; ctx.fill(cal.slots);
+  for (let m = 0; m < 12 && MONTH_START[m] < N && (front == null || MONTH_START[m] < front); m++) {
+    const end = Math.min(MONTH_START[m + 1], N);
+    if (end <= atRest) { for (let lv = 1; lv < 5; lv++) { ctx.fillStyle = LEVEL_COL[lv]; ctx.fill(cal.months[m][lv]); } continue; }
+    for (let i = MONTH_START[m]; i < end; i++) {
+      const lv = LEVELS[i], a = clamp((front - i) / 3);
+      if (!lv || a <= 0) continue;
+      const k = 0.55 + 0.45 * smooth(a), d = (s * (1 - k)) / 2, [x, y] = cal.xy[i];
+      rr(x + d, y + d, s * k, s * k, r * k);
+      ctx.fillStyle = rgba(mixc(C.accent, WHITE, (1 - a) * 0.55), LEVEL_A[lv] * clamp(a * 1.6)); ctx.fill();
+    }
+  }
 }
+/** A month's name over its days: lit while the fill is in it, faint when it is still to come. */
+const monthLabel = (m, x, y, size, on) => T(SHORT[m], x, y, size, { w: 600, col: on ? ink() : dim(MONTH_START[m] >= N ? 0.5 : 1) });
 /** When the fill runs within its scene: it ends two seconds before the cut, so the total is read. */
 const fillSpan = (dur) => [0.55, Math.max(0.55 + 1.2, dur - 2)];
 /** Where the fill has got to at lt: a day index that runs a little past the last one, so its cells finish arriving. */
@@ -249,79 +292,76 @@ function scene(info, drift, draw) {
 }
 
 // ---------------------------------------------------------------- scene: the calendar
+let CAL = null; // its layout, made once: the plate, the months' names, the days
+function calendarLayout() {
+  if (CAL) return CAL;
+  if (WIDE) { // the strip of weeks
+    const pitch = Math.floor((B.w - 56) / COLS), x0 = B.x + (B.w - geom(pitch).w) / 2;
+    return CAL = { h: 36 + 40 + 7 * pitch + 30, label: 28, labels: MONTH_START.slice(0, 12).map((d) => [x0 + Math.floor((START + d + 6) / 7) * pitch, TOP + 60]), cal: calendar(pitch, stripAt(x0, TOP + 36 + 40, pitch)) };
+  }
+  // twelve months, four a row
+  const h = B.h - (TOP - B.y) - 176, bh = (h - 48 - 36) / 3, pitch = Math.floor(Math.min((bh - 34) / 6, (B.w - 56 - 90) / 28));
+  const { s } = geom(pitch), bw = 6 * pitch + s, gx = (B.w - 56 - 4 * bw) / 3, gy = (h - 48 - 3 * (34 + 5 * pitch + s)) / 2;
+  const corner = (m) => [B.x + 28 + (m % 4) * (bw + gx), TOP + 24 + Math.floor(m / 4) * (34 + 5 * pitch + s + gy)];
+  return CAL = {
+    h, label: 25, labels: MONTH_START.slice(0, 12).map((_, m) => { const [bx, by] = corner(m); return [bx, by + 22]; }),
+    cal: calendar(pitch, (i, m) => { const [bx, by] = corner(m), q = (START + MONTH_START[m]) % 7 + i - MONTH_START[m]; return [bx + (q % 7) * pitch, by + 34 + Math.floor(q / 7) * pitch]; }),
+  };
+}
 function drawCalendar(lt, dur) {
   header(lt, COPY.calendar(Y.year));
-  const front = fillAt(lt, dur), day = Math.min(N - 1, Math.max(0, Math.floor(front)));
-  let bottom;
+  const L = calendarLayout(), front = fillAt(lt, dur), day = Math.min(N - 1, Math.max(0, Math.floor(front)));
+  const month = monthOf(day), filling = front > 0 && front < N;
   arrive(lt, 0.25, () => {
-    if (WIDE) {
-      const pitch = Math.floor((B.w - 56) / COLS), sw = (COLS - 1) * pitch + pitch * 0.8, x0 = B.x + (B.w - sw) / 2, h = 36 + 40 + 7 * pitch + 30;
-      plate(B.x, TOP, B.w, h);
-      for (let m = 0; m < 12; m++) {
-        const on = monthOf(day) === m && front > 0 && front < N;
-        T(shortMonth(m), x0 + Math.floor((Y.start + MONTH_START[m] + 6) / 7) * pitch, TOP + 60, 28, { w: 600, col: on ? ink() : dim(MONTH_START[m] >= N ? 0.5 : 1) });
-      }
-      strip(x0, TOP + 36 + 40, pitch, front);
-      bottom = TOP + h;
-    } else {
-      const h = B.h - (TOP - B.y) - 176, bh = (h - 48 - 36) / 3, pitch = Math.floor(Math.min((bh - 34) / 6, (B.w - 56 - 90) / 28));
-      const s = pitch - Math.max(3, Math.round(pitch * 0.2)), r = s * 0.24, bw = 6 * pitch + s, gx = (B.w - 56 - 4 * bw) / 3, gy = (h - 48 - 3 * (34 + 5 * pitch + s)) / 2;
-      plate(B.x, TOP, B.w, h);
-      for (let m = 0; m < 12; m++) {
-        const bx = B.x + 28 + (m % 4) * (bw + gx), by = TOP + 24 + Math.floor(m / 4) * (34 + 5 * pitch + s + gy), fw = (Y.start + MONTH_START[m]) % 7;
-        const on = monthOf(day) === m && front > 0 && front < N;
-        T(shortMonth(m), bx, by + 22, 25, { w: 600, col: on ? ink() : dim(MONTH_START[m] >= N ? 0.5 : 1) });
-        for (let i = MONTH_START[m]; i < MONTH_START[m + 1]; i++) { const q = fw + i - MONTH_START[m]; cell(bx + (q % 7) * pitch, by + 34 + Math.floor(q / 7) * pitch, s, r, i, front); }
-      }
-      bottom = TOP + h;
-    }
+    plate(B.x, TOP, B.w, L.h);
+    L.labels.forEach(([x, y], m) => monthLabel(m, x, y, L.label, filling && month === m));
+    days(L.cal, front);
   });
-  if (bottom === undefined) return;
-  const big = WIDE ? 210 : 118, by = WIDE ? B.y + B.h - 84 : bottom + 112, lab = WIDE ? 42 : 32;
+  const big = WIDE ? 210 : 118, by = WIDE ? B.y + B.h - 84 : TOP + L.h + 112, lab = WIDE ? 42 : 32;
   arrive(lt, 0.4, () => {
-    TN(fmtN(countAt(front)), B.x, by, sized(fmtN(Y.total), big, B.w - (WIDE ? 500 : 250)), { col: ink() });
+    TN(fmtN(countAt(front)), B.x, by, sized(TOTAL, big, B.w - (WIDE ? 500 : 250)), { col: ink() });
     T(COPY.inYear(Y.year, Y.finished), B.x + 4, by + (WIDE ? 68 : 48), lab, { w: 500, col: dim() });
-    const done = front >= N;
-    T(dateOf(day), B.x + B.w, by, WIDE ? 92 : 52, { w: 600, fam: DISPLAY, col: done ? ink() : dim(), align: 'right' });
+    T(dateOf(day, month), B.x + B.w, by, WIDE ? 92 : 52, { w: 600, fam: DISPLAY, col: front >= N ? ink() : dim(), align: 'right' });
   });
 }
 
 // ---------------------------------------------------------------- scene: the counters
+const TILES = [[Y.commits, COPY.commits], [Y.prs, COPY.prs], [Y.releases.count, COPY.releases], Y.stars == null ? [Y.issues, COPY.issues] : [Y.stars, COPY.stars]].map(([v, label]) => ({ v, label, full: fmtN(v) }));
 function drawCounters(lt) {
   header(lt, COPY.counters);
-  const tiles = [[Y.commits, COPY.commits], [Y.prs, COPY.prs], [Y.releases.count, COPY.releases], Y.stars == null ? [Y.issues, COPY.issues] : [Y.stars, COPY.stars]];
   const up = (v, t0) => fmtN(v * spr(lt, t0, 1.7, 1)); // critically damped: it counts up and stops exactly on the number
   const big = WIDE ? 230 : 164, hy = WIDE ? TOP + 330 : TOP + 150, lab = WIDE ? 44 : 34;
   arrive(lt, 0.3, () => {
-    TN(up(Y.total, 0.35), B.x - (WIDE ? 6 : 4), hy, sized(fmtN(Y.total), big, WIDE ? 820 : B.w), { col: ink() });
+    TN(up(Y.total, 0.35), B.x - (WIDE ? 6 : 4), hy, sized(TOTAL, big, WIDE ? 820 : B.w), { col: ink() });
     rr(B.x + 2, hy + (WIDE ? 36 : 26), WIDE ? 84 : 64, 8, 4); ctx.fillStyle = rgba(C.accent); ctx.fill();
     T(Y.finished ? COPY.contributions : `${COPY.contributions}, ${COPY.soFar}`, B.x + 2, hy + (WIDE ? 104 : 78), lab, { w: 500, col: dim() });
   });
   const gx = WIDE ? B.x + 880 : B.x, gy = WIDE ? TOP + 40 : hy + 112, gap = WIDE ? 28 : 22;
   const tw = ((WIDE ? B.w - 880 : B.w) - gap) / 2, th = WIDE ? 270 : (B.y + B.h - gy - gap) / 2;
-  tiles.forEach(([v, label], i) => arrive(lt, 0.5 + i * 0.09, () => {
+  TILES.forEach(({ v, label, full }, i) => arrive(lt, 0.5 + i * 0.09, () => {
     const x = gx + (i % 2) * (tw + gap), y = gy + Math.floor(i / 2) * (th + gap), num = WIDE ? 104 : 80;
     plate(x, y, tw, th, 26);
-    TN(up(v, 0.6 + i * 0.09), x + 34, y + th / 2 + num * 0.2, sized(fmtN(v), num, tw - 68), { col: ink() });
+    TN(up(v, 0.6 + i * 0.09), x + 34, y + th / 2 + num * 0.2, sized(full, num, tw - 68), { col: ink() });
     T(label, x + 36, y + th / 2 + num * 0.2 + (WIDE ? 56 : 46), WIDE ? 34 : 27, { w: 500, col: dim() });
   }));
 }
 
 // ---------------------------------------------------------------- scene: month by month
+const MONTH_MOST = Math.max(1, ...Y.months.map((m) => m.count)), TOP_MONTH = Y.busiestMonth && { ...Y.busiestMonth, full: fmtN(Y.busiestMonth.count) };
 function drawMonths(lt) {
   header(lt, COPY.monthsTitle);
-  const h = B.y + B.h - TOP, most = Math.max(1, ...Y.months.map((m) => m.count)), top = Y.busiestMonth;
+  const h = B.y + B.h - TOP, most = MONTH_MOST, top = TOP_MONTH;
   arrive(lt, 0.25, () => {
     plate(B.x, TOP, B.w, h);
     const pad = WIDE ? 48 : 26, slot = (B.w - 2 * pad) / 12, bw = WIDE ? 78 : 42, base = TOP + h - (WIDE ? 84 : 72), maxH = h - (WIDE ? 290 : 250);
     if (top) arrive(lt, 1.15, () => {
       T(COPY.busiestMonth, B.x + pad, TOP + (WIDE ? 70 : 58), WIDE ? 30 : 26, { w: 500, col: dim() });
       T(COPY.months[top.month], B.x + pad, TOP + (WIDE ? 128 : 106), WIDE ? 50 : 40, { w: 700, fam: DISPLAY, col: ink() });
-      TN(fmtN(top.count), B.x + B.w - pad, TOP + (WIDE ? 128 : 106), WIDE ? 50 : 40, { col: ink(), align: 'right' });
+      TN(top.full, B.x + B.w - pad, TOP + (WIDE ? 128 : 106), WIDE ? 50 : 40, { col: ink(), align: 'right' });
     });
     Y.months.forEach((m, i) => {
       const cx = B.x + pad + slot * (i + 0.5), best = top && top.month === i;
-      T(WIDE ? shortMonth(i) : COPY.months[i][0], cx, base + (WIDE ? 48 : 42), WIDE ? 30 : 26, { w: best ? 700 : 500, col: best ? ink() : dim(m.future ? 0.5 : 1), align: 'center' });
+      T(WIDE ? SHORT[i] : COPY.months[i][0], cx, base + (WIDE ? 48 : 42), WIDE ? 30 : 26, { w: best ? 700 : 500, col: best ? ink() : dim(m.future ? 0.5 : 1), align: 'center' });
       if (m.future) { // a month to come: a dashed slot, no bar
         ctx.save(); ctx.setLineDash([7, 7]); rr(cx - bw / 2 + 1, base - 56, bw - 2, 56, 10); ctx.lineWidth = 1.5; ctx.strokeStyle = ink(0.2); ctx.stroke(); ctx.restore();
         return;
@@ -334,31 +374,30 @@ function drawMonths(lt) {
 }
 
 // ---------------------------------------------------------------- scene: the repositories and their languages
+const REPOS = Y.repos.slice(0, WIDE ? 6 : 5).map((r) => ({ ...r, col: rgba(hex(r.color)), full: fmtN(r.commits) })), REPO_MOST = Math.max(1, ...REPOS.map((r) => r.commits));
+const LANG_SUM = Math.max(1, Y.languages.reduce((s, l) => s + l.count, 0));
+const LANGS = Y.languages.map((l) => ({ ...l, col: rgba(hex(l.color)), share: l.count / LANG_SUM, pct: `${Math.max(1, Math.round((l.count / LANG_SUM) * 100))}%` }));
 function drawRepos(lt) {
   header(lt, COPY.repos);
-  const repos = Y.repos.slice(0, WIDE ? 6 : 5), most = Math.max(1, ...repos.map((r) => r.commits));
-  const langs = Y.languages, sum = Math.max(1, langs.reduce((s, l) => s + l.count, 0)), pct = (l) => `${Math.max(1, Math.round((l.count / sum) * 100))}%`;
   const h = B.y + B.h - TOP;
-  const lw = WIDE ? 1010 : B.w, rowsH = WIDE ? h : langs.length ? h - 234 : Math.min(h, 40 + repos.length * 110), row = (rowsH - 40) / Math.max(repos.length, 5), size = WIDE ? 36 : 31;
+  const lw = WIDE ? 1010 : B.w, rowsH = WIDE ? h : LANGS.length ? h - 234 : Math.min(h, 40 + REPOS.length * 110), row = (rowsH - 40) / Math.max(REPOS.length, 5), size = WIDE ? 36 : 31;
   arrive(lt, 0.25, () => plate(B.x, TOP, lw, rowsH));
-  repos.forEach((r, i) => arrive(lt, 0.4 + i * 0.07, () => {
-    const x = B.x + 36, y = TOP + 20 + i * row + row / 2, right = B.x + lw - 36, col = hex(r.color), num = fmtN(r.commits);
-    ctx.beginPath(); ctx.arc(x + 9, y - 14, 9, 0, Math.PI * 2); ctx.fillStyle = rgba(col); ctx.fill();
-    T(fit(r.label, right - x - 34 - TW(num, size, 700, DISPLAY) - 30, size, 600), x + 34, y - 3, size, { w: 600, col: ink() });
-    TN(num, right, y - 3, size, { col: ink(), align: 'right' });
-    rr(x, y + 16, right - x, 10, 5); ctx.fillStyle = ink(0.1); ctx.fill();
-    rr(x, y + 16, Math.max(10, (right - x) * (r.commits / most) * spr(lt, 0.5 + i * 0.07, 1.4, 0.9)), 10, 5); ctx.fillStyle = rgba(col); ctx.fill();
+  REPOS.forEach((r, i) => arrive(lt, 0.4 + i * 0.07, () => {
+    const x = B.x + 36, y = TOP + 20 + i * row + row / 2, right = B.x + lw - 36;
+    dot(x + 9, y - 14, 9, r.col);
+    T(fit(r.label, right - x - 34 - TW(r.full, size, 700, DISPLAY) - 30, size, 600), x + 34, y - 3, size, { w: 600, col: ink() });
+    TN(r.full, right, y - 3, size, { col: ink(), align: 'right' });
+    bar(x, y + 16, right - x, (r.commits / REPO_MOST) * spr(lt, 0.5 + i * 0.07, 1.4, 0.9), r.col);
   }));
-  if (!langs.length) return;
+  if (!LANGS.length) return;
   if (WIDE) {
-    const x = B.x + lw + 28, w = B.w - lw - 28, lrow = (h - 120) / Math.max(langs.length, 5);
+    const x = B.x + lw + 28, w = B.w - lw - 28, lrow = (h - 120) / Math.max(LANGS.length, 5);
     arrive(lt, 0.35, () => { plate(x, TOP, w, h); T(COPY.languages, x + 36, TOP + 62, 30, { w: 500, col: dim() }); });
-    langs.forEach((l, i) => arrive(lt, 0.6 + i * 0.07, () => {
+    LANGS.forEach((l, i) => arrive(lt, 0.6 + i * 0.07, () => {
       const y = TOP + 100 + i * lrow + lrow / 2, right = x + w - 36;
       T(fit(l.name, w - 200, 34, 600), x + 36, y - 3, 34, { w: 600, col: ink() });
-      TN(pct(l), right, y - 3, 34, { col: ink(), align: 'right' });
-      rr(x + 36, y + 16, right - x - 36, 10, 5); ctx.fillStyle = ink(0.1); ctx.fill();
-      rr(x + 36, y + 16, Math.max(10, (right - x - 36) * (l.count / sum) * spr(lt, 0.7 + i * 0.07, 1.4, 0.9)), 10, 5); ctx.fillStyle = rgba(hex(l.color)); ctx.fill();
+      TN(l.pct, right, y - 3, 34, { col: ink(), align: 'right' });
+      bar(x + 36, y + 16, right - x - 36, l.share * spr(lt, 0.7 + i * 0.07, 1.4, 0.9), l.col);
     }));
   } else {
     const y = TOP + rowsH + 22, hh = B.y + B.h - y;
@@ -368,43 +407,43 @@ function drawRepos(lt) {
       const x0 = B.x + 36, bw = B.w - 72, grow = spr(lt, 0.85, 1.3, 0.92);
       ctx.save(); rr(x0, y + 68, bw, 22, 11); ctx.clip();
       let x = x0;
-      for (const l of langs) { const w = bw * (l.count / sum); ctx.fillStyle = rgba(hex(l.color)); ctx.fillRect(x, y + 68, w * grow + 0.5, 22); x += w * grow; }
+      for (const l of LANGS) { const w = bw * l.share; ctx.fillStyle = l.col; ctx.fillRect(x, y + 68, w * grow + 0.5, 22); x += w * grow; }
       ctx.restore();
-      langs.slice(0, 6).forEach((l, i) => { // the legend: three a row
+      LANGS.slice(0, 6).forEach((l, i) => { // the legend: three a row
         const lx = x0 + (i % 3) * (bw / 3), ly = y + 128 + Math.floor(i / 3) * 40;
-        ctx.beginPath(); ctx.arc(lx + 8, ly - 9, 8, 0, Math.PI * 2); ctx.fillStyle = rgba(hex(l.color)); ctx.fill();
+        dot(lx + 8, ly - 9, 8, l.col);
         T(fit(l.name, bw / 3 - 122, 25, 600), lx + 26, ly, 25, { w: 600, col: ink() });
-        T(pct(l), lx + bw / 3 - 22, ly, 25, { w: 500, col: dim(), align: 'right' });
+        T(l.pct, lx + bw / 3 - 22, ly, 25, { w: 500, col: dim(), align: 'right' });
       });
     });
   }
 }
 
 // ---------------------------------------------------------------- scene: the highlights
-function highlights() {
+const HIGHLIGHTS = (() => {
   const out = [];
   if (Y.longest) out.push({ label: COPY.streak, n: Y.longest.days, unit: COPY.streakUnit(Y.longest.days), note: Y.longest.days > 1 ? `${dateOf(dayIndex(Y.longest.from))} – ${dateOf(dayIndex(Y.longest.to))}` : dateOf(dayIndex(Y.longest.to)) });
-  if (Y.busiestDay) { const i = dayIndex(Y.busiestDay.day); out.push({ label: COPY.busiestDay, n: Y.busiestDay.count, unit: COPY.busiestUnit(Y.busiestDay.count), note: `${COPY.weekdays[(Y.start + i) % 7]}, ${dateOf(i)}` }); }
+  if (Y.busiestDay) { const i = dayIndex(Y.busiestDay.day); out.push({ label: COPY.busiestDay, n: Y.busiestDay.count, unit: COPY.busiestUnit(Y.busiestDay.count), note: `${COPY.weekdays[(START + i) % 7]}, ${dateOf(i)}` }); }
   if (Y.activeDays) out.push({ label: COPY.active, n: Y.activeDays, unit: COPY.activeUnit(N), note: COPY.activeNote });
-  return out;
-}
+  return out.map((it) => ({ ...it, full: fmtN(it.n) }));
+})();
 function drawHighlights(lt) {
   header(lt, COPY.highlights);
-  const items = highlights(), n = items.length, gap = WIDE ? 28 : 22, h = B.y + B.h - TOP;
-  items.forEach((it, i) => arrive(lt, 0.3 + i * 0.12, () => {
+  const n = HIGHLIGHTS.length, gap = WIDE ? 28 : 22, h = B.y + B.h - TOP;
+  HIGHLIGHTS.forEach((it, i) => arrive(lt, 0.3 + i * 0.12, () => {
     const num = fmtN(it.n * spr(lt, 0.45 + i * 0.12, 1.7, 1));
     if (WIDE) {
       const w = (B.w - 2 * gap) / 3, x = B.x + i * (w + gap), ch = Math.min(h, 560), y = TOP + (h - ch) / 2 - 20;
       plate(x, y, w, ch);
       rr(x + 44, y + 52, 56, 8, 4); ctx.fillStyle = rgba(C.accent); ctx.fill();
       T(it.label, x + 44, y + 124, 34, { w: 600, col: dim() });
-      TN(num, x + 38, y + 318, sized(fmtN(it.n), 170, w - 80), { col: ink() });
+      TN(num, x + 38, y + 318, sized(it.full, 170, w - 80), { col: ink() });
       T(it.unit, x + 44, y + 394, 38, { w: 600, col: ink() });
       T(it.note, x + 44, y + 452, 32, { w: 500, col: dim() });
     } else {
       const ch = (h - (n - 1) * gap) / Math.max(n, 3), y = TOP + i * (ch + gap), mid = y + ch / 2;
       plate(B.x, y, B.w, ch);
-      TN(num, B.x + 330, mid + 44, sized(fmtN(it.n), 124, 290), { col: ink(), align: 'right' });
+      TN(num, B.x + 330, mid + 44, sized(it.full, 124, 290), { col: ink(), align: 'right' });
       T(it.label, B.x + 372, mid - 40, 27, { w: 600, col: dim() });
       T(it.unit, B.x + 372, mid + 6, 36, { w: 600, col: ink() });
       T(it.note, B.x + 372, mid + 48, 27, { w: 500, col: dim() });
@@ -416,27 +455,36 @@ function drawHighlights(lt) {
 // rest: the card as it stands once everything has arrived, which is how the film opens. The closing
 // card arrives quicker in a short film, so that it is exactly at rest before the film's last frame.
 const CARD_IN = 1.5; // seconds its arrival takes at its own pace: the last start, 0.62, and its spring's settle time
+let CARD = null; // what the card says and where, made once (at the first frame: the faces are loaded by then)
+function cardLayout() {
+  if (CARD) return CARD;
+  const yearS = WIDE ? 330 : 280, by = WIDE ? B.y + 400 : B.y + (FRAME.tall ? 400 : 350), login = `@${Y.login}`, full = WIDE ? 76 : 60;
+  const ls = Math.min(full, Math.floor((full * (B.w - 60)) / MW(login, full, 700, DISPLAY))); // a long login is set smaller
+  const pitch = Math.floor(B.w / COLS), G = geom(pitch), sy = B.y + B.h - G.h - (WIDE ? 0 : 62);
+  const line = [Y.name && Y.name.toLowerCase() !== Y.login.toLowerCase() ? Y.name : null, Y.finished ? null : COPY.through(dateOf(N - 1))].filter(Boolean).join('  ·  ') || `github.com/${Y.login}`;
+  const total = `${TOTAL} ${COPY.inYear(Y.year, Y.finished)}`, lsz = WIDE ? 34 : 29;
+  return CARD = {
+    yearS, by, login, ls, lsz, eyebrow: (Y.finished ? COPY.review : COPY.running).toUpperCase(),
+    pill: { w: MW(login, ls, 700, DISPLAY) + ls * 0.9, y: by + (WIDE ? 50 : 42), h: ls * 1.5, ink: lum(C.accent) > 0.6 ? '#101218' : '#fff' },
+    line: fit(line, WIDE ? B.w / 2 - 30 : B.w, lsz, 500), ly: WIDE ? sy - 44 : by + 42 + ls * 1.5 + 54,
+    cal: calendar(pitch, stripAt(B.x + (B.w - G.w) / 2, sy, pitch)),
+    total: WIDE ? fit(total, B.w / 2 - 30, 34, 500) : fit(total, B.w, 28, 500), totalY: sy + 6 * pitch + G.s + 46,
+  };
+}
 function drawCard(lt, dur, rest) {
-  const k = Math.min(1, Math.max(0.2, (dur - 0.12) / CARD_IN));
-  const P = (t0) => (rest ? 1 : spr(lt, t0 * k, 2.6 / k, 0.9));
-  const part = (t0, fn) => { const p = P(t0); if (p <= 0.001) return; ctx.save(); ctx.globalAlpha *= clamp(p * 1.5); ctx.translate(0, (1 - p) * 20); fn(); ctx.restore(); };
-  const yearS = WIDE ? 330 : 280, by = WIDE ? B.y + 400 : B.y + (FRAME.tall ? 400 : 350), login = `@${Y.login}`;
-  const ls = Math.min(WIDE ? 76 : 60, Math.floor(((WIDE ? 76 : 60) * (B.w - 60)) / MW(login, WIDE ? 76 : 60, 700, DISPLAY))); // a long login is set smaller
-  part(0.1, () => T((Y.finished ? COPY.review : COPY.running).toUpperCase(), B.x + 4, by - yearS * 0.8 - (WIDE ? 20 : 14), WIDE ? 30 : 26, { w: 600, col: dim(), ls: 5 }));
+  const k = Math.min(1, Math.max(0.2, (dur - 0.12) / CARD_IN)), L = cardLayout(), { yearS, by, ls, pill } = L;
+  const part = (t0, fn) => rise(rest ? 1 : spr(lt, t0 * k, 2.6 / k, 0.9), 20, fn);
+  part(0.1, () => T(L.eyebrow, B.x + 4, by - yearS * 0.8 - (WIDE ? 20 : 14), WIDE ? 30 : 26, { w: 600, col: dim(), ls: 5 }));
   part(0.18, () => T(String(Y.year), B.x - yearS * 0.045, by, yearS, { w: 800, fam: DISPLAY, col: ink(), ls: -yearS * 0.03 }));
   part(0.32, () => { // the login on the brand's colour
-    const w = MW(login, ls, 700, DISPLAY) + ls * 0.9, y = by + (WIDE ? 50 : 42), h = ls * 1.5;
-    rr(B.x, y, w, h, h / 2); ctx.fillStyle = rgba(C.accent); ctx.fill();
-    T(login, B.x + ls * 0.45, y + h / 2 + ls * 0.34, ls, { w: 700, fam: DISPLAY, col: lum(C.accent) > 0.6 ? '#101218' : '#fff' });
+    rr(B.x, pill.y, pill.w, pill.h, pill.h / 2); ctx.fillStyle = rgba(C.accent); ctx.fill();
+    T(L.login, B.x + ls * 0.45, pill.y + pill.h / 2 + ls * 0.34, ls, { w: 700, fam: DISPLAY, col: pill.ink });
   });
-  const line = [Y.name && Y.name.toLowerCase() !== Y.login.toLowerCase() ? Y.name : null, Y.finished ? null : COPY.through(dateOf(N - 1))].filter(Boolean).join('  ·  ') || `github.com/${Y.login}`;
-  const pitch = Math.floor(B.w / COLS), sy = B.y + B.h - (6 * pitch + pitch * 0.8) - (WIDE ? 0 : 62), txt = `${fmtN(Y.total)} ${COPY.inYear(Y.year, Y.finished)}`;
-  const ly = WIDE ? sy - 44 : by + 42 + ls * 1.5 + 54, lsz = WIDE ? 34 : 29;
-  part(0.44, () => T(fit(line, WIDE ? B.w / 2 - 30 : B.w, lsz, 500), B.x + 4, ly, lsz, { w: 500, col: dim() }));
+  part(0.44, () => T(L.line, B.x + 4, L.ly, L.lsz, { w: 500, col: dim() }));
   part(0.62, () => {
-    const s = strip(B.x + (B.w - ((COLS - 1) * pitch + pitch * 0.8)) / 2, sy, pitch, null);
-    if (WIDE) T(fit(txt, B.w / 2 - 30, 34, 500), B.x + B.w - 4, ly, 34, { w: 500, col: dim(), align: 'right' });
-    else T(fit(txt, B.w, 28, 500), B.x + 2, sy + s.h + 46, 28, { w: 500, col: dim() });
+    days(L.cal, null);
+    if (WIDE) T(L.total, B.x + B.w - 4, L.ly, 34, { w: 500, col: dim(), align: 'right' });
+    else T(L.total, B.x + 2, L.totalY, 28, { w: 500, col: dim() });
   });
 }
 
@@ -445,8 +493,8 @@ const SCENES = {
   calendar: { weight: 5, chapter: COPY.calendar(Y.year), draw: drawCalendar, has: true },
   counters: { weight: 3.5, chapter: COPY.counters, draw: drawCounters, has: true },
   months: { weight: 3, chapter: COPY.monthsTitle, draw: drawMonths, has: true },
-  repos: { weight: 3.5, chapter: COPY.repos, draw: drawRepos, has: Y.repos.length > 0 },
-  highlights: { weight: 3, chapter: COPY.highlights, draw: drawHighlights, has: highlights().length > 0 },
+  repos: { weight: 3.5, chapter: COPY.repos, draw: drawRepos, has: REPOS.length > 0 },
+  highlights: { weight: 3, chapter: COPY.highlights, draw: drawHighlights, has: HIGHLIGHTS.length > 0 },
   closing: { weight: 2.3, chapter: COPY.review, draw: (lt, dur) => drawCard(lt, dur, false), has: true },
 };
 for (const s of SETUP.scenes) if (!SCENES[s]) throw new Error(`no scene '${s}' (${Object.keys(SCENES).join(', ')})`);

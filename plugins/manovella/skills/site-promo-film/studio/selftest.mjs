@@ -1193,7 +1193,7 @@ const KIT = join(dirname(fileURLToPath(import.meta.url)), '..'), YEAR_JSON = joi
   // a year still running: the model cut at 20 September, as glancecard prints one before the year is over
   const { yearData } = await import(pathToFileURL(YEAR_MJS).href), m = JSON.parse(readFileSync(YEAR_JSON, 'utf8')), cut = '2026-09-20';
   const days = m.days.filter((d) => d.day <= cut), d = yearData({ ...m, finished: false, through: cut, today: cut, elapsed: days.length, days, months: m.months.map((x, i) => (i > 8 ? { ...x, count: 0, future: true } : x)) });
-  check(d.finished === false && d.through === cut && d.counts.length === 263 && d.levels.length === 263 && d.yearDays === 365 && d.months[11].future === true, `year: a year still running stops at its last day (${d.counts.length} of ${d.yearDays} days, through ${d.through})`);
+  check(d.finished === false && d.through === cut && d.counts.length === 263 && d.levels.length === 263 && !('elapsed' in d) && d.months[11].future === true, `year: a year still running stops at its last day (${d.counts.length} days, through ${d.through})`);
 }
 const year = await wizard('year', async ({ page, idle, shot }) => {
   check(await page.locator('.card:has(.lbl:text-is("Year reel"))').count() === 1, 'year: the recipe has its card');
@@ -1211,7 +1211,7 @@ const year = await wizard('year', async ({ page, idle, shot }) => {
   const src = () => page.evaluate(() => [...document.querySelectorAll('#liveA, #liveB')].map((f) => f.src).filter((u) => /template\/year\.html/.test(u)).sort((a, b) => Number(b.match(/[?&]n=(\d+)/)?.[1] || 0) - Number(a.match(/[?&]n=(\d+)/)?.[1] || 0))[0] || '');
   check(/template\/year\.html\?n=\d+.*#.*aspect=16%3A9/.test(await src()) && /scenes=calendar%2Ccounters%2Cmonths%2Crepos%2Cclosing(&|$)/.test(await src()) && /duration=20/.test(await src()), `year: the preview is the reel itself, in the aspect looked at, with the scenes chosen (${(await src()).split('#')[1]})`);
   await page.waitForTimeout(900); await shot('output');
-  // the look step and the review show the reel as well, on the look chosen; the look's tiles stay the stand-in's
+  // the look step and the review show the reel as well, on the look chosen
   await page.click('#steps li[data-step=look] button'); await idle();
   await page.click('.card:has(.lbl:text-is("paper"))'); await page.mouse.move(700, 40); await idle();
   check(/template\/year\.html.*look=paper/.test(await src()), `year: a look chosen is the reel on that look (${(await src()).split('#')[1]})`);
