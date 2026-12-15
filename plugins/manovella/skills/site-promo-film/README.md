@@ -31,7 +31,7 @@ the window works down to 900 x 600, its sidebar reduced to the steps' numbers.
 
 | Step | What you choose | Seen as |
 | --- | --- | --- |
-| What film? | a recipe: promo loop, social teaser, film in chapters, release film, README GIF, tutorial, from scratch | each recipe's own template, playing |
+| What film? | a recipe: promo loop, social teaser, film in chapters, release film, README GIF, tutorial, year reel, from scratch | each recipe's own template, playing |
 | Which product? | a repository among the workspace's siblings, or a URL; the version for a release; the name | its homepage, latest tag and film kit, and a guess at its accent (the kit's last film, an Xcode AccentColor, a manifest's `theme_color`, a page's own `<style>` or theme-color meta, a `--brand` variable) |
 | Which format? | up to three of the twelve, or Claude's pick of three; and the device the product is shown in (a Mac window, a MacBook, an iMac, an iPhone, an iPad, a browser, a terminal, just the UI), or each format's own | the reel's scenes, on hover, in your colour and look; the stand-in product in each device, laid out as that device has it |
 | Which look? | one of the twenty-three, a sheet of the first real frame later, or a picture from your Mac (dropped, chosen, or among the recent ones in Pictures, or in the picture folders you add in Settings) with its blur, treatment (dimmed, brand tint, duotone) and a Ken Burns; the palette scheme | every look rendered on a stand-in product (`studio/stage.html`), in your colour and aspect |
@@ -320,6 +320,17 @@ the Mac, by its name. `await TYPE.load('Fraunces', faces, 'fonts/')` before fram
 in `TYPE.draw`:
 
 ![The fifteen type sets](docs/type.jpg)
+
+## Year reel
+
+The Studio's **Year reel** recipe is a GitHub year as a 20 s loop: the calendar filling day by day,
+the counters, the months, the top repositories and their languages, the highlights and a closing
+card, in 16:9, 1:1 and 9:16. It is made from one file, the JSON `npx glancecard year <login> --json`
+prints (glancecard 1.1.0 or later), read from disk: no token, no network call. `scripts/year.mjs`
+turns it into the data `template/year.html` draws; a year still running is told as the year so far.
+`references/year.md` is the storyboard and the build.
+
+![The Year reel on its sample year: the calendar, the counters, the months, the repositories, the highlights, the closing card](docs/year.jpg)
 
 ## Tutorials
 

@@ -8,6 +8,10 @@ pick, except the look's: the user picks that on the looks sheet. The sections it
   the storyboards' formats, in that order, and I pick the rest, each a different one; a release's
   and a tutorial's one format is theirs (`whatsnew`, `tutorial`), never filled. `look: null` is the
   looks sheet (§4).
+- `year` (a Year reel, `recipe: "year"`): `source`, the year's JSON as the user named it, and `data`, its
+  copy in `src/year.json` (both `null`: ask for the file); `scenes`, the ones to show, in the film's
+  order; `login`, `year`, `finished` and `through` as the file says them. `references/year.md` is the
+  film: the brief's `duration`, `motion`, `look` and `type` go into the page's `SETUP`.
 - `frame`: what the product is shown in, whatever the format; `null` is each format's own (a
   browser for a walkthrough, a terminal for a command line, a Mac window for a tutorial), my pick.
   - `window`: the app in its macOS window (`PARTS.window`).

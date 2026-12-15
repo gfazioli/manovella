@@ -78,7 +78,7 @@ chosen), and every choice written to one `brief.json`. Nothing is installed and 
 - **`brief <path>`**, as the argument, from a `BRIEF` line or a request that names a `brief.json`:
   read the brief; it answers §0. Read `references/brief.md` with it: what each field means and how
   the page takes it (`formats`, `frame`, `accent`, `kind`, `duration`, `work`, `deliver`,
-  `backdrop`, `type`, `motion`, `tutorial`, `voice`, `music`, `musicMix`). Say its `request` line
+  `backdrop`, `type`, `motion`, `tutorial`, `voice`, `music`, `musicMix`, `year`). Say its `request` line
   back, ask only what it leaves open, then the storyboards, and wait.
 - **Changing the Studio itself** (`studio/schema.json`, the wizard's single source; `studio.json`,
   its identity and version; `about.json`): `references/studio.md`, *Changing the Studio*.
@@ -166,6 +166,9 @@ and the template and helpers it is built from.
   its topology drawing, its diff opening. It is what makes the film this product's, and
   no preset gives it.
 - A long film is several formats in a row, each a chapter (§2b).
+- **A GitHub year** (the Studio's Year reel, a brief with `"recipe": "year"`, or a year in review asked
+  for in words) is a Data story with its page written, `template/year.html`, from a JSON the user
+  makes with glancecard, read from disk: no token, no network call. `references/year.md` is that film.
 
 **Patterns that land**, whatever the format (`references/formats.md` spells each out: read it when a
 storyboard uses one): one object morphing through the product's surfaces; the loop point a title
