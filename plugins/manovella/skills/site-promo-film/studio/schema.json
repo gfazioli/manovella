@@ -372,7 +372,7 @@
       "showIf": {
         "recipe": "year"
       },
-      "description": "The file `npx glancecard year <login> --json > year.json` prints (glancecard 1.1.0 or later): the numbers its year-in-review card draws. It is read from disk and copied beside the film; nothing is fetched and no token is asked for. Left empty, Claude asks for it."
+      "description": "The file `npx glancecard year <login> --json > year.json` prints, read from disk. Left empty, Claude asks for it."
     },
     "yearScenes": {
       "type": "multi",
@@ -1018,7 +1018,7 @@
         "from": 0,
         "to": 20
       },
-      "demo": "a GitHub year, the Year reel’s sample"
+      "demo": "a year of daily counts: a calendar that fills, counters that count up, bars that grow"
     },
     {
       "id": "tutorial",

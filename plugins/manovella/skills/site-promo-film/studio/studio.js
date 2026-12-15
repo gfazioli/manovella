@@ -119,7 +119,7 @@
     if (S.kind === 'release') p.push(`A release film for ${who} ${S.release?.tag || '(the latest tag)'}`);
     else if (S.kind === 'tutorial') p.push(`A tutorial of ${who}${S.task.trim() ? `: ${S.task.trim().split('\n')[0].slice(0, 90)}` : ''}, ${S.duration ? `about ${durLabel(S.duration)}` : 'as long as its story'}`);
     else if (S.kind === 'film') p.push(S.duration ? `A ${durLabel(S.duration)} film of ${who} in chapters` : `A film of ${who} in chapters, as long as its voice`);
-    else if (S.recipe === 'year') p.push(`${S.duration ? `A ${S.duration} s year reel` : 'A year reel, as long as its voice,'} for ${who}: the GitHub year in ${S.yearData.trim() ? tilde(S.yearData.trim()) : 'a year.json you ask me for'}${S.yearScenes.length < F.yearScenes.options.length ? ` (${S.yearScenes.map((v) => opt('yearScenes', v).label.toLowerCase()).join(', ')})` : ''}`);
+    else if (S.recipe === 'year') p.push(`${S.duration ? `A ${S.duration} s year reel` : 'A year reel, as long as its voice,'} for ${who}: the GitHub year in ${yearFile() || 'a year.json you ask me for'}${allScenes() ? '' : ` (${scenesLabel()})`}`);
     else p.push(S.duration ? `A ${S.duration} s promo loop of ${who}` : `A promo of ${who}, as long as its voice`);
     p.push(S.aspects.join(' plus '));
     if (!FIXED[S.kind]) p.push(S.formats.length ? S.formats.map((f) => fmt(f).label.toLowerCase()).join(', then ') : 'three storyboards on formats of your pick');
@@ -471,10 +471,12 @@
   theatreBtn.addEventListener('click', () => setTheatre(!live.theatre));
 
   /** The stage, with every choice so far, and the overrides a tile or a hover needs. */
+  /** The aspect a preview is laid out for: the one asked for, else the one being looked at (null: the first chosen). */
+  const lookedAspect = (o = {}) => o.aspect || (S.aspects.includes(viewAspect) ? viewAspect : null);
   function stageSpec(o = {}) {
     const bd = o.backdrop !== undefined ? o.backdrop : S.backdrop;
     const look = o.look ?? (bd ? 'photo' : S.look || 'dots');
-    const [w, h] = aspectDims(o.aspect || (S.aspects.includes(viewAspect) ? viewAspect : null));
+    const [w, h] = aspectDims(lookedAspect(o));
     const L = SCHEMA.looks.find((l) => l.id === look);
     const mode = o.mode ?? (S.kind === 'tutorial' ? 'tutorial' : undefined); // a tutorial's own stage: told, with its subtitles
     // the stand-in is in the frame chosen (a device, a window, the UI alone), or the one a tile offers; with none
@@ -497,13 +499,18 @@
   /** A Year reel is previewed as itself, not on the stand-in product: its template on the sample year, with the
    *  scenes chosen, in the aspect looked at (o.aspect: another) and the look chosen (o.look: another). A picture
    *  as the backdrop is the stage's to show. */
-  const yearly = () => S.recipe === 'year' && !S.backdrop;
+  const yearly = (o = {}) => S.recipe === 'year' && !(o.backdrop !== undefined ? o.backdrop : S.backdrop);
   const yearSpec = (o = {}) => {
-    const spec = ours({ ...recipe().preview, hash: { aspect: o.aspect || (S.aspects.includes(viewAspect) ? viewAspect : S.aspects[0]), scenes: S.yearScenes.join(','), ...(S.duration ? { duration: S.duration } : {}) } });
+    const spec = ours({ ...recipe().preview, hash: { aspect: lookedAspect(o) || S.aspects[0], scenes: S.yearScenes.join(','), ...(S.duration ? { duration: S.duration } : {}) } });
     if (o.look) spec.hash.look = o.look;
     return spec;
   };
-  const filmSpec = (o) => (yearly() ? yearSpec(o) : stageSpec(o));
+  /** What a step shows of the film: the reel itself for a Year reel, the stand-in product on its stage otherwise. */
+  const filmSpec = (o) => (yearly(o) ? yearSpec(o) : stageSpec(o));
+  /** The year's file as it is shown ('' while none is named), its scenes in words, and whether they are all on. */
+  const yearFile = () => { const f = S.yearData.trim(); return f && tilde(f); };
+  const scenesLabel = () => S.yearScenes.map((v) => opt('yearScenes', v).label.toLowerCase()).join(', ');
+  const allScenes = () => S.yearScenes.length === F.yearScenes.options.length;
 
   // ---------------------------------------------------------------- shared bits of UI
   function card({ spec, tall, label, sub, chips = [], sel, badge, off, onclick, onhover, none, body, i }) {
@@ -1045,9 +1052,9 @@
       const tall = tallClass();
       b.append(
         h('div', { class: 'grid' + (tall === 'p916' || tall === 'p45' ? ' tall' : '') }, SCHEMA.looks.filter((x) => lookFilter === 'all' || (lookFilter === 'new' ? x.new : x.tone === lookFilter)).map((x, i) => card({
-          spec: stageSpec({ look: x.id, backdrop: null }), tall, label: x.id, sel: !S.backdrop && S.look === x.id, i,
+          spec: filmSpec({ look: x.id, backdrop: null }), tall, label: x.id, sel: !S.backdrop && S.look === x.id, i,
           chips: [x.tone, ...(FIELD_LOOKS[x.id] ? [FIELD_LOOKS[x.id]] : []), ...(x.id === 'dots' || x.id === 'plain' ? [{ t: 'fastest', acc: true }] : []), ...(x.new ? [{ t: 'new', isNew: true }] : [])],
-          onhover: (el) => { hover(S.recipe === 'year' ? yearSpec({ look: x.id }) : stageSpec({ look: x.id, backdrop: null }), el); describe(x); },
+          onhover: (el) => { hover(filmSpec({ look: x.id, backdrop: null }), el); describe(x); },
           onclick: () => { S.look = x.id; S.backdrop = null; showLive(filmSpec({ look: x.id, backdrop: null })); render(); },
         }))));
     };
@@ -1715,8 +1722,8 @@
   function valueOf(k) {
     const f = F[k], v = S[k];
     if (k === 'duration') return lengthLabel(S.kind, v);
-    if (k === 'yearData') return v.trim() ? tilde(v.trim()) : 'No file yet';
-    if (k === 'yearScenes' && v.length === f.options.length) return 'Every scene';
+    if (k === 'yearData') return yearFile() || 'No file yet';
+    if (k === 'yearScenes' && allScenes()) return 'Every scene';
     if (f.type === 'multi') return v.map((x) => opt(k, x)?.label || x).join(' + ') || 'none';
     if (f.type === 'enum') return opt(k, v)?.label ?? String(v);
     return quoted(v);
@@ -1781,7 +1788,7 @@
       ['Motion blur', `${shutterOpt(M.shutter).label} (${M.shutter}° shutter)`, 'motion', 'pace'],
       ['Length', FIXED[S.kind] || !S.duration ? lengthLabel(S.kind, S.duration) : lengthWords(S.kind, S.duration), 'output', 'film'],
       ...(S.kind === 'tutorial' ? [['Lesson', S.task.trim() ? S.task.trim().split('\n')[0] : 'not said: Claude asks what it teaches', 'output', 'lesson']] : []),
-      ...(S.recipe === 'year' ? [['Year', `${S.yearData.trim() ? tilde(S.yearData.trim()) : 'no file yet: Claude asks for it'} · ${S.yearScenes.length === F.yearScenes.options.length ? 'every scene' : S.yearScenes.map((v) => opt('yearScenes', v).label.toLowerCase()).join(', ')}`, 'output', 'year']] : []),
+      ...(S.recipe === 'year' ? [['Year', `${yearFile() || 'no file yet: Claude asks for it'} · ${allScenes() ? 'every scene' : scenesLabel()}`, 'output', 'year']] : []),
       ['Music', musicReview(), 'music'],
       ['Voice', S.voice === 'model' ? voiceName(true) : S.voice === 'mac' ? `${voiceName()}${voiceOf(S.voiceName)?.quality ? ` ${voiceOf(S.voiceName).quality}` : ''}` : opt('voice', S.voice).label, 'voice', 'who'],
       ...(S.voice === 'model' || S.voice === 'mac' ? [['Reading', (S.voice === 'mac' ? macReading() : reading()).join(', ').toLowerCase(), 'voice', 'reading']] : []),
