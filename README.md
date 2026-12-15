@@ -63,7 +63,7 @@ sound is heard. Each step is a deck of cards, each card saying at a glance what 
 ends with a `brief.json` that Claude answers with three storyboards.
 
 **What film** (promo loop, social teaser, film in chapters, release film, README GIF, tutorial,
-from scratch)
+year reel, from scratch)
 · **which product** (a repository or a URL; its accent guessed from the source) · **format** (twelve)
 and the **device** it is shown in (a Mac window, a MacBook, an iMac, an iPhone, an iPad, a browser,
 a terminal, or the UI alone) · **look** (twenty-three, or a picture of yours) · **type** (fifteen

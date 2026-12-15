@@ -66,6 +66,9 @@ everything in a subshell, `( cd <folder> && … )`: a bare `cd` is refused by a 
   ~800 ms.
 - `studio/selftest.mjs` is the Studio's own end-to-end test; run it after a Studio change, but a
   verification still drives the wizard itself and looks at the screenshots.
+  Give it `--roots <dir>`, a folder that holds a repository (CI gives the checkout's parent), when
+  the folder it runs from has none beside it: with no product to pick it stops at the product step,
+  on a 30 s timeout.
 - Never compare frames read with `getImageData` from the film's own canvas: after the second read
   Chrome moves that canvas from GPU to software raster and every later frame differs a little (the
   third frame of any page, on untouched code). Copy the frame to a canvas of your own made with

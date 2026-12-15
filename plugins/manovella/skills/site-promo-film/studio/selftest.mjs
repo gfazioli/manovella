@@ -1181,6 +1181,51 @@ const spoken = await wizard('promo-spoken', async ({ page, idle }) => {
 });
 check(spoken.voice?.kind === 'model' && spoken.voice?.captions === 'file', `promo: a fresh brief that speaks has its subtitles as files (${JSON.stringify(spoken.voice?.captions)})`);
 
+// ---------------------------------------------------------------- a Year reel: a GitHub year, from a file on disk
+// the kit's sample year (a made-up account) is the file named; the data the template loads is what year.mjs makes of it
+const KIT = join(dirname(fileURLToPath(import.meta.url)), '..'), YEAR_JSON = join(KIT, 'template', 'year.json'), YEAR_MJS = join(KIT, 'scripts', 'year.mjs');
+{
+  const made = join(TMP, 'year-data.js'), run = spawnSync(process.execPath, [YEAR_MJS, YEAR_JSON, '--out', made], { encoding: 'utf8' });
+  check(run.status === 0 && readFileSync(made, 'utf8') === readFileSync(join(KIT, 'template', 'year-data.js'), 'utf8') && /^@acme, 2026: /.test(run.stdout.trim()), `year: the template's data is what year.mjs makes of the sample year (${run.stdout.trim() || run.stderr.trim()})`);
+  writeFileSync(join(TMP, 'not-a-year.json'), JSON.stringify({ login: 'acme', total: 3 }));
+  const no = spawnSync(process.execPath, [YEAR_MJS, join(TMP, 'not-a-year.json'), '--out', join(TMP, 'no.js')], { encoding: 'utf8' });
+  check(no.status === 1 && /glancecard year/.test(no.stderr) && !existsSync(join(TMP, 'no.js')), `year: a file that is not a year's model is refused, saying how to make one, and nothing is written (${no.status})`);
+  // a year still running: the model cut at 20 September, as glancecard prints one before the year is over
+  const { yearData } = await import(pathToFileURL(YEAR_MJS).href), m = JSON.parse(readFileSync(YEAR_JSON, 'utf8')), cut = '2026-09-20';
+  const days = m.days.filter((d) => d.day <= cut), d = yearData({ ...m, finished: false, through: cut, today: cut, elapsed: days.length, days, months: m.months.map((x, i) => (i > 8 ? { ...x, count: 0, future: true } : x)) });
+  check(d.finished === false && d.through === cut && d.counts.length === 263 && d.levels.length === 263 && d.yearDays === 365 && d.months[11].future === true, `year: a year still running stops at its last day (${d.counts.length} of ${d.yearDays} days, through ${d.through})`);
+}
+const year = await wizard('year', async ({ page, idle, shot }) => {
+  check(await page.locator('.card:has(.lbl:text-is("Year reel"))').count() === 1, 'year: the recipe has its card');
+  await page.click('.card:has(.lbl:text-is("Year reel"))'); await idle();
+  await page.mouse.move(700, 40); await page.waitForTimeout(900); await shot('1');
+  await page.click('#next'); await pickProduct(page);
+  await page.click('#steps li[data-step=output] button'); await idle();
+  check((await deckIds(page)).split(' ').some((c) => c.replace('*', '') === 'year') && await foldSum(page, 'year') === 'No file yet · Every scene', `year: the output step has the year's card, which says nothing is named yet (${await deckIds(page)}: ${await foldSum(page, 'year')})`);
+  await openFold(page, 'year');
+  await page.fill('input[placeholder="~/year.json"]', YEAR_JSON);
+  await page.click('.dpanel .seg button:has-text("Highlights")'); await page.mouse.move(700, 40); await idle();
+  check(/year\.json · Calendar \+ Counters \+ Months \+ Repositories \+ Closing card$/.test(await foldSum(page, 'year')), `year: its card says the file and the scenes left (${await foldSum(page, 'year')})`);
+  // the preview is the Year reel's own page, laid out for the aspect looked at, with the scenes chosen
+  // (the viewer's two frames take turns: the one loaded last, by its ?n=, is the one showing)
+  const src = () => page.evaluate(() => [...document.querySelectorAll('#liveA, #liveB')].map((f) => f.src).filter((u) => /template\/year\.html/.test(u)).sort((a, b) => Number(b.match(/[?&]n=(\d+)/)?.[1] || 0) - Number(a.match(/[?&]n=(\d+)/)?.[1] || 0))[0] || '');
+  check(/template\/year\.html\?n=\d+.*#.*aspect=16%3A9/.test(await src()) && /scenes=calendar%2Ccounters%2Cmonths%2Crepos%2Cclosing(&|$)/.test(await src()) && /duration=20/.test(await src()), `year: the preview is the reel itself, in the aspect looked at, with the scenes chosen (${(await src()).split('#')[1]})`);
+  await page.waitForTimeout(900); await shot('output');
+  // the look step and the review show the reel as well, on the look chosen; the look's tiles stay the stand-in's
+  await page.click('#steps li[data-step=look] button'); await idle();
+  await page.click('.card:has(.lbl:text-is("paper"))'); await page.mouse.move(700, 40); await idle();
+  check(/template\/year\.html.*look=paper/.test(await src()), `year: a look chosen is the reel on that look (${(await src()).split('#')[1]})`);
+  await page.waitForTimeout(900); await shot('look');
+  await page.click('#steps li[data-step=review] button'); await idle(); await page.waitForTimeout(600);
+  check(/template\/year\.html.*look=paper/.test(await src()), `year: the review plays the reel (${(await src()).split('#')[1]})`);
+  check(/A 20 s year reel for .+: the GitHub year in .*year\.json \(calendar, counters, months, repositories, closing card\)/.test(await page.textContent('#request')), `year: the request says the film, the file and the scenes (${(await page.textContent('#request')).slice(0, 120)})`);
+  await shot('review');
+  await page.click('#next');
+});
+check(year.recipe === 'year' && year.kind === 'promo' && year.duration === 20 && JSON.stringify(year.aspects) === '["16:9","1:1","9:16"]' && JSON.stringify(year.formats) === '["data"]' && /-year-reel$/.test(year.name || ''), `year: a 20 s promo in the three aspects, one format, named <product>-year-reel (${year.name}, ${year.duration} s, ${year.aspects})`);
+check(year.year?.source === YEAR_JSON && year.year?.login === 'acme' && year.year?.year === 2026 && year.year?.finished === true && JSON.stringify(year.year?.scenes) === '["calendar","counters","months","repos","closing"]', `year: the brief names the file, whose year it is and the scenes (${JSON.stringify({ ...year.year, source: undefined, data: undefined })})`);
+check(!!year.year?.data && year.year.data === join(year.work || '', 'src', 'year.json') && readFileSync(year.year.data, 'utf8') === readFileSync(YEAR_JSON, 'utf8'), `year: the year's JSON is copied beside the film, byte for byte (${year.year?.data})`);
+
 // Sara chosen in the voice step: the brief names Kokoro, her voice, her language, and no tone
 const kokoro = await wizard('tutorial-kokoro', async ({ page, idle }) => {
   await page.click('.card:has(.lbl:text-is("Tutorial"))'); await idle();
@@ -1316,12 +1361,15 @@ check((await fetch(url.origin + '/api/voice-sample?model=kokoro&speaker=leah&tex
 }
 const bad = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', name: 'Bad Name', duration: 2 }) });
 const badSays = (await bad.json()).errors || [];
-check(bad.status === 400 && badSays.length === 3 && badSays.some((e) => /^duration: 2 does not fit a promo \(6, 10, 15, 30, 0, or any whole number of seconds from 3 to 60\)$/.test(e)), `a brief that fails the schema is refused, with every reason: a length is one of its kind's, or within its range (${badSays.find((e) => /^duration/.test(e))})`);
+check(bad.status === 400 && badSays.length === 3 && badSays.some((e) => /^duration: 2 does not fit a promo \(6, 10, 15, 20, 30, 0, or any whole number of seconds from 3 to 60\)$/.test(e)), `a brief that fails the schema is refused, with every reason: a length is one of its kind's, or within its range (${badSays.find((e) => /^duration/.test(e))})`);
 for (const [kind, duration, ok] of [['promo', 61, false], ['promo', 7.5, false], ['film', 29, false], ['release', 20, false], ['film', 900, true]]) { // by range, per kind: only the last would pass, and it lacks a name
   const r = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind, name: 'Bad Name', duration, product: { name: 'Acme', url: 'https://acme.example' } }) });
   const said = (await r.json()).errors || [];
   check(r.status === 400 && said.some((e) => /^duration/.test(e)) === !ok, `a ${kind} of ${duration} s is ${ok ? 'a length it takes' : 'refused'} (${said.find((e) => /^duration/.test(e)) || 'no word on its length'})`);
 }
+const noYear = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'acme-year-reel', yearData: join(TMP, 'not-a-year.json'), yearScenes: ['calendar', 'credits'], product: { name: 'Acme', url: 'https://acme.example' } }) });
+const noYearSays = (await noYear.json()).errors || [];
+check(noYear.status === 400 && noYearSays.length === 2 && noYearSays.some((e) => /^yearData: .*not-a-year\.json: .*glancecard year/.test(e)) && noYearSays.some((e) => /^yearScenes: /.test(e)), `a Year reel's brief is refused for a file that is not a year, and for a scene there is not (${noYearSays.map((e) => e.slice(0, 60)).join(' | ')})`);
 const framed = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', name: 'acme-promo', frame: 'toaster', product: { name: 'Acme', url: 'https://acme.example' } }) });
 const framedSays = (await framed.json()).errors || [];
 check(framed.status === 400 && framedSays.length === 1 && framedSays[0] === `frame: "toaster" is not one of ${SCHEMA.frames.map((f) => f.id).join(', ')}`, `a brief whose frame the schema does not have is refused, with the frames it has (${framedSays.join('; ')})`);

@@ -88,6 +88,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { HOME, untilde, tl, MANY, prefsDir, readSettings, writeSettings, folder, folders, workRoot } from '../scripts/settings.mjs';
 import { cacheDir, findChrome, openInBrowser, userDir } from '../scripts/platform.mjs';
+import { yearData } from '../scripts/year.mjs';
 
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -713,6 +714,16 @@ function check(body) {
   b.reference = String(body.reference || '').slice(0, 500);
   b.notes = String(body.notes || '').slice(0, 4000);
   b.recipe = String(body.recipe || 'custom').slice(0, 40);
+  // a Year reel's: its scenes, and the year's JSON, read here from disk when it is named (null: I ask for it)
+  if (b.recipe === 'year') {
+    const sc = body.yearScenes ?? F.yearScenes.default, file = String(body.yearData || '').trim().slice(0, 500);
+    if (!Array.isArray(sc) || sc.length < (F.yearScenes.min || 0) || sc.some((x) => !opt('yearScenes').includes(x))) err.push(`yearScenes: ${JSON.stringify(sc)}`);
+    b.year = { source: file || null, data: null, scenes: Array.isArray(sc) ? opt('yearScenes').filter((x) => sc.includes(x)) : [] };
+    if (file) {
+      try { const d = yearData(JSON.parse(readFileSync(resolve(untilde(file)), 'utf8'))); Object.assign(b.year, { login: d.login, year: d.year, finished: d.finished, through: d.through }); }
+      catch (e) { err.push(`yearData: ${file}: ${e.code === 'ENOENT' ? 'no such file' : e instanceof SyntaxError ? 'not JSON' : e.message}`); }
+    }
+  }
   b.request = String(body.request || '').slice(0, 1000);
   return { err, brief: b };
 }
@@ -753,6 +764,11 @@ async function writeBrief(b) {
         brief.musicBeats = await beatsOf(from); // the copy is the same bytes: its measure, made already in the wizard
       }
     } catch { brief.musicBeats = null; } // not audio ffmpeg reads, or a file that went: Claude asks
+  }
+  if (b.year?.source) { // the year's JSON beside the film (src/year.json): what `node year.mjs year.json` reads
+    const dir = join(work, 'src'), file = join(dir, 'year.json');
+    mkdirSync(dir, { recursive: true }); copyFileSync(await local(resolve(untilde(b.year.source))), file);
+    brief.year = { ...b.year, data: file };
   }
   if (b.backdrop) { // the picture, as prepared: what the previews showed is what the film gets
     const src = await prepared(b.backdrop.image, 'full');

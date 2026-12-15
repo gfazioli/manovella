@@ -51,7 +51,7 @@
 
   let CTX, SCHEMA, F, FONTS = { kit: [], mac: [] }, VOICES = null, SYSLANG = null; // VOICES: this Mac's, once the server has listed them
   const S = {}; // the brief being built
-  const FIELD_KEYS = ['kind', 'duration', 'task', 'captions', 'voice', 'voiceModel', 'voiceSpeaker', 'voiceTone', 'voiceTempo', 'voiceHuman', 'voiceName', 'voiceRate', 'voiceScript', 'aspects', 'tone', 'fps', 'resolution', 'files', 'music', 'musicFile', 'musicUnder', 'musicLift', 'reference', 'notes'];
+  const FIELD_KEYS = ['kind', 'duration', 'task', 'yearData', 'yearScenes', 'captions', 'voice', 'voiceModel', 'voiceSpeaker', 'voiceTone', 'voiceTempo', 'voiceHuman', 'voiceName', 'voiceRate', 'voiceScript', 'aspects', 'tone', 'fps', 'resolution', 'files', 'music', 'musicFile', 'musicUnder', 'musicLift', 'reference', 'notes'];
   // a release and a tutorial have one format each; the other kinds choose
   const FIXED = { release: 'whatsnew', tutorial: 'tutorial' };
   /** A kind's length when none fits: its third (15 s for a promo, 3 min for a film), never "as long as its voice". */
@@ -119,6 +119,7 @@
     if (S.kind === 'release') p.push(`A release film for ${who} ${S.release?.tag || '(the latest tag)'}`);
     else if (S.kind === 'tutorial') p.push(`A tutorial of ${who}${S.task.trim() ? `: ${S.task.trim().split('\n')[0].slice(0, 90)}` : ''}, ${S.duration ? `about ${durLabel(S.duration)}` : 'as long as its story'}`);
     else if (S.kind === 'film') p.push(S.duration ? `A ${durLabel(S.duration)} film of ${who} in chapters` : `A film of ${who} in chapters, as long as its voice`);
+    else if (S.recipe === 'year') p.push(`${S.duration ? `A ${S.duration} s year reel` : 'A year reel, as long as its voice,'} for ${who}: the GitHub year in ${S.yearData.trim() ? tilde(S.yearData.trim()) : 'a year.json you ask me for'}${S.yearScenes.length < F.yearScenes.options.length ? ` (${S.yearScenes.map((v) => opt('yearScenes', v).label.toLowerCase()).join(', ')})` : ''}`);
     else p.push(S.duration ? `A ${S.duration} s promo loop of ${who}` : `A promo of ${who}, as long as its voice`);
     p.push(S.aspects.join(' plus '));
     if (!FIXED[S.kind]) p.push(S.formats.length ? S.formats.map((f) => fmt(f).label.toLowerCase()).join(', then ') : 'three storyboards on formats of your pick');
@@ -493,6 +494,16 @@
    *  once one is picked, the look. They used to play in the templates' stand-in violet whatever had been
    *  chosen, so a format seen after the colour and the look said nothing of the film it would make. */
   const ours = (spec) => spec && { ...spec, hash: { ...(spec.hash || {}), accent: S.accent ? S.accent.slice(1) : null, scheme: S.accent ? S.scheme : null, ...(S.look && !S.backdrop ? { look: S.look } : {}) } };
+  /** A Year reel is previewed as itself, not on the stand-in product: its template on the sample year, with the
+   *  scenes chosen, in the aspect looked at (o.aspect: another) and the look chosen (o.look: another). A picture
+   *  as the backdrop is the stage's to show. */
+  const yearly = () => S.recipe === 'year' && !S.backdrop;
+  const yearSpec = (o = {}) => {
+    const spec = ours({ ...recipe().preview, hash: { aspect: o.aspect || (S.aspects.includes(viewAspect) ? viewAspect : S.aspects[0]), scenes: S.yearScenes.join(','), ...(S.duration ? { duration: S.duration } : {}) } });
+    if (o.look) spec.hash.look = o.look;
+    return spec;
+  };
+  const filmSpec = (o) => (yearly() ? yearSpec(o) : stageSpec(o));
 
   // ---------------------------------------------------------------- shared bits of UI
   function card({ spec, tall, label, sub, chips = [], sel, badge, off, onclick, onhover, none, body, i }) {
@@ -671,6 +682,11 @@
     S.recipe = has(SCHEMA.recipes, b.recipe) ? b.recipe : 'custom';
     S.formats = FIXED[S.kind] ? [FIXED[S.kind]] : (Array.isArray(b.formats) ? b.formats : []).filter((f) => f !== 'whatsnew' && has(SCHEMA.formats, f)).slice(0, 3);
     S.frame = has(SCHEMA.frames, b.frame) ? b.frame : null; // a frame retired since, or a brief from before there were any: each format's own
+    if (b.year) { // a Year reel's: its file as it was named, its scenes
+      if (typeof b.year.source === 'string') S.yearData = b.year.source;
+      const sc = F.yearScenes.options.map((o) => o.value).filter((v) => (Array.isArray(b.year.scenes) ? b.year.scenes : []).includes(v));
+      if (sc.length) S.yearScenes = sc;
+    }
     const tu = b.tutorial || {}; // what a tutorial's brief says of its lesson
     if (typeof tu.task === 'string') S.task = tu.task;
     // the voice: any film's (schema 3, b.voice), or a tutorial's of before (schema 2, in b.tutorial)
@@ -736,7 +752,7 @@
   function autoName() {
     if (S.nameTouched || !S.product) return;
     const base = slug(S.product.name);
-    const tail = { teaser: 'teaser', chapters: 'film', readme: 'readme-gif', tutorial: 'tutorial' }[S.recipe]
+    const tail = { teaser: 'teaser', chapters: 'film', readme: 'readme-gif', tutorial: 'tutorial', year: 'year-reel' }[S.recipe]
       || (S.kind === 'tutorial' ? 'tutorial' : S.kind === 'release' ? `${slug((S.release?.tag || 'release').replace(/^v(?=\d)/, ''))}-whats-new` : S.kind === 'film' ? 'film' : 'promo');
     S.name = `${base}-${tail}`.replace(/-+/g, '-');
   }
@@ -1031,8 +1047,8 @@
         h('div', { class: 'grid' + (tall === 'p916' || tall === 'p45' ? ' tall' : '') }, SCHEMA.looks.filter((x) => lookFilter === 'all' || (lookFilter === 'new' ? x.new : x.tone === lookFilter)).map((x, i) => card({
           spec: stageSpec({ look: x.id, backdrop: null }), tall, label: x.id, sel: !S.backdrop && S.look === x.id, i,
           chips: [x.tone, ...(FIELD_LOOKS[x.id] ? [FIELD_LOOKS[x.id]] : []), ...(x.id === 'dots' || x.id === 'plain' ? [{ t: 'fastest', acc: true }] : []), ...(x.new ? [{ t: 'new', isNew: true }] : [])],
-          onhover: (el) => { hover(stageSpec({ look: x.id, backdrop: null }), el); describe(x); },
-          onclick: () => { S.look = x.id; S.backdrop = null; showLive(stageSpec({ look: x.id, backdrop: null })); render(); },
+          onhover: (el) => { hover(S.recipe === 'year' ? yearSpec({ look: x.id }) : stageSpec({ look: x.id, backdrop: null }), el); describe(x); },
+          onclick: () => { S.look = x.id; S.backdrop = null; showLive(filmSpec({ look: x.id, backdrop: null })); render(); },
         }))));
     };
     // The palette: a scheme derives three companions from the accent. Each choice shows the colours it makes, and the
@@ -1061,7 +1077,7 @@
       ...(S.accent ? [deckCard('palette', 'Palette', `${S.scheme} · ${SCHEME_SAYS[S.scheme]}`, palette, { swatch: () => S.accent })] : []),
     ]));
     const onPalette = FOLD.look === 'palette' && !!S.accent;
-    showLive(onPalette ? paletteSpec() : stageSpec());
+    showLive(onPalette ? paletteSpec() : filmSpec());
     if (onPalette) about('Palette', `${S.scheme[0].toUpperCase()}${S.scheme.slice(1)}: ${SCHEME_SAYS[S.scheme]}. The preview shows the stand-in product, whose chart is drawn in the accent and its first companion.`, h('p', { class: 'note' }, 'The film takes the brand’s own colours where its source has them; the scheme fills in the ones it lacks.'));
     else if (S.backdrop) about('Your picture', SCHEMA.picture.about, h('p', { class: 'note' }, `${S.backdrop.name} — the film gets the same picture, as prepared here (at most 3840 px, a JPEG).`));
     else if (l) describe(l);
@@ -1573,7 +1589,7 @@
         return h('button', {
           class: on ? 'sel' : '', 'aria-pressed': String(on),
           // an aspect is looked at by resting on it: a click adds it or drops it, and used to be the only way to see it
-          ...(k === 'aspects' ? { onmouseenter: (e) => hover(stageSpec({ aspect: o.value }), e.currentTarget), onmouseleave: (e) => unhover(e.currentTarget) } : {}),
+          ...(k === 'aspects' ? { onmouseenter: (e) => hover(filmSpec({ aspect: o.value }), e.currentTarget), onmouseleave: (e) => unhover(e.currentTarget) } : {}),
           onclick: () => {
             const was = S[k];
             TOUCHED.add(k);
@@ -1692,13 +1708,15 @@
     const m = (s) => `${Math.max(1, Math.round(s / 60))} min`;
     return `Rough render time at the cool defaults: ${per.map(m).join(' + ')} (${S.aspects.join(' + ')}), after a fast draft. Measured: about 29× the film’s length at 1080p60.`;
   }
-  const OUTPUT = [['film', 'The film', ['kind', 'duration']], ['lesson', 'The lesson', ['task']], ['picture', 'The picture', ['aspects', 'resolution', 'fps', 'files']], ['direction', 'The direction', ['tone']], ['claude', 'Reference and notes', ['reference', 'notes']]];
+  const OUTPUT = [['film', 'The film', ['kind', 'duration']], ['lesson', 'The lesson', ['task']], ['year', 'The year', ['yearData', 'yearScenes']], ['picture', 'The picture', ['aspects', 'resolution', 'fps', 'files']], ['direction', 'The direction', ['tone']], ['claude', 'Reference and notes', ['reference', 'notes']]];
   /** The first line of something typed, in quotes, cut at n characters; '' for nothing. */
   const quoted = (v, n = 42) => { const t = String(v || '').trim().split('\n')[0]; return t ? `“${t.length > n ? `${t.slice(0, n - 1)}…` : t}”` : ''; };
   /** A field's value in a few words, for a folded card's line. */
   function valueOf(k) {
     const f = F[k], v = S[k];
     if (k === 'duration') return lengthLabel(S.kind, v);
+    if (k === 'yearData') return v.trim() ? tilde(v.trim()) : 'No file yet';
+    if (k === 'yearScenes' && v.length === f.options.length) return 'Every scene';
     if (f.type === 'multi') return v.map((x) => opt(k, x)?.label || x).join(' + ') || 'none';
     if (f.type === 'enum') return opt(k, v)?.label ?? String(v);
     return quoted(v);
@@ -1712,8 +1730,8 @@
       const ks = keys.filter(shown);
       return ks.length ? [deckCard(id, title, id === 'claude' ? claudeSays : () => ks.map(valueOf).filter(Boolean).join(' · ') || EMPTY[id] || 'Nothing yet', (b) => b.append(...ks.map(control).filter(Boolean)))] : [];
     }), 'picture'));
-    showLive(stageSpec());
-    about('Aspect', 'Rest the pointer on an aspect to see the stand-in product laid out for it; a click adds it to the film or drops it. A second aspect is a second layout of the same film, never a crop of the first.');
+    showLive(filmSpec());
+    about('Aspect', `Rest the pointer on an aspect to see the ${yearly() ? 'reel' : 'stand-in product'} laid out for it; a click adds it to the film or drops it. A second aspect is a second layout of the same film, never a crop of the first.`);
   }
 
   // ---------------------------------------------------------------- step 10: review and create
@@ -1724,6 +1742,7 @@
       release: S.kind === 'release' ? S.release : undefined,
       formats: FIXED[S.kind] ? [FIXED[S.kind]] : S.formats, frame: S.frame,
       ...(S.kind === 'tutorial' ? { task: S.task } : {}),
+      ...(S.recipe === 'year' ? { yearData: S.yearData, yearScenes: S.yearScenes } : {}),
       // the voice: a Mac's, when the step that lists them was never opened, is the default it would have shown
       voice: S.voice, voiceName: S.voice === 'mac' ? (voiceOf(S.voiceName) ? S.voiceName : defaultVoice()) : null, voiceRate: S.voiceRate,
       voiceModel: S.voiceModel, voiceSpeaker: S.voiceSpeaker, voiceTone: S.voiceTone, voiceTempo: S.voiceTempo, voiceHuman: S.voiceHuman, voiceScript: S.voiceScript, captions: S.captions,
@@ -1762,6 +1781,7 @@
       ['Motion blur', `${shutterOpt(M.shutter).label} (${M.shutter}° shutter)`, 'motion', 'pace'],
       ['Length', FIXED[S.kind] || !S.duration ? lengthLabel(S.kind, S.duration) : lengthWords(S.kind, S.duration), 'output', 'film'],
       ...(S.kind === 'tutorial' ? [['Lesson', S.task.trim() ? S.task.trim().split('\n')[0] : 'not said: Claude asks what it teaches', 'output', 'lesson']] : []),
+      ...(S.recipe === 'year' ? [['Year', `${S.yearData.trim() ? tilde(S.yearData.trim()) : 'no file yet: Claude asks for it'} · ${S.yearScenes.length === F.yearScenes.options.length ? 'every scene' : S.yearScenes.map((v) => opt('yearScenes', v).label.toLowerCase()).join(', ')}`, 'output', 'year']] : []),
       ['Music', musicReview(), 'music'],
       ['Voice', S.voice === 'model' ? voiceName(true) : S.voice === 'mac' ? `${voiceName()}${voiceOf(S.voiceName)?.quality ? ` ${voiceOf(S.voiceName).quality}` : ''}` : opt('voice', S.voice).label, 'voice', 'who'],
       ...(S.voice === 'model' || S.voice === 'mac' ? [['Reading', (S.voice === 'mac' ? macReading() : reading()).join(', ').toLowerCase(), 'voice', 'reading']] : []),
@@ -1790,7 +1810,7 @@
     if (S.music === 'generate') pane.append(h('div', { class: 'warn' }, 'The music is a new track: Claude waits for the one Gemini makes from the prompt, saved in your music library.'));
     if (S.voice === 'model' && KIT && !KIT.python) pane.append(h('div', { class: 'warn' }, 'The voice model is not set up on this Mac: Claude sets it up before the first line (a 600 MB Python, then about 3 GB a model).'));
     if (errors.length) pane.append(h('div', { class: 'errors' }, errors.map((e) => h('div', null, e))));
-    showLive(stageSpec());
+    showLive(filmSpec());
     about('Ready', request());
   }
   async function create() {
