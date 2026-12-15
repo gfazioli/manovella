@@ -21,7 +21,7 @@ by the third. **The format is the first decision and the one to vary.**
 | Devices in 3D | the surfaces as objects: a cover-flow, a turntable, on a glossy floor | cross-platform, "works everywhere" | `reel.html` devices (WebGL), `PARTS.laptop`, `PARTS.desktop`, `PARTS.phone`, `PARTS.tablet` |
 | Product in 3D | a physical product as a model: it turns, the camera orbits it, a part of it moves | hardware, packaging, a hero object (§5b: never the UI as a model) | `space.html`, `space.js` |
 | Zoom-through | each scene is inside a detail of the last: the camera dives through a letter, an icon, a row | nested products, a story of depth | the `iris` portal (`r0`, `zoom`) |
-| Data story | a number that grows, a chart that draws itself, a line that extends: the measurement is the hero | monitoring, analytics, a quota | `promo.html` tracks, `TN`, `PARTS.ring` |
+| Data story | a number that grows, a chart that draws itself, a line that extends: the measurement is the hero | monitoring, analytics, a quota, a GitHub year | `promo.html` tracks, `TN`, `PARTS.ring`; a year: `year.html` (`references/year.md`) |
 | Before / after | the same task twice, the old way and the new, split or wiped | a speed-up, a redesign | `split`, `wipe` transitions |
 | Tutorial | one real task end to end: keycaps, clicks, captions | onboarding, docs, a long film | `PARTS.keycap`, captions, chapters |
 | What's new | one release's delta, shown changing in place | a release | the release-film skill |

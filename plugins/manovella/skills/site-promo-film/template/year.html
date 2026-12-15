@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Year reel</title>
+<style>
+html,body{margin:0;background:#0B0C12;overflow:hidden}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="film.js"></script><!-- the stage, springs, the timeline and its cuts -->
+<script src="fx.js"></script><!-- the look: backdrop, light, grain -->
+<script src="type.js"></script><!-- the headlines -->
+<script src="year-data.js"></script><!-- window.YEAR: node year.mjs <year.json> --out year-data.js -->
+<script>
+'use strict';
+/*
+ * Year reel: a GitHub year as a film, on the Data story format. The numbers are window.YEAR's
+ * (year-data.js, which scripts/year.mjs writes from the JSON `npx glancecard year <login> --json`
+ * prints): the page reads that file from disk and nothing else, no token and no network call.
+ *
+ * Six scenes on a timeline, each optional (SETUP.scenes), sharing the film's length by weight:
+ *   calendar    the year's days filling one by one, the contributions counting with them
+ *   counters    contributions, commits, pull requests, releases, stars earned
+ *   months      month by month, the busiest one named
+ *   repos       the repositories that took the most commits, and their languages
+ *   highlights  the longest streak, the busiest day, the days with a contribution
+ *   closing     the card: the login, the year, the whole calendar. It is the loop point: the film
+ *               opens on the same card at rest, so its last frame is its first. Without it the
+ *               film starts on its first scene and is not a loop (PROMO_META.loop = false)
+ * A scene the data has nothing for (no repository, no day with a contribution) is left out.
+ * A year still running (YEAR.finished false) says "so far": its days to come stay outlined, its
+ * months to come dashed, and the card says the day it was counted through.
+ *
+ * One page, three layouts (never a crop): SETUP.aspect, or `#aspect=` in the URL, so each cut is
+ * `PAGE='year.html#aspect=9:16' node render.mjs …`. Every frame is a pure function of t.
+ */
+const HASH = new URLSearchParams(location.hash.slice(1));
+const list = (v) => v.split(',').map((s) => s.trim()).filter(Boolean);
+// The film's own choices, from the brief. A hash names another (`#aspect=1:1&look=aurora&scenes=calendar,closing`):
+// how the Studio previews it and how one page renders its three cuts; the film's own values live here.
+const SETUP = {
+  aspect: HASH.get('aspect') || '16:9', // '16:9' | '1:1' | '9:16'
+  short: 1080,                           // pixels on the short side: the brief's resolution
+  fps: 60,
+  duration: Number(HASH.get('duration')) || 20, // seconds; 15 to 30 reads well
+  scenes: HASH.get('scenes') ? list(HASH.get('scenes')) : ['calendar', 'counters', 'months', 'repos', 'highlights', 'closing'],
+  look: HASH.get('look') || 'night',     // any preset of fx.js
+  cut: { kind: HASH.get('cut') || 'push', dur: 0.6, from: 'right' }, // any transition of film.js, into every scene ('cut': none)
+  headline: HASH.get('style') || 'rise', // any style of type.js that takes a plain line
+};
+const DISPLAY = 'system-ui', BODY = 'system-ui'; // the brief's type: its families, by name
+const FACES = []; // the kit's faces to load before frame 0: [['Fraunces', faces, 'fonts/'], …] (TYPE.load, from brief.type)
+// Every word the film writes that is not the data's: translate or reword here.
+const COPY = {
+  sep: ',', // between thousands
+  months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  review: 'Year in review', running: 'The year so far', through: (d) => `through ${d}`, soFar: 'so far',
+  calendar: (y) => `${y}, day by day`, contributions: 'contributions', inYear: (y, done) => (done ? `contributions in ${y}` : `contributions in ${y}, so far`),
+  counters: 'The year in numbers', commits: 'commits', prs: 'pull requests', releases: 'releases', stars: 'stars earned', issues: 'issues opened',
+  monthsTitle: 'Month by month', busiestMonth: 'Busiest month',
+  repos: 'Where the commits went', languages: 'Languages, by commits',
+  highlights: 'Highlights', streak: 'Longest streak', streakUnit: (n) => (n === 1 ? 'day' : 'days in a row'),
+  busiestDay: 'Busiest day', busiestUnit: (n) => (n === 1 ? 'contribution' : 'contributions'),
+  active: 'Active days', activeUnit: (n) => `of ${n} days`, activeNote: 'with a contribution',
+};
+
+const Y = window.YEAR;
+if (!Y) throw new Error('year-data.js is missing: node year.mjs <year.json> --out year-data.js');
+const FRAME = {
+  '16:9': { w: 1920, h: 1080, box: { x: 130, y: 96, w: 1660, h: 888 }, wide: true },
+  '1:1': { w: 1080, h: 1080, box: { x: 84, y: 84, w: 912, h: 912 } },
+  // the box is what Reels and Shorts leave clear of their own interface (scripts/layoutcheck.mjs has the bands)
+  '9:16': { w: 1080, h: 1920, box: { x: 84, y: 300, w: 912, h: 950 }, tall: true },
+}[SETUP.aspect];
+if (!FRAME) throw new Error(`no aspect '${SETUP.aspect}' (16:9, 1:1, 9:16)`);
+const K = SETUP.short / 1080, FW = FRAME.w, FH = FRAME.h, B = FRAME.box, WIDE = !!FRAME.wide;
+const META = { width: Math.round(FW * K), height: Math.round(FH * K), fps: SETUP.fps, duration: SETUP.duration };
+window.PROMO_META = META;
+const W = META.width, H = META.height, DUR = META.duration;
+const cv = document.getElementById('c');
+cv.width = W; cv.height = H;
+const mainCtx = cv.getContext('2d');
+const STAGE = FILM.stage(mainCtx); // subpixel jitter per subframe, 'high' smoothing
+let ctx = mainCtx, OPTS = {};
+const { spr, track, ease5, settle } = FILM;
+
+// ---------------------------------------------------------------- math, colour
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const smooth = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const rgba = (c, a = 1) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
+const mixc = (a, b, p) => [lerp(a[0], b[0], p), lerp(a[1], b[1], p), lerp(a[2], b[2], p)];
+const C = { // replace with the brand's tokens; the languages keep the colours the data gives them
+  canvas: hex('#F6F4EF'), ink: hex('#1A1C24'), dim: hex('#6B6F7B'), accent: hex('#5B5BF7'), a: hex('#2FBFA8'), b: hex('#E8833A'),
+};
+FX.previewAccent(C, HASH); // a preview's colour (the Studio's #accent=); a film's URL has none
+const LOOK = FX.look({ preset: SETUP.look, palette: C }, { W, H, fps: META.fps, duration: DUR, track, spr });
+const ink = (a = 1) => rgba(LOOK.ink, a), dim = (a = 1) => rgba(LOOK.dim, a);
+const lum = (c) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+
+// ---------------------------------------------------------------- drawing helpers (design units: 1080 on the short side)
+/** The frame's own transform, with a slow push-in about its centre: z 1 is the frame as laid out. */
+const frame = (z = 1) => ctx.setTransform(K * z, 0, 0, K * z, (K * FW / 2) * (1 - z), (K * FH / 2) * (1 - z));
+const RULER = document.createElement('canvas').getContext('2d'); // a context of its own: a measure never depends on the frame being drawn
+function rr(x, y, w, h, r) { w = Math.max(0, w); h = Math.max(0, h); ctx.beginPath(); ctx.roundRect(x, y, w, h, clamp(r, 0, Math.min(w, h) / 2)); }
+function T(s, x, y, size, o = {}) {
+  const { w = 500, fam = BODY, col = ink(), align = 'left', base = 'alphabetic', ls = 0, alpha = 1 } = o;
+  if (alpha <= 0.001) return;
+  ctx.save(); ctx.globalAlpha *= clamp(alpha);
+  const m = ctx.getTransform(), k = Math.hypot(m.a, m.b), px = size * k;
+  if (px > 150 && px < 270) bigText(s, x, y, `${w} ${size}px ${fam}`, col, align, base, ls, m, k);
+  else {
+    ctx.font = `${w} ${size}px ${fam}`; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = base;
+    ctx.letterSpacing = ls + 'px'; ctx.fillText(s, x, y);
+  }
+  ctx.restore();
+}
+// Chrome draws type of about 160 to 256 device pixels through an atlas of paths, and what comes out depends
+// on what was drawn before it: a few edge pixels, by one level, enough for `render.mjs seekcheck` to fail
+// (97 dB; measured on the counters' number, at any zoom, and not below 160 px nor from 300 px up). Type of
+// that size is drawn on a canvas the CPU rasterizes, which is the same every time, and laid on the frame
+// pixel for pixel. Whatever the resolution, some number of this film is that size.
+const SLOW = document.createElement('canvas'), slow = SLOW.getContext('2d', { willReadFrequently: true });
+function bigText(s, x, y, font, col, align, base, ls, m, k) {
+  RULER.font = font; RULER.letterSpacing = ls + 'px'; RULER.textAlign = align; RULER.textBaseline = base;
+  const b = RULER.measureText(s), J = ctx.jitter || [0, 0], pad = 3;
+  const ox = m.a * x + m.c * y + m.e + J[0], oy = m.b * x + m.d * y + m.f + J[1];
+  const x0 = Math.floor(ox - b.actualBoundingBoxLeft * k) - pad, y0 = Math.floor(oy - b.actualBoundingBoxAscent * k) - pad;
+  const w = Math.ceil(ox + b.actualBoundingBoxRight * k) + pad - x0, h = Math.ceil(oy + b.actualBoundingBoxDescent * k) + pad - y0;
+  if (w < 1 || h < 1) return;
+  if (SLOW.width < w || SLOW.height < h) { SLOW.width = Math.max(SLOW.width, w); SLOW.height = Math.max(SLOW.height, h); }
+  slow.setTransform(1, 0, 0, 1, 0, 0); slow.clearRect(0, 0, w, h);
+  slow.setTransform(m.a, m.b, m.c, m.d, ox - x0, oy - y0);
+  slow.font = font; slow.fillStyle = col; slow.textAlign = align; slow.textBaseline = base; slow.letterSpacing = ls + 'px';
+  slow.fillText(s, 0, 0);
+  (ctx.rawSetTransform || ctx.setTransform).call(ctx, 1, 0, 0, 1, 0, 0);
+  ctx.drawImage(SLOW, 0, 0, w, h, x0, y0, w, h);
+}
+const MWC = new Map();
+function MW(s, size, w = 500, fam = BODY, ls = 0) {
+  const key = `${s}|${size}|${w}|${fam}|${ls}`;
+  if (!MWC.has(key)) { if (MWC.size > 6000) MWC.clear(); RULER.font = `${w} ${size}px ${fam}`; RULER.letterSpacing = ls + 'px'; MWC.set(key, RULER.measureText(s).width); }
+  return MWC.get(key);
+}
+/** Width of a string set with tabular figures, as TN draws it. */
+const TW = (s, size, w, fam) => [...s].reduce((a, ch) => a + MW(/[0-9]/.test(ch) ? '0' : ch, size, w, fam), 0);
+/** Tabular figures: canvas has no font-variant-numeric, so every digit gets the same cell and a counter holds still. */
+function TN(s, x, y, size, o = {}) {
+  const { w = 700, fam = DISPLAY, align = 'left' } = o;
+  const dw = MW('0', size, w, fam);
+  let cx = align === 'right' ? x - TW(s, size, w, fam) : align === 'center' ? x - TW(s, size, w, fam) / 2 : x;
+  for (const ch of s) {
+    const digit = /[0-9]/.test(ch), cw = MW(ch, size, w, fam);
+    T(ch, cx + (digit ? (dw - cw) / 2 : 0), y, size, { ...o, w, fam, align: 'left' });
+    cx += digit ? dw : cw;
+  }
+}
+/** The size a number is set at so that it fits a width: its own, or smaller for a year with more digits. */
+const sized = (s, size, max, w = 700, fam = DISPLAY) => { const tw = TW(s, size, w, fam); return tw <= max ? size : Math.floor((size * max) / tw); };
+/** A string cut to a width, with an ellipsis. */
+function fit(s, max, size, w, fam = BODY) {
+  if (MW(s, size, w, fam) <= max) return s;
+  let n = s.length;
+  while (n > 1 && MW(s.slice(0, n) + '…', size, w, fam) > max) n--;
+  return s.slice(0, n) + '…';
+}
+/** An arrival: alpha and a short rise, at rest exactly once its spring is. */
+function arrive(lt, t0, fn, { f = 2.2, z = 0.9, dy = 18 } = {}) {
+  const p = spr(lt, t0, f, z);
+  if (p <= 0.001) return;
+  ctx.save(); ctx.globalAlpha *= clamp(p * 1.5); ctx.translate(0, (1 - p) * dy); fn(p); ctx.restore();
+}
+/** The surface the data sits on, so it reads on any look: a scrim on a dark one, a sheet on a light one. */
+function plate(x, y, w, h, r = 28) {
+  const dark = LOOK.tone === 'dark';
+  rr(x, y, w, h, r);
+  ctx.fillStyle = dark ? 'rgba(8,9,14,0.42)' : 'rgba(255,255,255,0.62)'; ctx.fill();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = dark ? 'rgba(255,255,255,0.10)' : 'rgba(20,22,40,0.07)'; ctx.stroke();
+}
+const fmtN = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, COPY.sep);
+
+// ---------------------------------------------------------------- the year, as days
+const N = Y.elapsed, DAYS = Y.yearDays;
+const MONTH_START = Array.from({ length: 13 }, (_, m) => Math.round((Date.UTC(Y.year, m, 1) - Date.UTC(Y.year, 0, 1)) / 864e5));
+const monthOf = (i) => { let m = 11; while (m > 0 && i < MONTH_START[m]) m--; return m; };
+const dayIndex = (day) => Math.round((Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) - Date.UTC(Y.year, 0, 1)) / 864e5);
+const shortMonth = (m) => COPY.months[m].slice(0, 3);
+const dateOf = (i) => { const m = monthOf(i); return `${shortMonth(m)} ${i - MONTH_START[m] + 1}`; };
+const CUM = [0];
+Y.counts.forEach((c, i) => CUM.push(CUM[i] + c));
+const LEVEL_A = [0, 0.32, 0.54, 0.77, 1];
+/** One day of the calendar: a slot, then its level once the fill has reached it (front: a day index, null for all). */
+function cell(x, y, s, r, i, front) {
+  if (i >= N) { // a day to come: an outline
+    rr(x + 0.75, y + 0.75, s - 1.5, s - 1.5, r); ctx.lineWidth = 1.5; ctx.strokeStyle = ink(0.16); ctx.stroke();
+    return;
+  }
+  rr(x, y, s, s, r); ctx.fillStyle = ink(0.075); ctx.fill();
+  const lv = +Y.levels[i], a = front == null ? 1 : clamp((front - i) / 3);
+  if (!lv || a <= 0) return;
+  const k = 0.55 + 0.45 * smooth(a), d = (s * (1 - k)) / 2;
+  rr(x + d, y + d, s * k, s * k, r * k);
+  ctx.fillStyle = rgba(mixc(C.accent, [255, 255, 255], (1 - a) * 0.55), LEVEL_A[lv] * clamp(a * 1.6)); ctx.fill();
+}
+const COLS = Math.ceil((Y.start + DAYS) / 7);
+/** The year as the strip people know: a column a week, Sunday on top. Returns its size. */
+function strip(x, y, pitch, front, alpha = 1) {
+  const s = pitch - Math.max(3, Math.round(pitch * 0.2)), r = Math.max(2, s * 0.24);
+  ctx.save(); ctx.globalAlpha *= alpha;
+  for (let i = 0; i < DAYS; i++) cell(x + Math.floor((Y.start + i) / 7) * pitch, y + ((Y.start + i) % 7) * pitch, s, r, i, front);
+  ctx.restore();
+  return { w: (COLS - 1) * pitch + s, h: 6 * pitch + s };
+}
+/** When the fill runs within its scene: it ends two seconds before the cut, so the total is read. */
+const fillSpan = (dur) => [0.55, Math.max(0.55 + 1.2, dur - 2)];
+/** Where the fill has got to at lt: a day index that runs a little past the last one, so its cells finish arriving. */
+function fillAt(lt, dur) {
+  const [f0, f1] = fillSpan(dur), p = clamp((lt - f0) / (f1 - f0));
+  return (0.75 * p + 0.25 * ease5(p)) * (N + 4);
+}
+const countAt = (front) => { const d = clamp(front, 0, N), w = Math.floor(d); return w >= N ? Y.total : Math.round(CUM[w] + (d - w) * Y.counts[w]); };
+
+// ---------------------------------------------------------------- what every scene shares
+const EYE = WIDE ? 30 : 26, HEAD = WIDE ? 64 : 54, TOP = B.y + (WIDE ? 160 : 132);
+function header(lt, title) {
+  arrive(lt, 0.1, () => T(`@${Y.login}  ·  ${Y.year}`, B.x, B.y + EYE * 0.8, EYE, { w: 600, col: dim() }));
+  TYPE.draw(ctx, lt, { lines: [title], x: B.x, y: B.y + EYE + 16, align: 'left', valign: 'top', size: HEAD, family: DISPLAY, weight: 700, ls: -0.012, color: LOOK.ink, accent: C.accent, style: SETUP.headline, at: 0.2 });
+}
+// The backdrop is one, the film's own, under every scene. With a cut that moves or mixes the scenes (SHEER) they
+// are drawn without it and it stays still behind them: only the data travels. A cut that lays one scene over
+// the other needs each to be the whole frame, so then every scene draws the backdrop itself.
+const SHEER = ['cut', 'fade', 'dip', 'push', 'frost', 'snap', 'tiles', ...FILM.GL_TRANSITIONS].includes(SETUP.cut.kind);
+let YEAR_MARK = () => 0; // how much of the year's numeral shows behind a vertical frame's scenes at t: none behind the cards
+function backdrop(t) {
+  LOOK.backdrop(ctx, t, { x: 0, y: 0, z: 1 }, OPTS);
+  const a = FRAME.tall ? YEAR_MARK(t) : 0; // the room a vertical frame leaves under the platforms' interface
+  if (a > 0.001) { frame(); T(String(Y.year), FW / 2, 1610, 340, { fam: DISPLAY, w: 800, col: ink(0.045 * a), align: 'center', ls: -8 }); }
+}
+/** A scene's frame: its layout under a slow push-in, over the backdrop. */
+function scene(info, drift, draw) {
+  if (!SHEER) backdrop(info.t);
+  frame(1 + drift * smooth(info.lt / info.scene.dur));
+  draw(info.lt, info.scene.dur);
+}
+
+// ---------------------------------------------------------------- scene: the calendar
+function drawCalendar(lt, dur) {
+  header(lt, COPY.calendar(Y.year));
+  const front = fillAt(lt, dur), day = Math.min(N - 1, Math.max(0, Math.floor(front)));
+  let bottom;
+  arrive(lt, 0.25, () => {
+    if (WIDE) {
+      const pitch = Math.floor((B.w - 56) / COLS), sw = (COLS - 1) * pitch + pitch * 0.8, x0 = B.x + (B.w - sw) / 2, h = 36 + 40 + 7 * pitch + 30;
+      plate(B.x, TOP, B.w, h);
+      for (let m = 0; m < 12; m++) {
+        const on = monthOf(day) === m && front > 0 && front < N;
+        T(shortMonth(m), x0 + Math.floor((Y.start + MONTH_START[m] + 6) / 7) * pitch, TOP + 60, 28, { w: 600, col: on ? ink() : dim(MONTH_START[m] >= N ? 0.5 : 1) });
+      }
+      strip(x0, TOP + 36 + 40, pitch, front);
+      bottom = TOP + h;
+    } else {
+      const h = B.h - (TOP - B.y) - 176, bh = (h - 48 - 36) / 3, pitch = Math.floor(Math.min((bh - 34) / 6, (B.w - 56 - 90) / 28));
+      const s = pitch - Math.max(3, Math.round(pitch * 0.2)), r = s * 0.24, bw = 6 * pitch + s, gx = (B.w - 56 - 4 * bw) / 3, gy = (h - 48 - 3 * (34 + 5 * pitch + s)) / 2;
+      plate(B.x, TOP, B.w, h);
+      for (let m = 0; m < 12; m++) {
+        const bx = B.x + 28 + (m % 4) * (bw + gx), by = TOP + 24 + Math.floor(m / 4) * (34 + 5 * pitch + s + gy), fw = (Y.start + MONTH_START[m]) % 7;
+        const on = monthOf(day) === m && front > 0 && front < N;
+        T(shortMonth(m), bx, by + 22, 25, { w: 600, col: on ? ink() : dim(MONTH_START[m] >= N ? 0.5 : 1) });
+        for (let i = MONTH_START[m]; i < MONTH_START[m + 1]; i++) { const q = fw + i - MONTH_START[m]; cell(bx + (q % 7) * pitch, by + 34 + Math.floor(q / 7) * pitch, s, r, i, front); }
+      }
+      bottom = TOP + h;
+    }
+  });
+  if (bottom === undefined) return;
+  const big = WIDE ? 210 : 118, by = WIDE ? B.y + B.h - 84 : bottom + 112, lab = WIDE ? 42 : 32;
+  arrive(lt, 0.4, () => {
+    TN(fmtN(countAt(front)), B.x, by, sized(fmtN(Y.total), big, B.w - (WIDE ? 500 : 250)), { col: ink() });
+    T(COPY.inYear(Y.year, Y.finished), B.x + 4, by + (WIDE ? 68 : 48), lab, { w: 500, col: dim() });
+    const done = front >= N;
+    T(dateOf(day), B.x + B.w, by, WIDE ? 92 : 52, { w: 600, fam: DISPLAY, col: done ? ink() : dim(), align: 'right' });
+  });
+}
+
+// ---------------------------------------------------------------- scene: the counters
+function drawCounters(lt) {
+  header(lt, COPY.counters);
+  const tiles = [[Y.commits, COPY.commits], [Y.prs, COPY.prs], [Y.releases.count, COPY.releases], Y.stars == null ? [Y.issues, COPY.issues] : [Y.stars, COPY.stars]];
+  const up = (v, t0) => fmtN(v * spr(lt, t0, 1.7, 1)); // critically damped: it counts up and stops exactly on the number
+  const big = WIDE ? 230 : 164, hy = WIDE ? TOP + 330 : TOP + 150, lab = WIDE ? 44 : 34;
+  arrive(lt, 0.3, () => {
+    TN(up(Y.total, 0.35), B.x - (WIDE ? 6 : 4), hy, sized(fmtN(Y.total), big, WIDE ? 820 : B.w), { col: ink() });
+    rr(B.x + 2, hy + (WIDE ? 36 : 26), WIDE ? 84 : 64, 8, 4); ctx.fillStyle = rgba(C.accent); ctx.fill();
+    T(Y.finished ? COPY.contributions : `${COPY.contributions}, ${COPY.soFar}`, B.x + 2, hy + (WIDE ? 104 : 78), lab, { w: 500, col: dim() });
+  });
+  const gx = WIDE ? B.x + 880 : B.x, gy = WIDE ? TOP + 40 : hy + 112, gap = WIDE ? 28 : 22;
+  const tw = ((WIDE ? B.w - 880 : B.w) - gap) / 2, th = WIDE ? 270 : (B.y + B.h - gy - gap) / 2;
+  tiles.forEach(([v, label], i) => arrive(lt, 0.5 + i * 0.09, () => {
+    const x = gx + (i % 2) * (tw + gap), y = gy + Math.floor(i / 2) * (th + gap), num = WIDE ? 104 : 80;
+    plate(x, y, tw, th, 26);
+    TN(up(v, 0.6 + i * 0.09), x + 34, y + th / 2 + num * 0.2, sized(fmtN(v), num, tw - 68), { col: ink() });
+    T(label, x + 36, y + th / 2 + num * 0.2 + (WIDE ? 56 : 46), WIDE ? 34 : 27, { w: 500, col: dim() });
+  }));
+}
+
+// ---------------------------------------------------------------- scene: month by month
+function drawMonths(lt) {
+  header(lt, COPY.monthsTitle);
+  const h = B.y + B.h - TOP, most = Math.max(1, ...Y.months.map((m) => m.count)), top = Y.busiestMonth;
+  arrive(lt, 0.25, () => {
+    plate(B.x, TOP, B.w, h);
+    const pad = WIDE ? 48 : 26, slot = (B.w - 2 * pad) / 12, bw = WIDE ? 78 : 42, base = TOP + h - (WIDE ? 84 : 72), maxH = h - (WIDE ? 290 : 250);
+    if (top) arrive(lt, 1.15, () => {
+      T(COPY.busiestMonth, B.x + pad, TOP + (WIDE ? 70 : 58), WIDE ? 30 : 26, { w: 500, col: dim() });
+      T(COPY.months[top.month], B.x + pad, TOP + (WIDE ? 128 : 106), WIDE ? 50 : 40, { w: 700, fam: DISPLAY, col: ink() });
+      TN(fmtN(top.count), B.x + B.w - pad, TOP + (WIDE ? 128 : 106), WIDE ? 50 : 40, { col: ink(), align: 'right' });
+    });
+    Y.months.forEach((m, i) => {
+      const cx = B.x + pad + slot * (i + 0.5), best = top && top.month === i;
+      T(WIDE ? shortMonth(i) : COPY.months[i][0], cx, base + (WIDE ? 48 : 42), WIDE ? 30 : 26, { w: best ? 700 : 500, col: best ? ink() : dim(m.future ? 0.5 : 1), align: 'center' });
+      if (m.future) { // a month to come: a dashed slot, no bar
+        ctx.save(); ctx.setLineDash([7, 7]); rr(cx - bw / 2 + 1, base - 56, bw - 2, 56, 10); ctx.lineWidth = 1.5; ctx.strokeStyle = ink(0.2); ctx.stroke(); ctx.restore();
+        return;
+      }
+      const bh = Math.max(6, maxH * (m.count / most)) * spr(lt, 0.4 + i * 0.05, 1.5, 0.88);
+      rr(cx - bw / 2, base - bh, bw, bh, Math.min(12, bw / 4));
+      ctx.fillStyle = rgba(C.accent, best ? 1 : 0.5); ctx.fill();
+    });
+  });
+}
+
+// ---------------------------------------------------------------- scene: the repositories and their languages
+function drawRepos(lt) {
+  header(lt, COPY.repos);
+  const repos = Y.repos.slice(0, WIDE ? 6 : 5), most = Math.max(1, ...repos.map((r) => r.commits));
+  const langs = Y.languages, sum = Math.max(1, langs.reduce((s, l) => s + l.count, 0)), pct = (l) => `${Math.max(1, Math.round((l.count / sum) * 100))}%`;
+  const h = B.y + B.h - TOP;
+  const lw = WIDE ? 1010 : B.w, rowsH = WIDE ? h : langs.length ? h - 234 : Math.min(h, 40 + repos.length * 110), row = (rowsH - 40) / Math.max(repos.length, 5), size = WIDE ? 36 : 31;
+  arrive(lt, 0.25, () => plate(B.x, TOP, lw, rowsH));
+  repos.forEach((r, i) => arrive(lt, 0.4 + i * 0.07, () => {
+    const x = B.x + 36, y = TOP + 20 + i * row + row / 2, right = B.x + lw - 36, col = hex(r.color), num = fmtN(r.commits);
+    ctx.beginPath(); ctx.arc(x + 9, y - 14, 9, 0, Math.PI * 2); ctx.fillStyle = rgba(col); ctx.fill();
+    T(fit(r.label, right - x - 34 - TW(num, size, 700, DISPLAY) - 30, size, 600), x + 34, y - 3, size, { w: 600, col: ink() });
+    TN(num, right, y - 3, size, { col: ink(), align: 'right' });
+    rr(x, y + 16, right - x, 10, 5); ctx.fillStyle = ink(0.1); ctx.fill();
+    rr(x, y + 16, Math.max(10, (right - x) * (r.commits / most) * spr(lt, 0.5 + i * 0.07, 1.4, 0.9)), 10, 5); ctx.fillStyle = rgba(col); ctx.fill();
+  }));
+  if (!langs.length) return;
+  if (WIDE) {
+    const x = B.x + lw + 28, w = B.w - lw - 28, lrow = (h - 120) / Math.max(langs.length, 5);
+    arrive(lt, 0.35, () => { plate(x, TOP, w, h); T(COPY.languages, x + 36, TOP + 62, 30, { w: 500, col: dim() }); });
+    langs.forEach((l, i) => arrive(lt, 0.6 + i * 0.07, () => {
+      const y = TOP + 100 + i * lrow + lrow / 2, right = x + w - 36;
+      T(fit(l.name, w - 200, 34, 600), x + 36, y - 3, 34, { w: 600, col: ink() });
+      TN(pct(l), right, y - 3, 34, { col: ink(), align: 'right' });
+      rr(x + 36, y + 16, right - x - 36, 10, 5); ctx.fillStyle = ink(0.1); ctx.fill();
+      rr(x + 36, y + 16, Math.max(10, (right - x - 36) * (l.count / sum) * spr(lt, 0.7 + i * 0.07, 1.4, 0.9)), 10, 5); ctx.fillStyle = rgba(hex(l.color)); ctx.fill();
+    }));
+  } else {
+    const y = TOP + rowsH + 22, hh = B.y + B.h - y;
+    arrive(lt, 0.7, () => {
+      plate(B.x, y, B.w, hh);
+      T(COPY.languages, B.x + 36, y + 48, 26, { w: 500, col: dim() });
+      const x0 = B.x + 36, bw = B.w - 72, grow = spr(lt, 0.85, 1.3, 0.92);
+      ctx.save(); rr(x0, y + 68, bw, 22, 11); ctx.clip();
+      let x = x0;
+      for (const l of langs) { const w = bw * (l.count / sum); ctx.fillStyle = rgba(hex(l.color)); ctx.fillRect(x, y + 68, w * grow + 0.5, 22); x += w * grow; }
+      ctx.restore();
+      langs.slice(0, 6).forEach((l, i) => { // the legend: three a row
+        const lx = x0 + (i % 3) * (bw / 3), ly = y + 128 + Math.floor(i / 3) * 40;
+        ctx.beginPath(); ctx.arc(lx + 8, ly - 9, 8, 0, Math.PI * 2); ctx.fillStyle = rgba(hex(l.color)); ctx.fill();
+        T(fit(l.name, bw / 3 - 122, 25, 600), lx + 26, ly, 25, { w: 600, col: ink() });
+        T(pct(l), lx + bw / 3 - 22, ly, 25, { w: 500, col: dim(), align: 'right' });
+      });
+    });
+  }
+}
+
+// ---------------------------------------------------------------- scene: the highlights
+function highlights() {
+  const out = [];
+  if (Y.longest) out.push({ label: COPY.streak, n: Y.longest.days, unit: COPY.streakUnit(Y.longest.days), note: Y.longest.days > 1 ? `${dateOf(dayIndex(Y.longest.from))} – ${dateOf(dayIndex(Y.longest.to))}` : dateOf(dayIndex(Y.longest.to)) });
+  if (Y.busiestDay) { const i = dayIndex(Y.busiestDay.day); out.push({ label: COPY.busiestDay, n: Y.busiestDay.count, unit: COPY.busiestUnit(Y.busiestDay.count), note: `${COPY.weekdays[(Y.start + i) % 7]}, ${dateOf(i)}` }); }
+  if (Y.activeDays) out.push({ label: COPY.active, n: Y.activeDays, unit: COPY.activeUnit(N), note: COPY.activeNote });
+  return out;
+}
+function drawHighlights(lt) {
+  header(lt, COPY.highlights);
+  const items = highlights(), n = items.length, gap = WIDE ? 28 : 22, h = B.y + B.h - TOP;
+  items.forEach((it, i) => arrive(lt, 0.3 + i * 0.12, () => {
+    const num = fmtN(it.n * spr(lt, 0.45 + i * 0.12, 1.7, 1));
+    if (WIDE) {
+      const w = (B.w - 2 * gap) / 3, x = B.x + i * (w + gap), ch = Math.min(h, 560), y = TOP + (h - ch) / 2 - 20;
+      plate(x, y, w, ch);
+      rr(x + 44, y + 52, 56, 8, 4); ctx.fillStyle = rgba(C.accent); ctx.fill();
+      T(it.label, x + 44, y + 124, 34, { w: 600, col: dim() });
+      TN(num, x + 38, y + 318, sized(fmtN(it.n), 170, w - 80), { col: ink() });
+      T(it.unit, x + 44, y + 394, 38, { w: 600, col: ink() });
+      T(it.note, x + 44, y + 452, 32, { w: 500, col: dim() });
+    } else {
+      const ch = (h - (n - 1) * gap) / Math.max(n, 3), y = TOP + i * (ch + gap), mid = y + ch / 2;
+      plate(B.x, y, B.w, ch);
+      TN(num, B.x + 330, mid + 44, sized(fmtN(it.n), 124, 290), { col: ink(), align: 'right' });
+      T(it.label, B.x + 372, mid - 40, 27, { w: 600, col: dim() });
+      T(it.unit, B.x + 372, mid + 6, 36, { w: 600, col: ink() });
+      T(it.note, B.x + 372, mid + 48, 27, { w: 500, col: dim() });
+    }
+  }));
+}
+
+// ---------------------------------------------------------------- scene: the card (the loop point)
+// rest: the card as it stands once everything has arrived, which is how the film opens. The closing
+// card arrives quicker in a short film, so that it is exactly at rest before the film's last frame.
+const CARD_IN = 1.5; // seconds its arrival takes at its own pace: the last start, 0.62, and its spring's settle time
+function drawCard(lt, dur, rest) {
+  const k = Math.min(1, Math.max(0.2, (dur - 0.12) / CARD_IN));
+  const P = (t0) => (rest ? 1 : spr(lt, t0 * k, 2.6 / k, 0.9));
+  const part = (t0, fn) => { const p = P(t0); if (p <= 0.001) return; ctx.save(); ctx.globalAlpha *= clamp(p * 1.5); ctx.translate(0, (1 - p) * 20); fn(); ctx.restore(); };
+  const yearS = WIDE ? 330 : 280, by = WIDE ? B.y + 400 : B.y + (FRAME.tall ? 400 : 350), login = `@${Y.login}`;
+  const ls = Math.min(WIDE ? 76 : 60, Math.floor(((WIDE ? 76 : 60) * (B.w - 60)) / MW(login, WIDE ? 76 : 60, 700, DISPLAY))); // a long login is set smaller
+  part(0.1, () => T((Y.finished ? COPY.review : COPY.running).toUpperCase(), B.x + 4, by - yearS * 0.8 - (WIDE ? 20 : 14), WIDE ? 30 : 26, { w: 600, col: dim(), ls: 5 }));
+  part(0.18, () => T(String(Y.year), B.x - yearS * 0.045, by, yearS, { w: 800, fam: DISPLAY, col: ink(), ls: -yearS * 0.03 }));
+  part(0.32, () => { // the login on the brand's colour
+    const w = MW(login, ls, 700, DISPLAY) + ls * 0.9, y = by + (WIDE ? 50 : 42), h = ls * 1.5;
+    rr(B.x, y, w, h, h / 2); ctx.fillStyle = rgba(C.accent); ctx.fill();
+    T(login, B.x + ls * 0.45, y + h / 2 + ls * 0.34, ls, { w: 700, fam: DISPLAY, col: lum(C.accent) > 0.6 ? '#101218' : '#fff' });
+  });
+  const line = [Y.name && Y.name.toLowerCase() !== Y.login.toLowerCase() ? Y.name : null, Y.finished ? null : COPY.through(dateOf(N - 1))].filter(Boolean).join('  ·  ') || `github.com/${Y.login}`;
+  const pitch = Math.floor(B.w / COLS), sy = B.y + B.h - (6 * pitch + pitch * 0.8) - (WIDE ? 0 : 62), txt = `${fmtN(Y.total)} ${COPY.inYear(Y.year, Y.finished)}`;
+  const ly = WIDE ? sy - 44 : by + 42 + ls * 1.5 + 54, lsz = WIDE ? 34 : 29;
+  part(0.44, () => T(fit(line, WIDE ? B.w / 2 - 30 : B.w, lsz, 500), B.x + 4, ly, lsz, { w: 500, col: dim() }));
+  part(0.62, () => {
+    const s = strip(B.x + (B.w - ((COLS - 1) * pitch + pitch * 0.8)) / 2, sy, pitch, null);
+    if (WIDE) T(fit(txt, B.w / 2 - 30, 34, 500), B.x + B.w - 4, ly, 34, { w: 500, col: dim(), align: 'right' });
+    else T(fit(txt, B.w, 28, 500), B.x + 2, sy + s.h + 46, 28, { w: 500, col: dim() });
+  });
+}
+
+// ---------------------------------------------------------------- the timeline
+const SCENES = {
+  calendar: { weight: 5, chapter: COPY.calendar(Y.year), draw: drawCalendar, has: true },
+  counters: { weight: 3.5, chapter: COPY.counters, draw: drawCounters, has: true },
+  months: { weight: 3, chapter: COPY.monthsTitle, draw: drawMonths, has: true },
+  repos: { weight: 3.5, chapter: COPY.repos, draw: drawRepos, has: Y.repos.length > 0 },
+  highlights: { weight: 3, chapter: COPY.highlights, draw: drawHighlights, has: highlights().length > 0 },
+  closing: { weight: 2.3, chapter: COPY.review, draw: (lt, dur) => drawCard(lt, dur, false), has: true },
+};
+for (const s of SETUP.scenes) if (!SCENES[s]) throw new Error(`no scene '${s}' (${Object.keys(SCENES).join(', ')})`);
+const ON = Object.keys(SCENES).filter((s) => SETUP.scenes.includes(s) && SCENES[s].has); // always in the film's order
+if (!ON.length) throw new Error('no scene to show: SETUP.scenes names none the data has something for');
+const LOOP = ON.includes('closing');
+META.loop = LOOP;
+let TL;
+function build() {
+  const only = ON.length === 1 && LOOP; // the card alone: it stands
+  const plan = only ? [{ id: 'open', weight: 1 }] : [...(LOOP ? [{ id: 'open', weight: 1.2 }] : []), ...ON.map((id) => ({ id, weight: SCENES[id].weight }))];
+  const ov = plan.length > 1 && SETUP.cut.kind !== 'cut' ? SETUP.cut.dur : 0;
+  const unit = (DUR + (plan.length - 1) * ov) / plan.reduce((s, p) => s + p.weight, 0);
+  const scenes = plan.map((p) => {
+    const draw = p.id === 'open' ? (lt, dur) => drawCard(lt, dur, true) : SCENES[p.id].draw, card = p.id === 'open' || p.id === 'closing';
+    return { id: p.id, dur: p.weight * unit, chapter: p.id === 'open' ? null : SCENES[p.id].chapter, transparent: SHEER, draw: (g, lt, info) => scene(info, card ? 0 : 0.022, draw) };
+  });
+  TL = FILM.timeline({ W, H, scenes, trans: SETUP.cut, use: (g) => { ctx = g; }, under: SHEER ? (g, t) => backdrop(t) : null, over: (g, t) => { g.setTransform(1, 0, 0, 1, 0, 0); LOOK.finish(g, t, OPTS); } });
+  META.chapters = TL.chapters;
+  const cal = TL.scenes.find((s) => s.id === 'calendar'); // the calendar is still filling at its scene's own checkpoint: one more, filled
+  META.checkpoints = [...TL.checkpoints, ...(cal ? [{ t: +(cal.start + fillSpan(cal.dur)[1] + 0.35).toFixed(3), label: 'calendar filled' }] : [])].sort((a, b) => a.t - b.t);
+  META.thumb = META.checkpoints.find((c) => c.label === 'calendar filled')?.t ?? 0;
+  // the cards are left to be read: holds on purpose (scripts/motioncheck.mjs)
+  const first = TL.scenes[0], last = TL.scenes[TL.scenes.length - 1], cutS = Math.max(ov, 0.001);
+  YEAR_MARK = (t) => (first.id === 'open' ? smooth((t - first.end + cutS) / cutS) : 1) * (last.id === 'closing' ? 1 - smooth((t - last.start) / cutS) : 1);
+  META.holds = [];
+  if (first.id === 'open') META.holds.push({ t0: 0, t1: +(first.end - (only ? 0 : ov)).toFixed(3), label: 'the card the film opens on' });
+  if (last.id === 'closing') {
+    const k = Math.min(1, Math.max(0.2, (last.dur - 0.12) / CARD_IN)), rest = (0.62 * k + settle(2.6 / k, 0.9));
+    if (rest > last.dur) console.error(`the closing card is not at rest by the film's end (${rest.toFixed(2)} s of ${last.dur.toFixed(2)}): a longer film, or fewer scenes`);
+    META.holds.push({ t0: +(last.start + rest).toFixed(3), t1: DUR, label: 'the closing card, left to be read' });
+  }
+}
+function seek(t, opts = {}) {
+  t = LOOP ? ((t % DUR) + DUR) % DUR : clamp(t, 0, DUR - 1e-6);
+  OPTS = opts;
+  STAGE.begin(opts); // opts.jitter: this subframe's subpixel offset, from render.mjs
+  TL.draw(mainCtx, t, opts);
+}
+window.seek = seek;
+window.ready = (async () => {
+  await Promise.all(FACES.map((f) => TYPE.load(...f)));
+  await Promise.all([`800 100px ${DISPLAY}`, `700 100px ${DISPLAY}`, `600 30px ${BODY}`, `500 30px ${BODY}`].map((f) => document.fonts.load(f)));
+  build();
+  await LOOK.ready;
+  seek(0);
+  return true;
+})();
+</script>
+</body>
+</html>
