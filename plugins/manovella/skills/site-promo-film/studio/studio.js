@@ -497,11 +497,12 @@
    *  chosen, so a format seen after the colour and the look said nothing of the film it would make. */
   const ours = (spec) => spec && { ...spec, hash: { ...(spec.hash || {}), accent: S.accent ? S.accent.slice(1) : null, scheme: S.accent ? S.scheme : null, ...(S.look && !S.backdrop ? { look: S.look } : {}) } };
   /** A Year reel is previewed as itself, not on the stand-in product: its template on the sample year, with the
-   *  scenes chosen, in the aspect looked at (o.aspect: another) and the look chosen (o.look: another). A picture
-   *  as the backdrop is the stage's to show. */
+   *  scenes chosen, in the aspect looked at (o.aspect: another) and the look chosen (o.look: another), for the
+   *  whole length chosen (to: none, so the page's own, not the recipe card's 20 s). A picture as the backdrop is
+   *  the stage's to show. */
   const yearly = (o = {}) => S.recipe === 'year' && !(o.backdrop !== undefined ? o.backdrop : S.backdrop);
   const yearSpec = (o = {}) => {
-    const spec = ours({ ...recipe().preview, hash: { aspect: lookedAspect(o) || S.aspects[0], scenes: S.yearScenes.join(','), ...(S.duration ? { duration: S.duration } : {}) } });
+    const spec = ours({ ...recipe().preview, to: undefined, hash: { aspect: lookedAspect(o) || S.aspects[0], scenes: S.yearScenes.join(','), ...(S.duration ? { duration: S.duration } : {}) } });
     if (o.look) spec.hash.look = o.look;
     return spec;
   };
