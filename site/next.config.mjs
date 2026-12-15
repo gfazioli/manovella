@@ -60,6 +60,27 @@ const withMDX = createMDX({
 const isStaticExport = process.env.NEXT_PUBLIC_STATIC_EXPORT === '1';
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
+/**
+ * The repository's stars when the static export is built, so the served header already holds the
+ * count at its width (the page still asks GitHub for the live one: `lib/stars.ts`). No answer (no
+ * network, GitHub's rate limit) gives '', and the count waits for the page's own request. Asked
+ * once a build: the build's workers load this file again, and inherit the answer.
+ */
+async function starsAtBuild() {
+  try {
+    const response = await fetch('https://api.github.com/repos/gfazioli/manovella', {
+      signal: AbortSignal.timeout(5000),
+    });
+    const data = response.ok ? await response.json() : undefined;
+    return typeof data?.stargazers_count === 'number' ? String(data.stargazers_count) : '';
+  } catch {
+    return '';
+  }
+}
+if (isStaticExport) {
+  process.env.MANOVELLA_STARS_AT_BUILD ??= await starsAtBuild();
+}
+
 export default withMDX(
   withBundleAnalyzer({
     ...(isStaticExport
@@ -72,7 +93,10 @@ export default withMDX(
       : {}),
     pageExtensions: isStaticExport ? ['tsx', 'ts'] : ['tsx', 'ts', 'server.ts'],
     reactStrictMode: false,
-    env: { NEXT_PUBLIC_MANOVELLA_VERSION: version },
+    env: {
+      NEXT_PUBLIC_MANOVELLA_VERSION: version,
+      NEXT_PUBLIC_MANOVELLA_STARS: process.env.MANOVELLA_STARS_AT_BUILD ?? '',
+    },
     cleanDistDir: true,
     agentRules: false, // <-- Don't let `next dev` append its block to CLAUDE.md (since Next.js v16.3)
     experimental: {
