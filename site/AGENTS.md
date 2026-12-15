@@ -82,8 +82,9 @@ Yarn 4 runs no `pre…` script: each command names `scripts/engine.mjs` itself.
   docs: what ended the guide's flicker. The docs sidebar shows on docs pages. `home.css` and
   `footer.css` are scoped under `.home`: nothing in them may reach the docs. The home's scripts run
   in effects and undo themselves on the way out: the page is reached by client-side navigation too.
-- **The GitHub stars** (the header, the hero's Star) come from GitHub's public API in the browser,
-  once a page load (`lib/stars.ts`); without an answer the count is left out, never a zero.
+- **The GitHub stars** (the header, the hero's Star): the count at build time is in the served HTML
+  (`next.config.mjs`, the static export only), then GitHub's public API in the browser, once a page
+  load (`lib/stars.ts`); without either answer the count is left out, never a zero.
 - **Scroll reveals** (`data-reveal`: `rise` text, `morph` cards, `lift` big blocks; `data-scope`,
   `data-stagger`): the served page is at rest, a scope is armed only when measured entirely off
   screen after the first paint, every hiding rule requires `data-armed`. Poses use

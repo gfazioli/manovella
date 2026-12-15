@@ -22,13 +22,16 @@ export function formatStars(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '')}k` : String(n);
 }
 
+// The count when the static export was built (next.config.mjs), in the served HTML; '' without one
+const BUILT = process.env.NEXT_PUBLIC_MANOVELLA_STARS;
+
 /**
- * The repository's stars, from GitHub's public API in the browser, once the page has loaded:
- * undefined until then, and when the API does not answer (the count is left out, never a zero).
- * Nothing is kept in the browser.
+ * The repository's stars: the build's count from the first paint, then GitHub's public API in the
+ * browser, once the page has loaded. Undefined while neither has answered (the count is left out,
+ * never a zero). Nothing is kept in the browser.
  */
 export function useStars(): string | undefined {
-  const [stars, setStars] = useState<string>();
+  const [stars, setStars] = useState(BUILT ? formatStars(Number(BUILT)) : undefined);
   useEffect(() => {
     let current = true;
     const load = () =>
