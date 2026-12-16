@@ -1221,6 +1221,20 @@ const year = await wizard('year', async ({ page, idle, shot }) => {
   await openFold(page, 'film');
   const at30 = await clock(30), at20 = await clock(20);
   check(/ \/ 30\.0 s$/.test(at30) && / \/ 20\.0 s$/.test(at20), `year: the preview runs the length chosen, all of it (30 s: ${at30}; 20 s: ${at20})`);
+  // each scene needs its time to be read: a length under what the five left need together (13.5 s) holds Continue,
+  // and the line under Scenes says what they need and the length to choose; a length that gives it lets go again
+  const fit = () => page.$eval('#year-fit', (e) => ({ says: e.innerText.trim().replace(/\s+/g, ' '), warn: e.classList.contains('warn') }));
+  const at10 = await clock(10), held = { off: await page.$eval('#next', (b) => b.disabled), why: (await page.textContent('#why')).trim() };
+  check(/ \/ 10\.0 s$/.test(at10) && held.off && held.why === '10 s is short for these scenes: 15 s or longer, or fewer scenes', `year: a length too short for the scenes chosen holds Continue, which says why (${held.off ? 'held' : 'not held'}: ${held.why})`);
+  await openFold(page, 'year');
+  const short = await fit();
+  check(short.warn && short.says === 'These 5 scenes need 13.5 s to be read, and the film is 10 s. Make it 15 s or longer, or leave a scene out. Set the length', `year: under Scenes, what the ones chosen need and the length to choose (${short.says})`);
+  await page.waitForTimeout(600); await shot('output-short');
+  await page.click('#year-fit button'); await idle();
+  check((await deckIds(page)).split(' ').includes('film*'), `year: Set the length opens the card the length is in (${await deckIds(page)})`);
+  await clock(20); await openFold(page, 'year');
+  const fits = await fit();
+  check(!(await page.$eval('#next', (b) => b.disabled)) && !(await page.textContent('#why')).trim() && !fits.warn && fits.says === 'These 5 scenes need 13.5 s to be read: 20 s gives it.', `year: a length that gives it lets Continue go (${fits.says})`);
   // the look step and the review show the reel as well, on the look chosen
   await page.click('#steps li[data-step=look] button'); await idle();
   await page.click('.card:has(.lbl:text-is("paper"))'); await page.mouse.move(700, 40); await idle();
@@ -1275,6 +1289,19 @@ check(!!year.year?.data && year.year.data === join(year.work || '', 'src', 'year
     }
   }
   await cmp.close();
+  // the Studio's rule against the page's own plan: a set of scenes at the length the rule asks for it (each scene's
+  // seconds in the schema, summed, as whole seconds) has every title up long enough to be read, so PROMO_META.tight
+  // names none; and 6 s with every scene, which the Studio refuses, is short on the page too
+  const IDS = SCHEMA.fields.yearScenes.options.map((o) => o.value), SECS = Object.fromEntries(SCHEMA.fields.yearScenes.options.map((o) => [o.value, o.seconds]));
+  const sets = [...IDS.map((id) => [id]), ...IDS.map((id) => IDS.filter((x) => x !== id)), IDS, ['months', 'highlights'], ['calendar', 'highlights'], ['counters', 'closing']];
+  const pg = await browser.newPage({ viewport: { width: 1080, height: 1080 }, deviceScaleFactor: 1 });
+  const tight = async (set, duration, n) => { await pg.goto(`${reel}?n=${n}#aspect=1:1&duration=${duration}&scenes=${set.join(',')}`); return pg.evaluate(() => window.ready.then(() => window.PROMO_META.tight)); };
+  const off = [];
+  for (const [i, set] of sets.entries()) { const need = set.reduce((a, id) => a + SECS[id], 0), t = await tight(set, Math.max(3, Math.ceil(need)), i); if (!Array.isArray(t) || t.length) off.push(`${set.join('+')} at ${Math.ceil(need)} s: ${t}`); }
+  check(IDS.every((id) => SECS[id] > 0) && !off.length, `year: every set of scenes tried is read at the length the Studio asks for it (${sets.length} sets${off.length ? `; short: ${off.join(' | ')}` : ''})`);
+  const six = await tight(IDS, 6, 'six');
+  check(Array.isArray(six) && six.length > 0 && IDS.reduce((a, id) => a + SECS[id], 0) <= 15, `year: every scene together asks for 15 s at most, and at 6 s the page names the ones too short to be read (${six})`);
+  await pg.close();
 }
 
 // Sara chosen in the voice step: the brief names Kokoro, her voice, her language, and no tone
@@ -1421,9 +1448,15 @@ for (const [kind, duration, ok] of [['promo', 61, false], ['promo', 7.5, false],
 const noYear = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'acme-year-reel', yearData: join(TMP, 'not-a-year.json'), yearScenes: ['calendar', 'credits'], product: { name: 'Acme', url: 'https://acme.example' } }) });
 const noYearSays = (await noYear.json()).errors || [];
 check(noYear.status === 400 && noYearSays.length === 2 && noYearSays.some((e) => /^yearData: .*not-a-year\.json: .*glancecard year/.test(e)) && noYearSays.some((e) => /^yearScenes: /.test(e)), `a Year reel's brief is refused for a file that is not a year, and for a scene there is not (${noYearSays.map((e) => e.slice(0, 60)).join(' | ')})`);
-const goneYear = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'acme-year-reel', yearData: join(TMP, 'no-such-year.json'), product: { name: 'Acme', url: 'https://acme.example' } }) });
+const goneYear = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'acme-year-reel', duration: 20, yearData: join(TMP, 'no-such-year.json'), product: { name: 'Acme', url: 'https://acme.example' } }) });
 const goneYearSays = (await goneYear.json()).errors || [];
 check(goneYear.status === 400 && goneYearSays.length === 1 && /^yearData: .*no-such-year\.json: no such file$/.test(goneYearSays[0]), `a Year reel's brief is refused for a file that is not there, in words (${goneYearSays.map((e) => e.slice(0, 80)).join(' | ')})`);
+// a length the scenes chosen cannot be read in is refused in words, with the length that would do; the same scenes at
+// that length, or fewer scenes at the short one, are not (the name is a bad one, so none of the three writes a brief)
+const yearAt = async (duration, yearScenes) => (await (await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'Bad Name', duration, yearData: YEAR_JSON, ...(yearScenes ? { yearScenes } : {}), product: { name: 'Acme', url: 'https://acme.example' } }) })).json()).errors || [];
+const shortYear = (await yearAt(6)).filter((e) => /^duration/.test(e)), longYear = await yearAt(15), fewYear = await yearAt(6, ['calendar', 'closing']);
+check(shortYear.length === 1 && shortYear[0] === 'duration: 6 s is short for these scenes (calendar, counters, months, repos, highlights, closing): they need 15 s to be read. A film of 15 s or longer, or fewer scenes', `a Year reel too short for its scenes is refused in words, with the length that would do (${shortYear.join(' | ')})`);
+check(longYear.length === 1 && /^name: /.test(longYear[0]) && fewYear.length === 1 && /^name: /.test(fewYear[0]), `a Year reel is taken at the length its scenes need, and a short one with fewer scenes (15 s, every scene: ${longYear.filter((e) => !/^name/.test(e)).join(' | ') || 'no word on its length'}; 6 s, two: ${fewYear.filter((e) => !/^name/.test(e)).join(' | ') || 'no word on its length'})`);
 const framed = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', name: 'acme-promo', frame: 'toaster', product: { name: 'Acme', url: 'https://acme.example' } }) });
 const framedSays = (await framed.json()).errors || [];
 check(framed.status === 400 && framedSays.length === 1 && framedSays[0] === `frame: "toaster" is not one of ${SCHEMA.frames.map((f) => f.id).join(', ')}`, `a brief whose frame the schema does not have is refused, with the frames it has (${framedSays.join('; ')})`);

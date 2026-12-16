@@ -725,6 +725,10 @@ async function check(body) {
       try { const d = yearData(JSON.parse(readFileSync(await local(resolve(untilde(file))), 'utf8'))); Object.assign(b.year, { login: d.login, year: d.year, finished: d.finished, through: d.through }); }
       catch (e) { err.push(`yearData: ${file}: ${e.code === 'ENOENT' ? 'no such file' : e instanceof SyntaxError ? 'not JSON' : e.message}`); }
     }
+    // each scene needs its time for its title to be read (the schema's `seconds`): a film shorter than the ones
+    // chosen need together fails layoutcheck once it is built, so it is refused here. One as long as its voice has no length yet
+    const need = b.year.scenes.reduce((a, v) => a + (F.yearScenes.options.find((o) => o.value === v).seconds || 0), 0);
+    if (b.duration > 0 && b.duration < need) err.push(`duration: ${b.duration} s is short for these scenes (${b.year.scenes.join(', ')}): they need ${need} s to be read. A film of ${durs.find((d) => d >= need) || Math.ceil(need)} s or longer, or fewer scenes`);
   }
   b.request = String(body.request || '').slice(0, 1000);
   return { err, brief: b };
