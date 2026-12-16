@@ -88,7 +88,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { HOME, untilde, tl, MANY, prefsDir, readSettings, writeSettings, folder, folders, workRoot } from '../scripts/settings.mjs';
 import { cacheDir, findChrome, openInBrowser, userDir } from '../scripts/platform.mjs';
-import { readYear } from '../scripts/year.mjs';
+import { readYear, yearOf } from '../scripts/year.mjs';
 import '../template/year-plan.js'; // the Year reel's plan, the page's own: it leaves YEAR_PLAN on globalThis
 
 const run = promisify(execFile);
@@ -605,6 +605,7 @@ async function prepared(id, kind) {
 
 // ---------------------------------------------------------------- the brief
 const SLUG = /^[a-z0-9][a-z0-9.-]{0,62}$/;
+const YEAR_BYTES = new WeakMap(); // a brief's year (b.year) → its file's bytes, as check() read them
 async function check(body) {
   const err = [], F = SCHEMA.fields, b = {};
   const opt = (k) => F[k].options.map((o) => o.value);
@@ -718,14 +719,21 @@ async function check(body) {
   b.reference = String(body.reference || '').slice(0, 500);
   b.notes = String(body.notes || '').slice(0, 4000);
   b.recipe = String(body.recipe || 'custom').slice(0, 40);
+  // a recipe whose template has only some of a field's choices (a Year reel is laid out for three aspects, not 4:5)
+  const made = SCHEMA.recipes.find((r) => r.id === b.recipe);
+  for (const [k, only] of Object.entries(made?.only || {})) {
+    const no = (b[k] || []).filter((v) => !only.includes(v));
+    if (no.length) err.push(`${k}: a ${made.label} has no ${no.join(', ')} (${only.join(', ')})`);
+  }
   // a Year reel's: its scenes, and the year's JSON, read here from disk when it is named (null: I ask for it);
-  // through local(), since a file still in the cloud cannot be read by a Studio started in the background
+  // through local(), since a file still in the cloud cannot be read by a Studio started in the background. Read
+  // once: the bytes found to be a year are the ones writeBrief() puts beside the film (YEAR_BYTES)
   if (b.recipe === 'year') {
     const file = String(body.yearData || '').trim().slice(0, 500);
     b.year = { source: file || null, data: null, scenes: multi('yearScenes') || [] };
     let year = null;
     if (file) {
-      try { year = readYear(await local(resolve(untilde(file)))); Object.assign(b.year, { login: year.login, year: year.year, finished: year.finished, through: year.through }); }
+      try { const bytes = readFileSync(await local(resolve(untilde(file)))); year = yearOf(bytes); YEAR_BYTES.set(b.year, bytes); Object.assign(b.year, { login: year.login, year: year.year, finished: year.finished, through: year.through }); }
       catch (e) { err.push(`yearData: ${file}: ${e.code === 'ENOENT' ? 'no such file' : e instanceof SyntaxError ? 'not JSON' : e.message}`); }
     }
     // The length is the page's own plan's to judge (template/year-plan.js): the scenes this year shows, each with the
@@ -779,9 +787,12 @@ async function writeBrief(b) {
       }
     } catch { brief.musicBeats = null; } // not audio ffmpeg reads, or a file that went: Claude asks
   }
-  if (b.year?.source) { // the year's JSON beside the film (src/year.json): what `node year.mjs year.json` reads
+  // the year's JSON beside the film (src/year.json), what `node year.mjs year.json` reads: the bytes check() read, so
+  // the login and the year the brief says are the copy's own even when the file was written again since
+  const yearBytes = b.year && YEAR_BYTES.get(b.year);
+  if (yearBytes) {
     const dir = join(work, 'src'), file = join(dir, 'year.json');
-    mkdirSync(dir, { recursive: true }); copyFileSync(await local(resolve(untilde(b.year.source))), file);
+    mkdirSync(dir, { recursive: true }); writeFileSync(file, yearBytes);
     brief.year = { ...b.year, data: file };
   }
   if (b.backdrop) { // the picture, as prepared: what the previews showed is what the film gets
