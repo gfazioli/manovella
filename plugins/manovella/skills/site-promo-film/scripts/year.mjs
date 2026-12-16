@@ -7,7 +7,8 @@
 // is run from), the script year.html loads. A file that is not a year's model, or an --out that
 // cannot be written, exits 1 saying what is missing; a wrong command line, 2.
 //
-// It exports yearData(model) → that object (throws, saying what is missing, on anything else).
+// It exports yearData(model) → that object (throws, saying what is missing, on anything else), and readYear(file)
+// → the same from a file, in whichever encoding the shell wrote it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 
@@ -59,6 +60,19 @@ export function yearData(m) {
   };
 }
 
+/** A JSON file's text, whichever shell wrote it: Windows PowerShell 5.1's `>` writes UTF-16 with a byte order mark
+ *  (PowerShell 7 and every other shell UTF-8), and an editor may leave UTF-8's mark. UTF-16 without a mark is told by
+ *  the zero beside its first character. */
+export function textOf(bytes) {
+  if (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) return bytes.toString('utf8', 3);
+  const le = bytes[0] === 0xFF && bytes[1] === 0xFE, be = bytes[0] === 0xFE && bytes[1] === 0xFF, even = bytes.length - (bytes.length % 2);
+  if (le || (even && bytes[0] && !bytes[1])) return bytes.toString('utf16le', le ? 2 : 0, even);
+  if (be || (even && !bytes[0] && bytes[1])) return Buffer.from(bytes.subarray(be ? 2 : 0, even)).swap16().toString('utf16le');
+  return bytes.toString('utf8');
+}
+/** A year's data from its JSON file (throws a SyntaxError for a file that is not JSON, and yearData's own). */
+export const readYear = (file) => yearData(JSON.parse(textOf(readFileSync(file))));
+
 /** The line a run prints: whose year, how far it goes, its total. */
 export const summary = (d) => `@${d.login}, ${d.year}${d.finished ? '' : ` so far (through ${d.through})`}: ${d.total} contributions over ${d.counts.length} days, ${d.repos.length} repositories, ${d.languages.length} languages`;
 
@@ -67,7 +81,7 @@ if (process.argv[1] && import.meta.url.endsWith('/' + basename(process.argv[1]))
   const out = at >= 0 ? args.splice(at, 2)[1] : 'year-data.js';
   if (args.length !== 1 || !out || args[0].startsWith('--')) { console.error('usage: node year.mjs <year.json> [--out year-data.js]'); process.exit(2); }
   let data;
-  try { data = yearData(JSON.parse(readFileSync(resolve(args[0]), 'utf8'))); } catch (e) {
+  try { data = readYear(resolve(args[0])); } catch (e) {
     console.error(`error: ${args[0]}: ${e instanceof SyntaxError ? `not JSON (${e.message}): ${HOW}` : e.message}`); process.exit(1);
   }
   try { writeFileSync(resolve(out), `window.YEAR = ${JSON.stringify(data)};\n`); } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
