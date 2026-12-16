@@ -389,37 +389,43 @@
       "showIf": {
         "recipe": "year"
       },
-      "description": "They share the film’s length. The closing card is also what the film opens on, so the loop closes; without it the film is not a loop.",
+      "description": "They share the film’s length, and each needs its own time for its title to be read. The closing card is also what the film opens on, so the loop closes; without it the film is not a loop.",
       "options": [
         {
           "value": "calendar",
           "label": "Calendar",
-          "hint": "the days filling, one by one"
+          "hint": "the days filling, one by one",
+          "seconds": 3
         },
         {
           "value": "counters",
           "label": "Counters",
-          "hint": "contributions, commits, pull requests, releases, stars"
+          "hint": "contributions, commits, pull requests, releases, stars",
+          "seconds": 3
         },
         {
           "value": "months",
           "label": "Months",
-          "hint": "month by month, the busiest named"
+          "hint": "month by month, the busiest named",
+          "seconds": 2.5
         },
         {
           "value": "repos",
           "label": "Repositories",
-          "hint": "the top ones and their languages"
+          "hint": "the top ones and their languages",
+          "seconds": 3
         },
         {
           "value": "highlights",
           "label": "Highlights",
-          "hint": "longest streak, busiest day"
+          "hint": "longest streak, busiest day",
+          "seconds": 1.5
         },
         {
           "value": "closing",
           "label": "Closing card",
-          "hint": "the login and the year"
+          "hint": "the login and the year",
+          "seconds": 2
         }
       ]
     },

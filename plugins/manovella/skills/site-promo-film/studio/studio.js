@@ -512,6 +512,18 @@
   const yearFile = () => { const f = S.yearData.trim(); return f && tilde(f); };
   const scenesLabel = () => S.yearScenes.map((v) => opt('yearScenes', v).label.toLowerCase()).join(', ');
   const allScenes = () => S.yearScenes.length === F.yearScenes.options.length;
+  /** A Year reel's scenes each need their time for the title to be read (the schema's `seconds`), so a film shorter
+   *  than the ones chosen need together is one layoutcheck fails: what they need, whether the length gives it (a
+   *  film as long as its voice has none yet), the shortest length offered that does, and all of it in words. */
+  const yearNeeds = () => S.yearScenes.reduce((a, v) => a + (opt('yearScenes', v)?.seconds || 0), 0);
+  const yearFits = () => S.recipe !== 'year' || !S.duration || S.duration >= yearNeeds();
+  const yearLength = () => durLabel((F.duration.byKind[S.kind] || []).find((d) => d >= yearNeeds()) || Math.ceil(yearNeeds()));
+  const yearShort = () => `${durLabel(S.duration)} is short for these scenes: ${yearLength()} or longer, or fewer scenes`;
+  const yearSays = () => {
+    const n = S.yearScenes.length, need = `${n === 1 ? 'This scene needs' : allScenes() ? `All ${n} scenes need` : `These ${n} scenes need`} ${yearNeeds()} s to be read`;
+    if (!S.duration) return `${need}: a film as long as its voice has to last that.`;
+    return yearFits() ? `${need}: ${durLabel(S.duration)} gives it.` : `${need}, and the film is ${durLabel(S.duration)}. Make it ${yearLength()} or longer, or leave a scene out.`;
+  };
 
   // ---------------------------------------------------------------- shared bits of UI
   function card({ spec, tall, label, sub, chips = [], sel, badge, off, onclick, onhover, none, body, i }) {
@@ -1664,6 +1676,12 @@
       wrap.append(h('textarea', { placeholder: f.placeholder || '', oninput: (e) => { S[k] = e.target.value; TOUCHED.add(k); refresh(); } }, S[k] || ''));
     }
     if (f.description) wrap.append(h('div', { class: 'desc' }, f.description));
+    if (k === 'yearScenes') { // what the scenes chosen need, and the length to choose: said here, and Continue waits for it
+      const fit = h('div', { class: 'desc', id: 'year-fit', role: 'status' }), words = h('span'), to = h('button', { class: 'e', onclick: () => { FOLD.output = 'film'; render(); } }, 'Set the length');
+      const say = () => { words.textContent = `${yearSays()} `; fit.classList.toggle('warn', !yearFits()); to.style.display = yearFits() ? 'none' : ''; };
+      fit.append(words, to); say(); SAYS.push(say); // a length typed redraws nothing: refresh() says it again
+      wrap.append(fit);
+    }
     if (k === 'duration') wrap.append(h('div', { class: 'desc', id: 'len-est' }, estimate()));
     if (k === 'kind' && S.kind !== 'tutorial') wrap.append(h('div', { class: 'desc' }, `Its sound: ${S.voice === 'none' ? 'no voice' : `told by ${voiceName()}`}, ${musicName()}. `, h('button', { class: 'e', onclick: () => go(at('voice')) }, 'The voice'), ' · ', h('button', { class: 'e', onclick: () => go(at('music')) }, 'the music')));
     return wrap;
@@ -1855,8 +1873,8 @@
     { id: 'motion', title: 'Which motion?', lede: 'How the headlines arrive and how one scene gives way to the next, played on the stage.', render: stepMotion, ok: () => true, value: () => [S.motion.text && textStyle(S.motion.text).label, S.motion.transition && transition(S.motion.transition).label].filter(Boolean).join(' · ') || 'Claude picks' },
     { id: 'music', title: 'Which music?', lede: 'Chosen here, not made here: your music library, a file of yours, or a new one from Gemini.', render: stepMusic, ok: () => true, value: () => musicName() },
     { id: 'voice', title: 'Which voice?', lede: 'Made on this Mac and heard before it is chosen: a preset, or every setting by hand.', render: stepVoice, ok: () => true, value: () => (S.voice === 'none' ? 'no voice' : activePreset()?.label || voiceName()) },
-    { id: 'output', title: 'Length and output', lede: 'How long, which shapes, which files. Defaults are what most films use.', render: stepOutput, ok: () => S.aspects.length > 0 && S.files.length > 0, why: () => 'At least one aspect and one file', value: () => `${lengthLabel(S.kind, S.duration)} · ${S.aspects.join(' + ')}` },
-    { id: 'review', title: 'Review', lede: 'The brief Claude will read. Nothing renders until you have seen the storyboards and said go.', render: stepReview, ok: () => true, value: () => '' },
+    { id: 'output', title: 'Length and output', lede: 'How long, which shapes, which files. Defaults are what most films use.', render: stepOutput, ok: () => S.aspects.length > 0 && S.files.length > 0 && yearFits(), why: () => (S.aspects.length && S.files.length ? yearShort() : 'At least one aspect and one file'), value: () => `${lengthLabel(S.kind, S.duration)} · ${S.aspects.join(' + ')}` },
+    { id: 'review', title: 'Review', lede: 'The brief Claude will read. Nothing renders until you have seen the storyboards and said go.', render: stepReview, ok: yearFits, why: yearShort, value: () => '' },
   ];
   const at = (id) => STEPS.findIndex((s) => s.id === id); // a step by its name: the review's Edit, a link to the voice
   let cur = 0, seen = 0, entering = false, goingBack = false;

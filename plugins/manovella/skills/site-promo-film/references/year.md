@@ -60,14 +60,29 @@ order, sharing the film's length by weight. At 20 s:
 - **The loop**: the film opens on the closing card exactly as it ends on it, so `loopcheck` prints
   PSNR inf in every aspect. Without `closing` the film starts on its first scene and is not a loop
   (`PROMO_META.loop` is false): say so when the brief leaves it out of a 1:1 cut meant to loop.
-- **Length**: 20 s by default, and 20 s is what every scene together needs: `layoutcheck` wants
-  each scene's title on screen long enough to be read, about 3 s a scene. Measured: 15 s carries
-  five scenes (the card among them), 10 s three (the calendar, one more, the card), 6 s the
-  calendar and the card. Any length starts, loops and seeks exactly: a scene too short for its own
-  pace plays faster, so every number still stops on its value before the cut, and a cut longer
-  than a scene it joins is shortened (under 0.15 s the two scenes just cut). But 6 s with every
-  scene on gives each about a second, and `layoutcheck` fails it on reading time (the page warns
-  on the console too): say so and drop scenes, never ship it unread.
+- **Length**: 20 s by default, and each scene needs its own time for its title to be read
+  (`layoutcheck`'s reading time: half a second and 0.3 s a word, from the moment the title is whole
+  to the cut out). In seconds: the calendar, the counters and the repositories 3 each, the months
+  2.5, the highlights 1.5, the closing card 2 (with the card the film opens on). **A film needs their
+  sum**: 15 s for all six, so 15 s and longer take every scene; 10 s takes the calendar, the
+  counters, the highlights and the card (9.5 s); 6 s the calendar and the card (5 s), or two scenes
+  of 3 s. The Studio says the sum under Scenes, holds Continue under it and refuses a shorter brief
+  (`yearScenes`' `seconds` in `studio/schema.json`); a brief written by hand keeps to the same sums.
+  - The scenes share the length by weight, and one whose share is short of what its title needs
+    takes that from the others (at 20 s with every scene none does). Any length starts, loops and
+    seeks exactly: a scene too short for its own pace plays faster, so every number still stops on
+    its value before the cut, and a cut takes half of a scene it joins at most (under 0.15 s the two
+    scenes just cut).
+  - Under the sum there is not enough for every title: the page keeps its weights, names the scenes
+    too short in `PROMO_META.tight`, warns on the console, and `layoutcheck` fails it on reading
+    time. Say so and make it longer or drop scenes, never ship it unread.
+  - The sums are measured on the titles as `COPY` has them (one to four words) and on `rise`, the
+    recipe's headline. A longer title needs 0.3 s a word more, which the page counts by itself and
+    the Studio cannot. A style that writes its line letter by letter (`type`, `flap`, `decode`,
+    `wipe`, and `odometer` on the calendar's year) has its title whole later, and the page does not
+    count that: with one of those, run `layoutcheck` on the stills' page before anything else, and
+    give the film more seconds or another style if a title is short (`type` at 20 s with every
+    scene is).
 - **Three layouts, never a crop**: `#aspect=16:9`, `1:1` or `9:16` on one page. The vertical one
   keeps what it says inside what Reels and Shorts both leave clear of their own interface
   (`layoutcheck`'s bands: at rest nothing is right of x 888 or below y 1248 of 1080 × 1920); only
