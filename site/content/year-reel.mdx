@@ -86,6 +86,7 @@ A second aspect is a second layout of the same film, never a crop of the first. 
 The page is `template/year.html`, with its choices in `SETUP` at its top; `scripts/year.mjs` turns the JSON into the data it loads. Start from the work folder of [By hand](/docs/by-hand#quick-start), which has the engine (`film.js`, `fx.js`, `type.js`) and `render.mjs`, and copy the Year reel’s own four files into its `src`, from the skill’s folder: the page, the plan it lays the film by, the data it loads (the sample year, until `year.mjs` writes yours over it) and `year.mjs`. Then, in `src`, with your `year.json` there, the same checks as any film, once per aspect:
 
 ```bash
+cd <skill folder>                                        # back where the quick start began: it left you in $W/src
 cp template/{year.html,year-plan.js,year-data.js} scripts/year.mjs $W/src/ && cd $W/src
 node year.mjs year.json                                  # writes year-data.js, says whose year it is
 PAGE='year.html#aspect=9:16' node render.mjs sheet sheet-916

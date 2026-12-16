@@ -17,10 +17,10 @@ into a folder under the job's tmp, and link `node_modules` from a folder where `
 playwright-core` was run (render.mjs drives the installed Chrome, nothing is downloaded). Run
 everything in a subshell, `( cd <folder> && … )`: a bare `cd` is refused by a hook.
 
-The Year reel is three files more: copy `template/year.html`, `year-plan.js` (the plan it lays the film
-by) and `year-data.js` (the sample year; `node scripts/year.mjs <year.json> --out year-data.js` writes
-another) into the same folder, beside the `film.js`, `fx.js` and `type.js` it loads; `layoutcheck.mjs` and
-`motioncheck.mjs` are copied from `scripts/` like `render.mjs`. Its plan is asked without a page too:
+The Year reel is four files more: copy `template/year.html`, `year-plan.js` (the plan it lays the film
+by), `year-data.js` (the sample year) and `scripts/year.mjs` (`node year.mjs <year.json>`, run in the
+folder, writes another year over `year-data.js`) into the same folder, beside the `film.js`, `fx.js` and
+`type.js` the page loads; `layoutcheck.mjs` and `motioncheck.mjs` are copied from `scripts/` like `render.mjs`. Its plan is asked without a page too:
 `await import('…/template/year-plan.js')`, then `globalThis.YEAR_PLAN.plan({ duration, scenes, style })`.
 
 ## Soundtracks with known beats
