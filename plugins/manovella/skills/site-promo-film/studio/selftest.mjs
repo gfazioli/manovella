@@ -1207,6 +1207,23 @@ const YEAR_NO_REPOS = join(TMP, 'year-no-repos.json'), YEAR_UTF16 = join(TMP, 'y
     if (r.status !== 0 || lf(out) !== lf(made)) wrong.push(`${name}: ${r.stderr.trim().slice(0, 80) || 'other data'}`);
   }
   check(!wrong.length, `year: the file is read as UTF-16 with or without its mark (Windows PowerShell 5.1's redirect) and as UTF-8 with one (${wrong.join(' | ') || Object.keys(forms).join(', ')})`);
+  // UTF-16 is two bytes a unit: a file of an odd number of them (cut short) is refused in words, not read without its
+  // last byte, with its mark or without, and nothing is written
+  const odd = [];
+  for (const name of ['utf16le-bom', 'utf16be-bom', 'utf16le']) {
+    const file = join(TMP, `year-${name}-odd.json`), out = join(TMP, `year-${name}-odd.js`); writeFileSync(file, forms[name].subarray(0, forms[name].length - 1));
+    const r = spawnSync(process.execPath, [YEAR_MJS, file, '--out', out], { encoding: 'utf8' });
+    if (r.status !== 1 || !/UTF-16 of an odd number of bytes/.test(r.stderr) || existsSync(out)) odd.push(`${name}: exit ${r.status}, ${r.stderr.trim().slice(0, 80) || 'no word'}`);
+  }
+  check(!odd.length, `year: a UTF-16 file of an odd number of bytes is refused, saying so (${odd.join(' | ') || 'with its mark, either order, and without'})`);
+  // the dates are not kept, a day's place in the list is its date: days that are not every calendar day from
+  // 1 January, in order, are refused, saying where (a day missing, one twice, two the wrong way round, a year that
+  // runs on into the next); the year cut at 20 September, above, is one after the other and is taken
+  const refused = (days, more = {}) => { try { yearData({ ...m, ...more, days }); return 'taken'; } catch (e) { return e.message; } };
+  const swapped = [...m.days]; [swapped[10], swapped[11]] = [swapped[11], swapped[10]];
+  const gaps = [refused(m.days.filter((x) => x.day !== '2026-01-02')), refused([...m.days.slice(0, 5), m.days[4], ...m.days.slice(5)]), refused(swapped), refused([...m.days, { day: '2027-01-01', count: 1 }], { through: '2027-01-01' })];
+  check(/2026-01-03 follows 2026-01-01, where 2026-01-02 belongs/.test(gaps[0]) && /2026-01-05 follows 2026-01-05/.test(gaps[1]) && /2026-01-12 follows 2026-01-10/.test(gaps[2]) && /run past 2026, to 2027-01-01/.test(gaps[3]) && refused(m.days) === 'taken',
+    `year: days that are not one calendar day after the other are refused, saying where (${gaps.map((g) => g.split(': make it')[0].slice(0, 70)).join(' | ')})`);
   writeFileSync(YEAR_NO_REPOS, JSON.stringify({ ...m, topRepos: [] }));
 }
 const year = await wizard('year', async ({ page, idle, shot }) => {

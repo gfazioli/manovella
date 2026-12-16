@@ -8,7 +8,7 @@
 // cannot be written, exits 1 saying what is missing; a wrong command line, 2.
 //
 // It exports yearData(model) → that object (throws, saying what is missing, on anything else), and readYear(file)
-// → the same from a file, in whichever encoding the shell wrote it.
+// → the same from a file, in whichever encoding the shell wrote it (yearOf(bytes): from the bytes already read).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 
@@ -36,6 +36,12 @@ export function yearData(m) {
 
   const first = `${m.year}-01-01`;
   if (m.days[0].day !== first) throw new Error(`the days start on ${m.days[0].day}, not on ${first}: ${HOW}`);
+  // one calendar day after the other, within the year: the dates are not kept, a day's place in the list is its date,
+  // so a day missing, twice or out of order would put every count after it on the wrong day
+  const dayAt = (i) => new Date(Date.UTC(m.year, 0, 1 + i)).toISOString().slice(0, 10);
+  const off = m.days.findIndex((d, i) => d.day !== dayAt(i));
+  if (off >= 0) throw new Error(`the days are not one calendar day after the other: ${m.days[off].day} follows ${m.days[off - 1].day}, where ${dayAt(off)} belongs: ${HOW}`);
+  if (!m.days[m.days.length - 1].day.startsWith(`${m.year}-`)) throw new Error(`the days run past ${m.year}, to ${m.days[m.days.length - 1].day}: ${HOW}`);
   if (m.days[m.days.length - 1].day !== m.through) throw new Error(`the days end on ${m.days[m.days.length - 1].day}, not on ${m.through} (through): ${HOW}`);
   // GitHub's own level of each day, when the model carries its calendar (weeks); else quartiles of the busiest day
   const level = new Map();
@@ -62,16 +68,21 @@ export function yearData(m) {
 
 /** A JSON file's text, whichever shell wrote it: Windows PowerShell 5.1's `>` writes UTF-16 with a byte order mark
  *  (PowerShell 7 and every other shell UTF-8), and an editor may leave UTF-8's mark. UTF-16 without a mark is told by
- *  the zero beside its first character. */
+ *  the zero beside its first character. UTF-16 is two bytes a unit: a file of an odd number of them was cut short,
+ *  and is refused rather than read without its last byte. */
 export function textOf(bytes) {
   if (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) return bytes.toString('utf8', 3);
-  const le = bytes[0] === 0xFF && bytes[1] === 0xFE, be = bytes[0] === 0xFE && bytes[1] === 0xFF, even = bytes.length - (bytes.length % 2);
-  if (le || (even && bytes[0] && !bytes[1])) return bytes.toString('utf16le', le ? 2 : 0, even);
-  if (be || (even && !bytes[0] && bytes[1])) return Buffer.from(bytes.subarray(be ? 2 : 0, even)).swap16().toString('utf16le');
-  return bytes.toString('utf8');
+  const two = bytes.length >= 2, mark = two && ((bytes[0] === 0xFF && bytes[1] === 0xFE) || (bytes[0] === 0xFE && bytes[1] === 0xFF));
+  const le = two && (mark ? bytes[0] === 0xFF : bytes[0] && !bytes[1]), be = two && (mark ? bytes[0] === 0xFE : !bytes[0] && bytes[1]);
+  if (!le && !be) return bytes.toString('utf8');
+  if (bytes.length % 2) throw new Error(`UTF-16 of an odd number of bytes (${bytes.length}): the file was cut short or damaged. Write it again`);
+  const units = bytes.subarray(mark ? 2 : 0);
+  return le ? units.toString('utf16le') : Buffer.from(units).swap16().toString('utf16le');
 }
-/** A year's data from its JSON file (throws a SyntaxError for a file that is not JSON, and yearData's own). */
-export const readYear = (file) => yearData(JSON.parse(textOf(readFileSync(file))));
+/** A year's data from its JSON file, or from that file's bytes (throws a SyntaxError for a file that is not JSON, and
+ *  yearData's own). */
+export const yearOf = (bytes) => yearData(JSON.parse(textOf(bytes)));
+export const readYear = (file) => yearOf(readFileSync(file));
 
 /** The line a run prints: whose year, how far it goes, its total. */
 export const summary = (d) => `@${d.login}, ${d.year}${d.finished ? '' : ` so far (through ${d.through})`}: ${d.total} contributions over ${d.counts.length} days, ${d.repos.length} repositories, ${d.languages.length} languages`;
