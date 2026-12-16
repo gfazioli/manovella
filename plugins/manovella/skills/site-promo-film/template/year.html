@@ -276,9 +276,12 @@ const countAt = (front) => { const d = clamp(front, 0, N), w = Math.floor(d); re
 // ---------------------------------------------------------------- what every scene shares
 const EYE = WIDE ? 30 : 26, HEAD = WIDE ? 64 : 54, TOP = B.y + (WIDE ? 160 : 132);
 let TITLE_PACE = 1; // how fast the titles arrive: the plan's, above 1 only in a film too short for them at the style's own speed
+let TITLE_T = 0; // the title's clock: the scene's own seconds as the film runs them (scene() sets it), never the hurried ones a short scene draws its data by
+/** A scene's head. The title runs on TITLE_T, so in every scene it arrives at the plan's speed; on `lt`, which a
+ *  short scene runs faster, the two speeds multiplied and that scene's title was quicker than the others'. */
 function header(lt, title) {
   arrive(lt, 0.1, () => T(`@${Y.login}  ·  ${Y.year}`, B.x, B.y + EYE * 0.8, EYE, { w: 600, col: dim() }));
-  TYPE.draw(ctx, lt, { lines: [title], x: B.x, y: B.y + EYE + 16, align: 'left', valign: 'top', size: HEAD, family: DISPLAY, weight: 700, ls: -0.012, color: LOOK.ink, accent: C.accent, style: SETUP.headline, at: PLAN.HEAD_AT, pace: TITLE_PACE });
+  TYPE.draw(ctx, TITLE_T, { lines: [title], x: B.x, y: B.y + EYE + 16, align: 'left', valign: 'top', size: HEAD, family: DISPLAY, weight: 700, ls: -0.012, color: LOOK.ink, accent: C.accent, style: SETUP.headline, at: PLAN.HEAD_AT, pace: TITLE_PACE });
 }
 // The backdrop is one, the film's own, under every scene. With a cut that moves or mixes the scenes (SHEER) they
 // are drawn without it and it stays still behind them: only the data travels. A cut that lays one scene over
@@ -294,6 +297,7 @@ function backdrop(t) {
 function scene(info, drift, draw) {
   if (!SHEER) backdrop(info.t);
   frame(1 + drift * smooth(info.lt / info.scene.dur));
+  TITLE_T = info.lt;
   draw(info.lt * info.scene.pace, info.scene.dur * info.scene.pace);
 }
 

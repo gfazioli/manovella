@@ -1334,6 +1334,25 @@ check(!!year.year?.data && year.year.data === join(year.work || '', 'src', 'year
   const fit = (duration, scenes, style) => PLAN.fits({ duration, scenes, style });
   check(fit(10, ['calendar', 'counters', 'months', 'repos']) && fit(6, ['calendar', 'highlights', 'closing']) && !fit(6, IDS) && !fit(10, IDS) && fit(15, IDS) && IDS.every((id) => fit(3, [id])) && PLAN.shortest({ scenes: IDS }) === 12 && PLAN.shortest({ scenes: IDS, style: 'type' }) === 14 && PLAN.plan({ duration: 15, scenes: IDS }).pace === 1 && PLAN.plan({ duration: 15, scenes: IDS, style: 'type' }).pace > 1 && PLAN.plan({ duration: 20, scenes: IDS, style: 'type' }).pace === 1,
     `year: the plan's answers: 15 s takes every scene, 10 s four and 6 s three that the sums refused, every scene together needs ${PLAN.shortest({ scenes: IDS })} s (${PLAN.shortest({ scenes: IDS, style: 'type' })} s typed), and typed titles are quicker at 15 s only (${PLAN.plan({ duration: 15, scenes: IDS, style: 'type' }).pace.toFixed(2)} times)`);
+  // One speed for every title, the plan's. A scene too short for its own pace runs its data faster, and its title
+  // used to run on that clock too: quicker than the others', and past twice the style's speed (6 s typed, three
+  // scenes: the highlights' 2.06 times beside the calendar's 1.63). Measured on what the page hands type.js: the
+  // title's seconds a second of film, times the pace it is drawn at
+  const speeds = async (hash) => {
+    await pg.goto(`${reel}?n=${films++}#aspect=1:1&${hash}`);
+    return pg.evaluate(async () => {
+      await window.ready;
+      const draw = window.TYPE.draw, seen = [];
+      window.TYPE.draw = (g, t, spec) => { seen.push({ t, pace: spec.pace || 1, title: spec.lines[0] }); return draw(g, t, spec); };
+      const at = (t, title) => { seen.length = 0; window.seek(t); return seen.find((x) => x.title === title); };
+      const of = window.PROMO_META.chapters.map((c) => { const a = at(c.t + 0.3, c.title), b = at(c.t + 0.5, c.title); return a && b ? ((b.t - a.t) / 0.2) * a.pace : null; }).filter((v) => v != null);
+      return { pace: window.PROMO_META.titlePace, of };
+    }).catch(() => ({ pace: 0, of: [] }));
+  };
+  const quickly = await speeds('duration=6&scenes=calendar,highlights,closing&style=type'), calmly = await speeds('duration=15');
+  const alike = (r, n) => r.of.length === n && r.of.every((v) => Math.abs(v - r.pace) < 1e-6);
+  check(alike(quickly, 2) && quickly.pace > 1 && quickly.pace <= PLAN.PACE_MAX && alike(calmly, 5) && calmly.pace === 1,
+    `year: every title arrives at the plan's one speed, in a scene that hurries its data too (6 s typed, three scenes: ${quickly.of.map((v) => v.toFixed(2)).join(', ')} times, the plan's ${quickly.pace.toFixed(2)}; 15 s in rise: ${calmly.of.map((v) => v.toFixed(2)).join(', ')})`);
   await pg.close();
   // And the titles are read, by a measure that knows nothing of the plan: scripts/layoutcheck.mjs, which times each
   // title as it is drawn, glyph by glyph, in a film's folder as a build makes it (the page and the scripts it loads,
