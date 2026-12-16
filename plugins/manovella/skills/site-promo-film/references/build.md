@@ -61,7 +61,8 @@ Canvas traps, each measured on a real film:
   any zoom). For now the way round it is local to `year.html`: its `T()` draws type of that size on a
   canvas the CPU rasterizes (`willReadFrequently`) and lays it on the frame pixel for pixel. The
   engine's own text (`TYPE.draw`, the other templates' `T`) does not have it yet, an engine-wide
-  fix being a follow-up: until then, copy that `T()` into a film whose numbers are that large.
+  fix being a follow-up: until then, copy that `T()` into a film whose numbers are that large, with
+  what it draws through: `bigText()` and the `RULER`, `SLOW`, `slow` and `BOXES` declared beside it.
 - **A word revealed through a clip must travel ≥ 1.3 em.** At 1.05 em the exiting
   word's descender stays inside the clip box — a stray "y" tail over the next scene.
 - **True perspective needs WebGL.** Canvas 2D is affine only: draw each layer into an

@@ -15,9 +15,13 @@ Like a film's `src/`: copy `template/promo.html`, `reel.html`, `film.js`, `fx.js
 `type.js`, `scripts/render.mjs`, `scripts/beats.mjs` (and `../release-film/template/release.html`)
 into a folder under the job's tmp, and link `node_modules` from a folder where `npm i
 playwright-core` was run (render.mjs drives the installed Chrome, nothing is downloaded). Run
-everything in a subshell, `( cd <folder> && … )`: a bare `cd` is refused by a hook. The Year reel
-(`template/year.html`) takes `year-plan.js` and `year-data.js` beside it; its plan is asked without a
-page too: `await import('…/template/year-plan.js')`, then `globalThis.YEAR_PLAN.plan({ duration, scenes, style })`.
+everything in a subshell, `( cd <folder> && … )`: a bare `cd` is refused by a hook.
+
+The Year reel is three files more: copy `template/year.html`, `year-plan.js` (the plan it lays the film
+by) and `year-data.js` (the sample year; `node scripts/year.mjs <year.json> --out year-data.js` writes
+another) into the same folder, beside the `film.js`, `fx.js` and `type.js` it loads; `layoutcheck.mjs` and
+`motioncheck.mjs` are copied from `scripts/` like `render.mjs`. Its plan is asked without a page too:
+`await import('…/template/year-plan.js')`, then `globalThis.YEAR_PLAN.plan({ duration, scenes, style })`.
 
 ## Soundtracks with known beats
 
@@ -68,9 +72,10 @@ page too: `await import('…/template/year-plan.js')`, then `globalThis.YEAR_PLA
   ~800 ms.
 - `studio/selftest.mjs` is the Studio's own end-to-end test; run it after a Studio change, but a
   verification still drives the wizard itself and looks at the screenshots.
-  Give it `--roots <dir>`, a folder that holds a repository (CI gives the checkout's parent), when
-  the folder it runs from has none beside it: with no product to pick it stops at the product step,
-  on a 30 s timeout.
+  Give it `--roots <dir>`, a folder that holds a repository's main checkout (CI gives the checkout's
+  parent), when the folder it runs from has none beside it: with no product to pick it stops at the
+  product step, on a 30 s timeout. A linked worktree does not count (its `.git` is a file, and the
+  Studio lists its main repository instead): a folder of worktrees alone leaves the list empty.
 - Never compare frames read with `getImageData` from the film's own canvas: after the second read
   Chrome moves that canvas from GPU to software raster and every later frame differs a little (the
   third frame of any page, on untouched code). Copy the frame to a canvas of your own made with
