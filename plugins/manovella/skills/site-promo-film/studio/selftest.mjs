@@ -1241,6 +1241,13 @@ const year = await wizard('year', async ({ page, idle, shot }) => {
   // (the viewer's two frames take turns: the one loaded last, by its ?n=, is the one showing)
   const src = () => page.evaluate(() => [...document.querySelectorAll('#liveA, #liveB')].map((f) => f.src).filter((u) => /template\/year\.html/.test(u)).sort((a, b) => Number(b.match(/[?&]n=(\d+)/)?.[1] || 0) - Number(a.match(/[?&]n=(\d+)/)?.[1] || 0))[0] || '');
   check(/template\/year\.html\?n=\d+.*#.*aspect=16%3A9/.test(await src()) && /scenes=calendar%2Ccounters%2Cmonths%2Crepos%2Cclosing(&|$)/.test(await src()) && /duration=20/.test(await src()), `year: the preview is the reel itself, in the aspect looked at, with the scenes chosen (${(await src()).split('#')[1]})`);
+  // in the headline and with the cut chosen: the recipe's own here, rise and push
+  check(/[#&]style=rise(&|$)/.test(await src()) && /[#&]cut=push(&|$)/.test(await src()), `year: the preview has the headline and the cut chosen, the recipe's own at first (${(await src()).split('#')[1]})`);
+  // a Year reel is laid out for three aspects: 4:5, which its page has no layout for, is not offered
+  await openFold(page, 'picture');
+  const shapes = await page.$$eval('.dpanel .field:has(.flabel:text-is("Aspect")) .seg button > span:not(.shape)', (b) => b.map((x) => x.textContent.trim()).join(' '));
+  check(shapes === '16:9 1:1 9:16', `year: the aspects offered are the three the reel is laid out for (${shapes})`);
+  await openFold(page, 'year');
   await page.waitForTimeout(900); await shot('output');
   // the preview runs the length chosen, to its closing card, not the recipe's own 20 s
   const clock = async (len) => { // the viewer's own clock, once the reel of that length is the one showing (a slow machine takes its time)
@@ -1275,14 +1282,33 @@ const year = await wizard('year', async ({ page, idle, shot }) => {
   await named(YEAR_JSON, false);
   const again = { ...await fit(), off: await page.$eval('#next', (b) => b.disabled) };
   check(!fewer.off && !fewer.warn && fewer.says === 'This year has nothing to show for repositories: left out. These 4 scenes need 9 s to be read: 10 s gives it.' && again.off && again.warn && /^These 5 scenes need 11 s/.test(again.says), `year: a scene the year's file has nothing for is not counted (no repository: ${fewer.says}${fewer.off ? ' HELD' : ''}; the sample again: ${again.says.slice(0, 40)}…)`);
+  // the file made again under the same name, now with its repositories: the year's card opened again reads it again
+  // (it used to keep what it read the first time for as long as the path was the same)
+  const AGAIN = join(TMP, 'year-made-again.json'); writeFileSync(AGAIN, readFileSync(YEAR_NO_REPOS));
+  await named(AGAIN, true);
+  const stale = await fit();
+  writeFileSync(AGAIN, readFileSync(YEAR_JSON));
+  await openFold(page, 'film'); await openFold(page, 'year');
+  await page.waitForFunction(() => !/left out/.test(document.querySelector('#year-fit')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  const fresh = await fit();
+  check(/left out/.test(stale.says) && /^These 5 scenes need 11 s/.test(fresh.says), `year: a file made again under the same name is read again when its card is opened (before: ${stale.says.slice(0, 50)}…; after: ${fresh.says.slice(0, 40)}…)`);
+  await named(YEAR_JSON, false);
   await openFold(page, 'film'); await clock(20); await openFold(page, 'year');
   // the look step and the review show the reel as well, on the look chosen
   await page.click('#steps li[data-step=look] button'); await idle();
   await page.click('.card:has(.lbl:text-is("paper"))'); await page.mouse.move(700, 40); await idle();
   check(/template\/year\.html.*look=paper/.test(await src()), `year: a look chosen is the reel on that look (${(await src()).split('#')[1]})`);
   await page.waitForTimeout(900); await shot('look');
+  // a headline and a cut chosen are the reel's: Typed and Fade, in the output step's preview and in the review's
+  await page.click('#steps li[data-step=motion] button'); await idle();
+  await openFold(page, 'headlines'); await page.click('.card:has(.lbl:text-is("Typed"))');
+  await openFold(page, 'cuts'); await page.click('.card:has(.lbl:text-is("Fade"))'); await page.mouse.move(700, 40); await idle();
+  await page.click('#steps li[data-step=output] button'); await idle();
+  const typed = (await src()).split('#')[1];
+  await page.waitForTimeout(900); await shot('output-typed-fade');
   await page.click('#steps li[data-step=review] button'); await idle(); await page.waitForTimeout(600);
   check(/template\/year\.html.*look=paper/.test(await src()), `year: the review plays the reel (${(await src()).split('#')[1]})`);
+  check([typed, (await src()).split('#')[1]].every((u) => /(^|&)style=type(&|$)/.test(u) && /(^|&)cut=fade(&|$)/.test(u)), `year: the headline and the cut chosen are the ones the output step and the review play (${typed})`);
   check(/A 20 s year reel for .+: the GitHub year in .*year\.json \(calendar, counters, months, repositories, closing card\)/.test(await page.textContent('#request')), `year: the request says the film, the file and the scenes (${(await page.textContent('#request')).slice(0, 120)})`);
   await shot('review');
   await page.click('#next');
@@ -1573,6 +1599,9 @@ check(longYear.length === 1 && /^name: /.test(longYear[0]) && fewYear.length ===
 const yearBrief = async (o) => ((await (await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'Bad Name', yearData: YEAR_JSON, product: { name: 'Acme', url: 'https://acme.example' }, ...o }) })).json()).errors || []).filter((e) => !/^name: /.test(e));
 const FIVE = ['calendar', 'counters', 'months', 'repos', 'closing'];
 const taken = [await yearBrief({ duration: 10, yearScenes: ['calendar', 'counters', 'months', 'repos'] }), await yearBrief({ duration: 6, yearScenes: ['calendar', 'highlights', 'closing'] }), await yearBrief({ duration: 13 }), await yearBrief({ duration: 10, yearScenes: FIVE, yearData: YEAR_NO_REPOS }), await yearBrief({ duration: 20, yearData: YEAR_UTF16 })];
+// a Year reel is laid out for three aspects: 4:5, which any other film takes, is refused for it in words
+const noLayout = await yearBrief({ duration: 20, aspects: ['16:9', '4:5'] });
+check(noLayout.length === 1 && noLayout[0] === 'aspects: a Year reel has no 4:5 (16:9, 1:1, 9:16)', `a Year reel's brief with an aspect its page has no layout for is refused (${noLayout.join('; ')})`);
 const typed = await yearBrief({ duration: 13, motion: { text: 'type' } }), five = await yearBrief({ duration: 10, yearScenes: FIVE }), none = await yearBrief({ duration: 10, yearScenes: ['repos'], yearData: YEAR_NO_REPOS });
 check(taken.every((e) => !e.length), `a Year reel's length is judged by the page's own plan: taken at 10 s with four scenes, 6 s with three, 13 s with all, 10 s for a year with no repository, and from a UTF-16 file (${taken.map((e) => e.join('; ') || 'taken').join(' | ')})`);
 check(typed.length === 1 && typed[0] === 'duration: 13 s is short for these scenes (calendar, counters, months, repos, highlights, closing): they need 14 s to be read. A film of 15 s or longer, or fewer scenes' && five.length === 1 && /^duration: 10 s is short for these scenes \(calendar, counters, months, repos, closing\): they need 11 s/.test(five[0]) && none.length === 1 && /^yearScenes: .*year-no-repos\.json has nothing to show for repos: choose another scene$/.test(none[0]),
@@ -1594,6 +1623,25 @@ await page.close({ runBeforeUnload: true });
 await sleep(7000);
 check(s.lines.includes('CLOSED') && s.code() === 0, 'a window that goes away: CLOSED, exit 0');
 if (s.code() === null) s.p.kill();
+
+// A Year reel's brief says whose year it is and carries the file beside the film: both from one reading of it. The
+// file written again while the brief is on its way (its music copied, its beat still being measured) used to leave
+// the first account's name in the brief over the second's numbers in src/year.json
+{
+  const SNAP = join(TMP, 'year-snapshot.json'), MUSIC = join(TMP, 'groove-snapshot.wav'), name = 'acme-year-snapshot', audio = join(TMP, 'out', `${name}-work`, 'src', 'audio');
+  const sample = JSON.parse(readFileSync(YEAR_JSON, 'utf8'));
+  writeFileSync(SNAP, JSON.stringify(sample)); synth(MUSIC);
+  const st = start(['--no-open']), at = new URL(await st.url);
+  let again = false; // the file is written again as soon as the brief's music is beside the film: the year's copy comes after it
+  const watch = setInterval(() => { if (!again && existsSync(audio) && readdirSync(audio).length) { again = true; writeFileSync(SNAP, JSON.stringify({ ...sample, user: { ...sample.user, login: 'zeta' } })); } }, 5);
+  const res = await fetch(at.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': at.searchParams.get('k') }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name, duration: 20, yearData: SNAP, music: 'track', musicFile: MUSIC, product: { name: 'Acme', url: 'https://acme.example' } }) });
+  const inTime = again; clearInterval(watch);
+  const out = await res.json(), brief = out.path ? JSON.parse(readFileSync(out.path, 'utf8')) : {};
+  const copy = brief.year?.data ? JSON.parse(readFileSync(brief.year.data, 'utf8')).user?.login : null;
+  check(res.status === 200 && inTime && brief.year?.login === 'acme' && copy === 'acme', `a Year reel's brief and the year beside the film are one reading of the file, written again meanwhile or not (the brief: @${brief.year?.login}; src/year.json: @${copy}${inTime ? '' : '; the file was not written again in time: nothing was put to the test'}${res.status === 200 ? '' : `; ${JSON.stringify(out).slice(0, 120)}`})`);
+  await sleep(2500);
+  if (st.code() === null) st.p.kill();
+}
 
 // ---------------------------------------------------------------- another agent: --detach, --wait, its name in the copy
 // An agent that no background exit wakes starts the Studio detached and waits on its state file until the

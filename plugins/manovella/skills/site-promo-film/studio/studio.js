@@ -497,12 +497,12 @@
    *  chosen, so a format seen after the colour and the look said nothing of the film it would make. */
   const ours = (spec) => spec && { ...spec, hash: { ...(spec.hash || {}), accent: S.accent ? S.accent.slice(1) : null, scheme: S.accent ? S.scheme : null, ...(S.look && !S.backdrop ? { look: S.look } : {}) } };
   /** A Year reel is previewed as itself, not on the stand-in product: its template on the sample year, with the
-   *  scenes chosen, in the aspect looked at (o.aspect: another) and the look chosen (o.look: another), for the
-   *  whole length chosen (to: none, so the page's own, not the recipe card's 20 s). A picture as the backdrop is
-   *  the stage's to show. */
+   *  scenes chosen, in the aspect looked at (o.aspect: another) and the look chosen (o.look: another), with the
+   *  headline and the cut chosen (the page's own, rise and push, while Claude picks), for the whole length chosen
+   *  (to: none, so the page's own, not the recipe card's 20 s). A picture as the backdrop is the stage's to show. */
   const yearly = (o = {}) => S.recipe === 'year' && !(o.backdrop !== undefined ? o.backdrop : S.backdrop);
   const yearSpec = (o = {}) => {
-    const spec = ours({ ...recipe().preview, to: undefined, hash: { aspect: lookedAspect(o) || S.aspects[0], scenes: S.yearScenes.join(','), ...(S.duration ? { duration: S.duration } : {}) } });
+    const spec = ours({ ...recipe().preview, to: undefined, hash: { aspect: lookedAspect(o) || S.aspects[0], scenes: S.yearScenes.join(','), ...(S.duration ? { duration: S.duration } : {}), style: S.motion.text, cut: S.motion.transition } });
     if (o.look) spec.hash.look = o.look;
     return spec;
   };
@@ -513,13 +513,19 @@
   const scenesLabel = () => S.yearScenes.map((v) => opt('yearScenes', v).label.toLowerCase()).join(', ');
   const allScenes = () => S.yearScenes.length === F.yearScenes.options.length;
   /** The year's file as the Studio read it (/api/year: whose year, and the scenes it has something for), asked again
-   *  when the path changes; null until it answers, and for a file that is not there or not a year (every scene
-   *  chosen counts). refresh() says what came. */
-  let YEARFILE = null, yearAsked = null;
+   *  when the path changes and when its controls are shown again (yearAgain: the file may have been made again
+   *  under the same name, with the repositories it lacked); null until it answers, and for a file that is not there
+   *  or not a year (every scene chosen counts). Only the last answer asked for counts, and only for the path still
+   *  named. refresh() says what came. */
+  let YEARFILE = null, yearAsked = null, yearAsks = 0;
   const yearLook = debounce(async () => {
-    const path = S.yearData.trim();
-    try { const d = await api('year?path=' + encodeURIComponent(path)); if (path === S.yearData.trim() && d.shows) { YEARFILE = d; refresh(); } } catch { /* no answer: every scene chosen counts */ }
+    const path = S.yearData.trim(), n = ++yearAsks;
+    try {
+      const d = await api('year?path=' + encodeURIComponent(path)), now = d.shows ? d : null;
+      if (n === yearAsks && path === S.yearData.trim() && JSON.stringify(now) !== JSON.stringify(YEARFILE)) { YEARFILE = now; refresh(); }
+    } catch { /* no answer: what was known stays */ }
   }, 300);
+  const yearAgain = () => { if (S.recipe === 'year' && S.yearData.trim() && yearAsked === S.yearData.trim()) yearLook(); };
   const yearKnown = () => {
     const path = S.yearData.trim();
     if (yearAsked !== path) { yearAsked = path; YEARFILE = null; if (path) yearLook(); }
@@ -615,6 +621,7 @@
    *  again by what it is.) */
   function toggleFold(step, id, open) {
     FOLD[step] = open ? '' : id; unfold = !open;
+    if (!open && id === 'year') yearAgain(); // the year's card opened: its file as it is now
     render();
     const pane = $('#pane'), card = pane.querySelector(`[data-fold="${id}"]`), panel = !open && pane.querySelector('.dpanel');
     inSight(card, 'nearest');
@@ -668,6 +675,17 @@
     }));
   }
 
+  /** The choices of a field the recipe's template has (the schema's `only`: a Year reel is laid out for three
+   *  aspects, not 4:5), or all of them. */
+  const offered = (k) => { const only = recipe()?.only?.[k]; return only ? F[k].options.filter((o) => only.includes(o.value)) : F[k].options; };
+  /** What is chosen, kept to what the recipe has: a choice made by hand in another recipe, or remembered from a
+   *  brief, is dropped, and the recipe's own stand in when none is left. */
+  function fitRecipe() {
+    for (const k of Object.keys(recipe()?.only || {})) {
+      const has = offered(k).map((o) => o.value), v = has.filter((x) => S[k].includes(x)), own = has.filter((x) => (recipe().set?.[k] || has).includes(x));
+      S[k] = v.length >= (F[k].min || 1) ? v : own;
+    }
+  }
   // ---------------------------------------------------------------- step 1: the recipe
   // TOUCHED: the choices made by hand ('duration', 'formats', 'motion.text', …). A recipe fills the rest.
   const TOUCHED = new Set();
@@ -697,6 +715,7 @@
     modelVoice(); // a voice kept from the last recipe is this film's kind's
     if (!S.duration && (S.kind === 'promo' || S.kind === 'film') && S.voice === 'none') S.duration = defaultDuration(S.kind); // "as long as its voice" kept from a film that spoke, in one that does not
     if (S.kind === 'release' && !S.release?.tag) S.release = { tag: S.product?.tag || null };
+    fitRecipe();
     autoName();
   }
   /** A remembered brief, taken as far as today's schema still has what it names: a transition, a look
@@ -757,6 +776,7 @@
     };
     S.backdrop = null;
     motionView = null;
+    fitRecipe();
   }
   function stepFilm(pane) {
     const last = CTX.last;
@@ -1617,7 +1637,7 @@
     if (!shown(k)) return null;
     const wrap = h('div', { class: 'field' }, h('span', { class: 'flabel' }, f.label));
     if (f.type === 'enum' || f.type === 'multi') {
-      let opts = f.options;
+      let opts = offered(k);
       if (k === 'duration') {
         opts = opts.filter((o) => f.byKind[S.kind].includes(o.value) && (o.value || S.kind === 'release' || S.kind === 'tutorial' || S.voice !== 'none'))
           .map((o) => (o.value || S.kind === 'release' ? o : S.kind === 'tutorial' ? { ...o, label: 'From the story', hint: 'as long as the voice takes' } : { ...o, label: 'From the voice', hint: 'as long as its lines take' }));
@@ -1904,7 +1924,7 @@
   const reachable = (i) => i <= seen || STEPS.slice(0, i).every((s) => s.ok());
   function go(i, target) { // target: what to bring in sight, a row Review's Edit opened; else what is chosen here
     if (!reachable(i)) return;
-    if (i !== cur) { entering = true; goingBack = i < cur; if (live.theatre) setTheatre(false); hush(); } // a new step arrives (and what was playing, or about to, stops); a choice inside one just updates it
+    if (i !== cur) { entering = true; goingBack = i < cur; if (live.theatre) setTheatre(false); hush(); if (i >= at('output')) yearAgain(); } // a new step arrives (and what was playing, or about to, stops); a choice inside one just updates it
     cur = i; seen = Math.max(seen, i); render();
     const pane = $('#pane'); pane.scrollTop = 0;
     if (target) inSight(pane.querySelector(target), 'start'); // the card, and its panel under it
