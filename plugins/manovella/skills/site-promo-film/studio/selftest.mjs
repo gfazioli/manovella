@@ -1366,6 +1366,32 @@ check(!!year.year?.data && year.year.data === join(year.work || '', 'src', 'year
   const flapAt = PLAN.shortest({ scenes: IDS, style: 'flap' }), unread = [];
   for (const hash of ['aspect=1:1&duration=15', 'aspect=16:9&duration=15&style=type', `aspect=9:16&duration=${flapAt}&style=flap`]) { const r = read(hash); if (r.code !== 0 || r.ok !== 5 || r.fail) unread.push(`${hash}: exit ${r.code}, ${r.ok} read, ${r.fail} not (${r.says.slice(0, 120)})`); }
   check(!unread.length, `year: every title is read, by layoutcheck's own timing of what is drawn: 15 s in rise, 15 s typed, ${flapAt} s on a flap board${unread.length ? ` (${unread.join(' | ')})` : ''}`);
+  // The closing card of a year still running says the day it was counted through, after the name. A name too long
+  // for the line is the part cut, never that day: a login of 39 characters (the longest GitHub gives) with a name
+  // longer than the line, in every aspect. What the card writes is read as the page draws it (fillText), with where it lands
+  const { yearData: dataOf } = await import(pathToFileURL(YEAR_MJS).href), model = JSON.parse(readFileSync(YEAR_JSON, 'utf8')), until = '2026-09-20';
+  const long = dataOf({ ...model, user: { ...model.user, login: 'a-login-of-thirty-nine-characters-acme1', name: 'Bartholomew Maximilian Featherstonehaugh-Cholmondeley of the Acme Corporation International' }, finished: false, through: until, days: model.days.filter((x) => x.day <= until), months: model.months.map((x, i) => (i > 8 ? { ...x, count: 0, future: true } : x)) });
+  const so = join(TMP, 'year-long'); mkdirSync(so);
+  for (const f of ['year.html', 'film.js', 'fx.js', 'type.js', 'year-plan.js']) copyFileSync(join(KIT, 'template', f), join(so, f));
+  writeFileSync(join(so, 'year-data.js'), `window.YEAR = ${JSON.stringify(long)};\n`);
+  const cut = [];
+  for (const aspect of ['16:9', '1:1', '9:16']) {
+    const lp = await browser.newPage({ viewport: { width: 1080, height: 1080 }, deviceScaleFactor: 1 });
+    await lp.addInitScript(() => {
+      const fill = CanvasRenderingContext2D.prototype.fillText; window.__said = [];
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
+        const m = this.getTransform(), w = this.measureText(text).width, x0 = this.textAlign === 'right' ? x - w : this.textAlign === 'center' ? x - w / 2 : x;
+        window.__said.push({ text: String(text), l: m.a * x0 + m.e, r: m.a * (x0 + w) + m.e, y: m.d * y + m.f });
+        return fill.call(this, text, x, y, ...rest);
+      };
+    });
+    await lp.goto(`${pathToFileURL(join(so, 'year.html')).href}#aspect=${aspect}`);
+    const r = await lp.evaluate(() => window.ready.then(() => { window.__said.length = 0; window.seek(0); return { said: window.__said, width: window.PROMO_META.width }; })).catch((e) => ({ said: [], width: 0, err: e.message }));
+    const line = r.said.find((x) => /through Sep 20$/.test(x.text)), beside = line ? r.said.filter((x) => x !== line && Math.abs(x.y - line.y) < 2 && x.l < line.r && x.r > line.l) : [];
+    if (!line || !/…  ·  through Sep 20$/.test(line.text) || line.l < 0 || line.r > r.width || beside.length) cut.push(`${aspect}: ${r.err || (line ? `${line.text.slice(0, 24)}… from ${Math.round(line.l)} to ${Math.round(line.r)} of ${r.width}${beside.length ? `, over "${beside[0].text.slice(0, 30)}"` : ''}` : `no day on the card: ${r.said.map((x) => x.text).filter((t) => /Barth/.test(t)).join(' / ').slice(0, 80)}`)}`);
+    await lp.close();
+  }
+  check(!cut.length, `year: a name too long for the card's line is cut, and the day a year still running was counted through stays, on the card and clear of the total, with a login of 39 characters (${cut.join(' | ') || '16:9, 1:1, 9:16'})`);
   const tooShort = read('aspect=1:1&duration=9');
   check(!fit(9, IDS) && tooShort.code === 1 && tooShort.fail > 0, `year: and a film the plan calls short is one layoutcheck fails on reading time (9 s, every scene: exit ${tooShort.code}, ${tooShort.fail} titles not read)`);
 }
