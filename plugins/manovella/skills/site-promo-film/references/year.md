@@ -15,7 +15,9 @@ the build like any other; the stops of §0 and §6 hold. The sections it names (
 - **`node year.mjs year.json --out year-data.js`** (in `src/`) checks it is a year's model and
   writes `window.YEAR`, the script `year.html` loads (a page opened from disk may not fetch a JSON
   file). It prints whose year it is, through which day, and its total: say that line to the user.
-  A file that is not the model exits 1 and says which fields are missing. The avatar's address is
+  A file that is not the model exits 1 and says which fields are missing; so does one whose days
+  are not every calendar day from 1 January to `through`, in order (the dates are not kept: a
+  day's place is its date), or one in UTF-16 cut to an odd number of bytes. The avatar's address is
   left out: a page that loaded it would make a network call. The file is read in whichever
   encoding the shell wrote it: Windows PowerShell 5.1's `>` writes UTF-16, and that is a year too.
 - **`window.YEAR`, as `year.html` reads it** (the model's own numbers, none recomputed; what the
