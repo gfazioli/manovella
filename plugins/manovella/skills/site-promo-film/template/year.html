@@ -13,6 +13,7 @@ canvas{display:block}
 <script src="film.js"></script><!-- the stage, springs, the timeline and its cuts -->
 <script src="fx.js"></script><!-- the look: backdrop, light, grain -->
 <script src="type.js"></script><!-- the headlines -->
+<script src="year-plan.js"></script><!-- the plan: which scenes, how long each, how fast the titles (the Studio reads it too) -->
 <script src="year-data.js"></script><!-- window.YEAR: node year.mjs <year.json> --out year-data.js -->
 <script>
 'use strict';
@@ -20,7 +21,7 @@ canvas{display:block}
  * Year reel: a GitHub year as a film, on the Data story format. The numbers are window.YEAR's
  * (year-data.js, written by scripts/year.mjs): references/year.md has the data and its contract.
  *
- * Six scenes on a timeline, each optional (SETUP.scenes), sharing the film's length by weight:
+ * Six scenes on a timeline, each optional (SETUP.scenes), sharing the film's length by weight (year-plan.js):
  *   calendar    the year's days filling one by one, the contributions counting with them
  *   counters    contributions, commits, pull requests, releases, stars earned
  *   months      month by month, the busiest one named
@@ -69,6 +70,8 @@ const COPY = {
 
 const Y = window.YEAR;
 if (!Y) throw new Error('year-data.js is missing: node year.mjs <year.json> --out year-data.js');
+const PLAN = window.YEAR_PLAN;
+if (!PLAN) throw new Error('year-plan.js is missing: copy it beside this page, from the kit\'s template/');
 const FRAME = {
   '16:9': { w: 1920, h: 1080, box: { x: 130, y: 96, w: 1660, h: 888 }, wide: true },
   '1:1': { w: 1080, h: 1080, box: { x: 84, y: 84, w: 912, h: 912 } },
@@ -272,10 +275,10 @@ const countAt = (front) => { const d = clamp(front, 0, N), w = Math.floor(d); re
 
 // ---------------------------------------------------------------- what every scene shares
 const EYE = WIDE ? 30 : 26, HEAD = WIDE ? 64 : 54, TOP = B.y + (WIDE ? 160 : 132);
-const HEAD_AT = 0.2; // seconds into its scene a title starts to arrive
+let TITLE_PACE = 1; // how fast the titles arrive: the plan's, above 1 only in a film too short for them at the style's own speed
 function header(lt, title) {
   arrive(lt, 0.1, () => T(`@${Y.login}  ·  ${Y.year}`, B.x, B.y + EYE * 0.8, EYE, { w: 600, col: dim() }));
-  TYPE.draw(ctx, lt, { lines: [title], x: B.x, y: B.y + EYE + 16, align: 'left', valign: 'top', size: HEAD, family: DISPLAY, weight: 700, ls: -0.012, color: LOOK.ink, accent: C.accent, style: SETUP.headline, at: HEAD_AT });
+  TYPE.draw(ctx, lt, { lines: [title], x: B.x, y: B.y + EYE + 16, align: 'left', valign: 'top', size: HEAD, family: DISPLAY, weight: 700, ls: -0.012, color: LOOK.ink, accent: C.accent, style: SETUP.headline, at: PLAN.HEAD_AT, pace: TITLE_PACE });
 }
 // The backdrop is one, the film's own, under every scene. With a cut that moves or mixes the scenes (SHEER) they
 // are drawn without it and it stays still behind them: only the data travels. A cut that lays one scene over
@@ -494,15 +497,15 @@ function drawCard(lt, dur, rest) {
 
 // ---------------------------------------------------------------- the timeline
 const SCENES = {
-  calendar: { weight: 5, chapter: COPY.calendar(Y.year), draw: drawCalendar, has: true },
-  counters: { weight: 3.5, chapter: COPY.counters, draw: drawCounters, has: true },
-  months: { weight: 3, chapter: COPY.monthsTitle, draw: drawMonths, has: true },
-  repos: { weight: 3.5, chapter: COPY.repos, draw: drawRepos, has: REPOS.length > 0 },
-  highlights: { weight: 3, chapter: COPY.highlights, draw: drawHighlights, has: HIGHLIGHTS.length > 0 },
-  closing: { weight: 2.3, chapter: COPY.review, draw: (lt, dur) => drawCard(lt, dur, false), has: true },
+  calendar: { chapter: COPY.calendar(Y.year), draw: drawCalendar },
+  counters: { chapter: COPY.counters, draw: drawCounters },
+  months: { chapter: COPY.monthsTitle, draw: drawMonths },
+  repos: { chapter: COPY.repos, draw: drawRepos },
+  highlights: { chapter: COPY.highlights, draw: drawHighlights },
+  closing: { chapter: COPY.review, draw: (lt, dur) => drawCard(lt, dur, false) },
 };
 for (const s of SETUP.scenes) if (!SCENES[s]) throw new Error(`no scene '${s}' (${Object.keys(SCENES).join(', ')})`);
-const ON = Object.keys(SCENES).filter((s) => SETUP.scenes.includes(s) && SCENES[s].has); // always in the film's order
+const ON = PLAN.shown(SETUP.scenes, Y); // always in the film's order, without the ones the data has nothing for
 if (!ON.length) throw new Error('no scene to show: SETUP.scenes names none the data has something for');
 const LOOP = ON.includes('closing');
 META.loop = LOOP;
@@ -516,55 +519,16 @@ const REST = {
   repos: Math.max(0.7 + 5 * 0.07 + settle(1.4, 0.9), 0.85 + settle(1.3, 0.92)),
   highlights: 0.45 + 2 * 0.12 + settle(1.7, 1),
 };
-const CUT_MIN = 0.15; // seconds: a shorter transition is a flicker, so those scenes just cut
-// A scene's title has to be up, whole, long enough to be read: layoutcheck's time for a headline (half a second and
-// 0.3 s a word) and a beat for the frames it samples. It is read from the moment its last word is up (rise brings one
-// every 0.09 s, each up within 0.3 s: 0.51 to 0.69 s measured for one to four words) or from the end of the cut in,
-// whichever comes later, to the start of the cut out.
-const READ = { base: 0.5, perWord: 0.3, beat: 0.1, word: 0.09, up: 0.3 };
-const FLOOR = { open: 0.6, closing: 1.2 }; // the cards have no title: this long at least, to be seen
-const words = (id) => (SCENES[id] && id !== 'closing' ? String(SCENES[id].chapter).trim().split(/\s+/).length : 0);
-const reads = (id) => (words(id) ? READ.base + READ.perWord * words(id) + READ.beat : 0);
-const arrives = (id) => (words(id) ? HEAD_AT + READ.word * (words(id) - 1) + READ.up : 0);
-/** `total` seconds shared by weight. A scene whose share is under its floor takes its floor, and the others share
- *  what is left; null when the floors alone are more than there is. */
-function share(plan, total, floor) {
-  const pinned = plan.map(() => false);
-  for (;;) {
-    const left = total - plan.reduce((a, p, i) => a + (pinned[i] ? floor[i] : 0), 0), sum = plan.reduce((s, p, i) => s + (pinned[i] ? 0 : p.weight), 0);
-    if (left < -1e-9) return null;
-    const unit = sum ? left / sum : 0, low = plan.map((p, i) => !pinned[i] && p.weight * unit < floor[i] - 1e-9);
-    if (!low.some(Boolean)) return plan.map((p, i) => (pinned[i] ? floor[i] : p.weight * unit));
-    low.forEach((l, i) => { if (l) pinned[i] = true; });
-  }
-}
-/** The plan's times: each scene's length, and each cut's, between plan[j] and plan[j + 1]. The scenes share the
- *  film's length by weight, and one too short for its title to be read takes what that needs from the others
- *  (20 s with every scene: none does); when there is not enough for every title the film keeps its weights, and
- *  `short` names the scenes that are not up long enough. A cut is the film's own, shortened where a scene it joins
- *  is too short for it (a scene's cuts take half of it at most), and none is under CUT_MIN. Lengths and cuts depend
- *  on each other: a few rounds settle them. */
-function lay(plan) {
-  const n = plan.length, own = SETUP.cut.kind === 'cut' ? 0 : SETUP.cut.dur;
-  const floors = (ov) => plan.map((p, i) => FLOOR[p.id] ?? (reads(p.id) ? reads(p.id) + Math.max(ov[i - 1] ?? 0, arrives(p.id)) + (ov[i] ?? 0) : 0));
-  const durs = (ov) => {
-    const total = DUR + ov.reduce((a, v) => a + v, 0), unit = total / plan.reduce((s, p) => s + p.weight, 0);
-    return share(plan, total, floors(ov)) || plan.map((p) => p.weight * unit);
-  };
-  let ov = Array.from({ length: Math.max(0, n - 1) }, () => own);
-  for (let round = 0; round < 12; round++) {
-    const cap = durs(ov).map((d, i) => (d * 0.5) / ((i > 0) + (i < n - 1) || 1));
-    ov = ov.map((v, j) => Math.min(own, cap[j], cap[j + 1]));
-  }
-  ov = ov.map((v) => (v < CUT_MIN ? 0 : v));
-  const dur = durs(ov), floor = floors(ov);
-  return { ov, dur, short: plan.filter((p, i) => dur[i] < floor[i] - 1e-6).map((p) => p.id) };
-}
 let TL;
 function build() {
-  const only = ON.length === 1 && LOOP; // the card alone: it stands
-  const plan = only ? [{ id: 'open', weight: 1 }] : [...(LOOP ? [{ id: 'open', weight: 1.2 }] : []), ...ON.map((id) => ({ id, weight: SCENES[id].weight }))];
-  const { ov, dur: durs, short } = lay(plan);
+  // The plan is year-plan.js's: each scene's length, each cut's, and how fast the titles arrive. A scene keeps the
+  // time its title needs to be read, taking it from the others; in a film too short for that the titles arrive
+  // faster, and `tight` names the scenes whose title is not up long enough even so.
+  const { plan, cut: ov, dur: durs, pace, tight } = PLAN.plan({
+    duration: DUR, scenes: ON, style: SETUP.headline, cut: SETUP.cut.kind === 'cut' ? 0 : SETUP.cut.dur,
+    titles: Object.fromEntries(ON.filter((id) => id !== 'closing').map((id) => [id, String(SCENES[id].chapter)])),
+  });
+  TITLE_PACE = META.titlePace = pace;
   const scenes = plan.map((p, i) => {
     const draw = p.id === 'open' ? (lt, dur) => drawCard(lt, dur, true) : SCENES[p.id].draw, card = p.id === 'open' || p.id === 'closing';
     const dur = durs[i], free = Math.max(0.05, dur - (ov[i] ?? 0)); // until its own cut out begins
@@ -574,8 +538,8 @@ function build() {
     };
   });
   // the scenes not up long enough even so: the film still plays, and says what layoutcheck will say of their titles
-  META.tight = short;
-  if (short.length) console.warn(`${DUR} s is short for these ${ON.length} scenes: ${short.map((id) => (id === 'open' ? 'the opening card' : id)).join(', ')} ${short.length > 1 ? 'are' : 'is'} not up long enough to be read. A longer film, or fewer scenes.`);
+  META.tight = tight;
+  if (tight.length) console.warn(`${DUR} s is short for these ${ON.length} scenes: ${tight.map((id) => (id === 'open' ? 'the opening card' : id)).join(', ')} ${tight.length > 1 ? 'are' : 'is'} not up long enough to be read. A longer film, or fewer scenes.`);
   TL = FILM.timeline({ W, H, scenes, trans: SETUP.cut, use: (g) => { ctx = g; }, under: SHEER ? (g, t) => backdrop(t) : null, over: (g, t) => { g.setTransform(1, 0, 0, 1, 0, 0); LOOK.finish(g, t, OPTS); } });
   META.chapters = TL.chapters;
   const cal = TL.scenes.find((s) => s.id === 'calendar'); // the calendar is still filling at its scene's own checkpoint: one more, filled
