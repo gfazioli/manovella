@@ -88,9 +88,11 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { HOME, untilde, tl, MANY, prefsDir, readSettings, writeSettings, folder, folders, workRoot } from '../scripts/settings.mjs';
 import { cacheDir, findChrome, openInBrowser, userDir } from '../scripts/platform.mjs';
-import { yearData } from '../scripts/year.mjs';
+import { readYear } from '../scripts/year.mjs';
+import '../template/year-plan.js'; // the Year reel's plan, the page's own: it leaves YEAR_PLAN on globalThis
 
 const run = promisify(execFile);
+const { YEAR_PLAN } = globalThis;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SKILL = dirname(HERE);
 const ROUTES = { // URL prefix → directories searched in order
@@ -721,14 +723,20 @@ async function check(body) {
   if (b.recipe === 'year') {
     const file = String(body.yearData || '').trim().slice(0, 500);
     b.year = { source: file || null, data: null, scenes: multi('yearScenes') || [] };
+    let year = null;
     if (file) {
-      try { const d = yearData(JSON.parse(readFileSync(await local(resolve(untilde(file))), 'utf8'))); Object.assign(b.year, { login: d.login, year: d.year, finished: d.finished, through: d.through }); }
+      try { year = readYear(await local(resolve(untilde(file)))); Object.assign(b.year, { login: year.login, year: year.year, finished: year.finished, through: year.through }); }
       catch (e) { err.push(`yearData: ${file}: ${e.code === 'ENOENT' ? 'no such file' : e instanceof SyntaxError ? 'not JSON' : e.message}`); }
     }
-    // each scene needs its time for its title to be read (the schema's `seconds`): a film shorter than the ones
-    // chosen need together fails layoutcheck once it is built, so it is refused here. One as long as its voice has no length yet
-    const need = b.year.scenes.reduce((a, v) => a + (F.yearScenes.options.find((o) => o.value === v).seconds || 0), 0);
-    if (b.duration > 0 && b.duration < need) err.push(`duration: ${b.duration} s is short for these scenes (${b.year.scenes.join(', ')}): they need ${need} s to be read. A film of ${durs.find((d) => d >= need) || Math.ceil(need)} s or longer, or fewer scenes`);
+    // The length is the page's own plan's to judge (template/year-plan.js): the scenes this year shows, each with the
+    // time its title needs to be read in the headline style chosen. A film too short for them fails layoutcheck once
+    // it is built, so it is refused here. One as long as its voice has no length yet
+    const on = YEAR_PLAN.shown(b.year.scenes, year), ask = { scenes: on, style: b.motion.text || 'rise', year: year?.year };
+    if (b.year.scenes.length && !on.length) err.push(`yearScenes: ${file} has nothing to show for ${b.year.scenes.join(', ')}: choose another scene`);
+    else if (b.duration > 0 && !YEAR_PLAN.fits({ ...ask, duration: b.duration })) {
+      const need = YEAR_PLAN.shortest(ask, span?.[0], span && Math.max(span[0], 60));
+      err.push(`duration: ${b.duration} s is short for these scenes (${on.join(', ')}): ${need ? `they need ${need} s to be read. A film of ${durs.find((d) => d >= need) || need} s or longer, or fewer scenes` : 'fewer scenes'}`);
+    }
   }
   b.request = String(body.request || '').slice(0, 1000);
   return { err, brief: b };
@@ -1002,6 +1010,14 @@ const server = createServer(async (req, res) => {
         if (!existsSync(p)) return json(res, 404, { error: 'no such file' });
         if (!statSync(p).isFile()) return json(res, 404, { error: 'a folder' });
         try { return json(res, 200, await beatsOf(p)); } catch (e) { return json(res, 422, { error: 'not audio ffmpeg can read' }); }
+      }
+      case 'year': { // whose year a file is and which scenes it has something for: the line under Scenes counts those.
+        // A path half typed is no fault: 200 with the reason, so the window's console stays clean; and it may name
+        // any file, so one too large to be a year (a hundred times the sample) is not read
+        const p = resolve(untilde(url.searchParams.get('path') || ''));
+        if (!existsSync(p) || !statSync(p).isFile()) return json(res, 200, { error: 'no such file' });
+        if (statSync(p).size > 16e6) return json(res, 200, { error: 'not a year' });
+        try { const d = readYear(await local(p)); return json(res, 200, { login: d.login, year: d.year, shows: YEAR_PLAN.shown(YEAR_PLAN.ORDER, d) }); } catch (e) { return json(res, 200, { error: e instanceof SyntaxError ? 'not JSON' : e.message }); }
       }
       case 'exists': { // is there a work folder with this name already, or a delivered film? and where it would go
         const n = url.searchParams.get('name') || '', to = SLUG.test(n) ? deliveryDir(n, url.searchParams.get('product') || '') : null;

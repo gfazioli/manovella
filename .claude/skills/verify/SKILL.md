@@ -15,7 +15,9 @@ Like a film's `src/`: copy `template/promo.html`, `reel.html`, `film.js`, `fx.js
 `type.js`, `scripts/render.mjs`, `scripts/beats.mjs` (and `../release-film/template/release.html`)
 into a folder under the job's tmp, and link `node_modules` from a folder where `npm i
 playwright-core` was run (render.mjs drives the installed Chrome, nothing is downloaded). Run
-everything in a subshell, `( cd <folder> && … )`: a bare `cd` is refused by a hook.
+everything in a subshell, `( cd <folder> && … )`: a bare `cd` is refused by a hook. The Year reel
+(`template/year.html`) takes `year-plan.js` and `year-data.js` beside it; its plan is asked without a
+page too: `await import('…/template/year-plan.js')`, then `globalThis.YEAR_PLAN.plan({ duration, scenes, style })`.
 
 ## Soundtracks with known beats
 

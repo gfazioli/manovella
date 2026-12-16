@@ -512,15 +512,36 @@
   const yearFile = () => { const f = S.yearData.trim(); return f && tilde(f); };
   const scenesLabel = () => S.yearScenes.map((v) => opt('yearScenes', v).label.toLowerCase()).join(', ');
   const allScenes = () => S.yearScenes.length === F.yearScenes.options.length;
-  /** A Year reel's scenes each need their time for the title to be read (the schema's `seconds`), so a film shorter
-   *  than the ones chosen need together is one layoutcheck fails: what they need, whether the length gives it (a
-   *  film as long as its voice has none yet), the shortest length offered that does, and all of it in words. */
-  const yearNeeds = () => S.yearScenes.reduce((a, v) => a + (opt('yearScenes', v)?.seconds || 0), 0);
-  const yearFits = () => S.recipe !== 'year' || !S.duration || S.duration >= yearNeeds();
-  const yearLength = () => durLabel((F.duration.byKind[S.kind] || []).find((d) => d >= yearNeeds()) || Math.ceil(yearNeeds()));
-  const yearShort = () => `${durLabel(S.duration)} is short for these scenes: ${yearLength()} or longer, or fewer scenes`;
+  /** The year's file as the Studio read it (/api/year: whose year, and the scenes it has something for), asked again
+   *  when the path changes; null until it answers, and for a file that is not there or not a year (every scene
+   *  chosen counts). refresh() says what came. */
+  let YEARFILE = null, yearAsked = null;
+  const yearLook = debounce(async () => {
+    const path = S.yearData.trim();
+    try { const d = await api('year?path=' + encodeURIComponent(path)); if (path === S.yearData.trim() && d.shows) { YEARFILE = d; refresh(); } } catch { /* no answer: every scene chosen counts */ }
+  }, 300);
+  const yearKnown = () => {
+    const path = S.yearData.trim();
+    if (yearAsked !== path) { yearAsked = path; YEARFILE = null; if (path) yearLook(); }
+    return YEARFILE;
+  };
+  /** A Year reel's length is the page's own plan's to judge (template/year-plan.js, which year.html lays the film
+   *  by): the scenes the film will show (the ones chosen, less those the year's file has nothing for), each with the
+   *  time its title needs to be read in the headline style chosen. What they need (the shortest length that reads),
+   *  whether the length gives it (a film as long as its voice has none yet), the shortest offered that does, and
+   *  all of it in words. */
+  const yearOn = () => { const y = yearKnown(); return S.yearScenes.filter((v) => !y || y.shows.includes(v)); };
+  const yearAsk = () => ({ scenes: yearOn(), style: S.motion.text || 'rise', year: yearKnown()?.year });
+  const yearNeeds = () => { const r = durRange(S.kind) || [3, 60]; return YEAR_PLAN.shortest(yearAsk(), r[0], Math.max(r[0], 60)) ?? r[1]; };
+  const yearFits = () => S.recipe !== 'year' || (yearOn().length > 0 && (!S.duration || YEAR_PLAN.fits({ ...yearAsk(), duration: S.duration })));
+  const yearLength = () => durLabel((F.duration.byKind[S.kind] || []).find((d) => d >= yearNeeds()) || yearNeeds());
+  const yearEmpty = 'This year has nothing to show for the scenes chosen: choose another';
+  const yearShort = () => (yearOn().length ? `${durLabel(S.duration)} is short for these scenes: ${yearLength()} or longer, or fewer scenes` : yearEmpty);
   const yearSays = () => {
-    const n = S.yearScenes.length, need = `${n === 1 ? 'This scene needs' : allScenes() ? `All ${n} scenes need` : `These ${n} scenes need`} ${yearNeeds()} s to be read`;
+    const on = yearOn(), n = on.length, out = S.yearScenes.filter((v) => !on.includes(v)).map((v) => opt('yearScenes', v).label.toLowerCase());
+    if (!n) return `${yearEmpty}.`;
+    const left = out.length ? `This year has nothing to show for ${out.join(' and ')}: left out. ` : '';
+    const need = `${left}${n === 1 ? 'This scene needs' : n === F.yearScenes.options.length ? `All ${n} scenes need` : `These ${n} scenes need`} ${yearNeeds()} s to be read`;
     if (!S.duration) return `${need}: a film as long as its voice has to last that.`;
     return yearFits() ? `${need}: ${durLabel(S.duration)} gives it.` : `${need}, and the film is ${durLabel(S.duration)}. Make it ${yearLength()} or longer, or leave a scene out.`;
   };
@@ -1678,7 +1699,7 @@
     if (f.description) wrap.append(h('div', { class: 'desc' }, f.description));
     if (k === 'yearScenes') { // what the scenes chosen need, and the length to choose: said here, and Continue waits for it
       const fit = h('div', { class: 'desc', id: 'year-fit', role: 'status' }), words = h('span'), to = h('button', { class: 'e', onclick: () => { FOLD.output = 'film'; render(); } }, 'Set the length');
-      const say = () => { words.textContent = `${yearSays()} `; fit.classList.toggle('warn', !yearFits()); to.style.display = yearFits() ? 'none' : ''; };
+      const say = () => { words.textContent = `${yearSays()} `; fit.classList.toggle('warn', !yearFits()); to.style.display = yearFits() || !yearOn().length ? 'none' : ''; };
       fit.append(words, to); say(); SAYS.push(say); // a length typed redraws nothing: refresh() says it again
       wrap.append(fit);
     }

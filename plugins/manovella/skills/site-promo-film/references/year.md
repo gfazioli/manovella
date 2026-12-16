@@ -16,7 +16,8 @@ the build like any other; the stops of §0 and §6 hold. The sections it names (
   writes `window.YEAR`, the script `year.html` loads (a page opened from disk may not fetch a JSON
   file). It prints whose year it is, through which day, and its total: say that line to the user.
   A file that is not the model exits 1 and says which fields are missing. The avatar's address is
-  left out: a page that loaded it would make a network call.
+  left out: a page that loaded it would make a network call. The file is read in whichever
+  encoding the shell wrote it: Windows PowerShell 5.1's `>` writes UTF-16, and that is a year too.
 - **`window.YEAR`, as `year.html` reads it** (the model's own numbers, none recomputed; what the
   page can work out from these, the year's length, the weekday of 1 January, the days counted, is
   not written):
@@ -60,29 +61,37 @@ order, sharing the film's length by weight. At 20 s:
 - **The loop**: the film opens on the closing card exactly as it ends on it, so `loopcheck` prints
   PSNR inf in every aspect. Without `closing` the film starts on its first scene and is not a loop
   (`PROMO_META.loop` is false): say so when the brief leaves it out of a 1:1 cut meant to loop.
-- **Length**: 20 s by default, and each scene needs its own time for its title to be read
-  (`layoutcheck`'s reading time: half a second and 0.3 s a word, from the moment the title is whole
-  to the cut out). In seconds: the calendar, the counters and the repositories 3 each, the months
-  2.5, the highlights 1.5, the closing card 2 (with the card the film opens on). **A film needs their
-  sum**: 15 s for all six, so 15 s and longer take every scene; 10 s takes the calendar, the
-  counters, the highlights and the card (9.5 s); 6 s the calendar and the card (5 s), or two scenes
-  of 3 s. The Studio says the sum under Scenes, holds Continue under it and refuses a shorter brief
-  (`yearScenes`' `seconds` in `studio/schema.json`); a brief written by hand keeps to the same sums.
+- **Length**: 20 s by default, and what a film needs is **the page's own plan's to say**
+  (`template/year-plan.js`: `year.html` lays the film by it, and the Studio and its brief check
+  ask the same file, so the three cannot disagree). Each scene's title has to be up, whole, for
+  `layoutcheck`'s reading time (half a second and 0.3 s a word) between the cut in and the cut
+  out. With the kit's titles and `rise`, the recipe's headline: **15 s and longer take every
+  scene** (12 s is the least); **10 s takes any four**, and five when the highlights and the
+  closing card are both among them; **6 s takes any two**, and three when two of them are the
+  months, the highlights or the closing card.
+  - The Studio says under Scenes what the ones chosen need (the shortest whole second that
+    reads), holds Continue and Create brief under it, and refuses a shorter brief in words. It
+    counts the scenes the film will show, so not one the year's file has nothing for, in the
+    headline style chosen. By hand, ask the plan (`YEAR_PLAN.fits({ duration, scenes, style })`,
+    `YEAR_PLAN.shortest(…)`) or the page: `PROMO_META.tight` names the scenes too short.
   - The scenes share the length by weight, and one whose share is short of what its title needs
     takes that from the others (at 20 s with every scene none does). Any length starts, loops and
     seeks exactly: a scene too short for its own pace plays faster, so every number still stops on
     its value before the cut, and a cut takes half of a scene it joins at most (under 0.15 s the two
     scenes just cut).
-  - Under the sum there is not enough for every title: the page keeps its weights, names the scenes
+  - **Faster titles.** When the length cannot give every title its time at the style's own speed,
+    the titles arrive faster, all of them alike, by as little as it takes and twice as fast at
+    most (`PROMO_META.titlePace`, `type.js`'s `pace`): the same look, only quicker, and a film that
+    reads at the style's own speed is not touched. The plan knows how long each style takes to
+    have a title whole (`type` and `flap` write it letter by letter, `wipe` and `decode` uncover
+    it), so every scene together needs 12 s in `rise`, 13 s in `wipe`, `flap`, `decode` and
+    `odometer`, 14 s in `type`; at 15 s only `type` is quicker (1.3 times), at 20 s none.
+  - Under that there is not enough for every title: the page keeps its weights, names the scenes
     too short in `PROMO_META.tight`, warns on the console, and `layoutcheck` fails it on reading
     time. Say so and make it longer or drop scenes, never ship it unread.
-  - The sums are measured on the titles as `COPY` has them (one to four words) and on `rise`, the
-    recipe's headline. A longer title needs 0.3 s a word more, which the page counts by itself and
-    the Studio cannot. A style that writes its line letter by letter (`type`, `flap`, `decode`,
-    `wipe`, and `odometer` on the calendar's year) has its title whole later, and the page does not
-    count that: with one of those, run `layoutcheck` on the stills' page before anything else, and
-    give the film more seconds or another style if a title is short (`type` at 20 s with every
-    scene is).
+  - The page counts its titles as `COPY` has them; the Studio, before the film has words of its
+    own, the kit's (one to four words). A title reworded or translated longer needs 0.3 s a word
+    more: look at `PROMO_META.tight` on the built page, and run `layoutcheck` as for any film.
 - **Three layouts, never a crop**: `#aspect=16:9`, `1:1` or `9:16` on one page. The vertical one
   keeps what it says inside what Reels and Shorts both leave clear of their own interface
   (`layoutcheck`'s bands: at rest nothing is right of x 888 or below y 1248 of 1080 × 1920); only
@@ -92,7 +101,7 @@ order, sharing the film's length by weight. At 20 s:
 
 ## The build
 
-1. Copy `template/year.html`, `film.js`, `fx.js`, `type.js` and `scripts/year.mjs` into `src/` with
+1. Copy `template/year.html`, `year-plan.js`, `film.js`, `fx.js`, `type.js` and `scripts/year.mjs` into `src/` with
    the scripts every film takes (§5, `references/files.md`), then `node year.mjs year.json`.
 2. **`SETUP`, at the top of the page, from the brief**: `duration`, `scenes` (`year.scenes`),
    `short` (`resolution`), `fps`, `look`, `cut` (`motion.transition`, with its `dur`),
