@@ -65,9 +65,9 @@ order, sharing the film's length by weight. At 20 s:
   (`PROMO_META.loop` is false): say so when the brief leaves it out of a 1:1 cut meant to loop.
 - **Length**: 20 s by default, and what a film needs is **the page's own plan's to say**
   (`template/year-plan.js`: `year.html` lays the film by it, and the Studio and its brief check
-  ask the same file, so the three cannot disagree). Each scene's title has to be up, whole, for
-  `layoutcheck`'s reading time (half a second and 0.3 s a word) between the cut in and the cut
-  out. With the kit's titles and `rise`, the recipe's headline: **15 s and longer take every
+  ask the same file, so on the film's own cut the three cannot disagree). Each scene's title has
+  to be up, whole, for `layoutcheck`'s reading time (half a second and 0.3 s a word) between the
+  cut in and the cut out. With the kit's titles and `rise`, the recipe's headline: **15 s and longer take every
   scene** (12 s is the least); **10 s takes any four**, and five when the highlights and the
   closing card are both among them; **6 s takes any two**, and three when two of them are the
   months, the highlights or the closing card.
@@ -94,6 +94,9 @@ order, sharing the film's length by weight. At 20 s:
   - The page counts its titles as `COPY` has them; the Studio, before the film has words of its
     own, the kit's (one to four words). A title reworded or translated longer needs 0.3 s a word
     more: look at `PROMO_META.tight` on the built page, and run `layoutcheck` as for any film.
+  - The same for a cut set by hand: the Studio and its check count the film's own 0.6 s, the page
+    its `SETUP.cut`, so with none (`#cut=cut`) or one of 1 s the page calls short a few films the
+    Studio took (about 70 of 21,924 tried, all of 12 s or less).
 - **Three layouts, never a crop**: `#aspect=16:9`, `1:1` or `9:16` on one page. The vertical one
   keeps what it says inside what Reels and Shorts both leave clear of their own interface
   (`layoutcheck`'s bands: at rest nothing is right of x 888 or below y 1248 of 1080 × 1920); only
