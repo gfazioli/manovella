@@ -472,12 +472,15 @@ function cardLayout() {
   const yearS = WIDE ? 330 : 280, by = WIDE ? B.y + 400 : B.y + (FRAME.tall ? 400 : 350), login = `@${Y.login}`, full = WIDE ? 76 : 60;
   const ls = Math.min(full, Math.floor((full * (B.w - 60)) / MW(login, full, 700, DISPLAY))); // a long login is set smaller
   const pitch = Math.floor(B.w / COLS), G = geom(pitch), sy = B.y + B.h - G.h - (WIDE ? 0 : 62);
-  const line = [Y.name && Y.name.toLowerCase() !== Y.login.toLowerCase() ? Y.name : null, Y.finished ? null : COPY.through(dateOf(N - 1))].filter(Boolean).join('  ·  ') || `github.com/${Y.login}`;
-  const total = `${TOTAL} ${COPY.inYear(Y.year, Y.finished)}`, lsz = WIDE ? 34 : 29;
+  const total = `${TOTAL} ${COPY.inYear(Y.year, Y.finished)}`, lsz = WIDE ? 34 : 29, lmax = WIDE ? B.w / 2 - 30 : B.w;
+  // the line under the login: the name and, in a year still running, the day it was counted through. A name too
+  // long is cut to the width that day leaves: the day is never the part an ellipsis takes
+  const name = Y.name && Y.name.toLowerCase() !== Y.login.toLowerCase() ? Y.name : null, day = Y.finished ? null : COPY.through(dateOf(N - 1)), sep = '  ·  ';
+  const line = name && day ? fit(name, lmax - MW(sep + day, lsz, 500), lsz, 500) + sep + day : fit(name || day || `github.com/${Y.login}`, lmax, lsz, 500);
   return CARD = {
     yearS, by, login, ls, lsz, eyebrow: (Y.finished ? COPY.review : COPY.running).toUpperCase(),
     pill: { w: MW(login, ls, 700, DISPLAY) + ls * 0.9, y: by + (WIDE ? 50 : 42), h: ls * 1.5, ink: lum(C.accent) > 0.6 ? '#101218' : '#fff' },
-    line: fit(line, WIDE ? B.w / 2 - 30 : B.w, lsz, 500), ly: WIDE ? sy - 44 : by + 42 + ls * 1.5 + 54,
+    line, ly: WIDE ? sy - 44 : by + 42 + ls * 1.5 + 54,
     cal: calendar(pitch, stripAt(B.x + (B.w - G.w) / 2, sy, pitch)),
     total: WIDE ? fit(total, B.w / 2 - 30, 34, 500) : fit(total, B.w, 28, 500), totalY: sy + 6 * pitch + G.s + 46,
   };
