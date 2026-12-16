@@ -566,9 +566,14 @@ void main() {
 
   // ---------------------------------------------------------------- grain tiles
   // Four, from one seeded sequence, so every worker and every machine draws the same grain. A look's
-  // `ready` makes them one a task (together they were most of a page's start, one long task);
-  // tiles() makes at once whatever is not made yet, for a page that draws before `ready`.
-  const nextTask = () => new Promise((r) => setTimeout(r));
+  // `ready` makes the ones it uses one a task, the first for dither and all four for moving grain
+  // (together they were most of a page's start, one long task); tiles(n) makes at once whatever is
+  // not made yet, for a page that draws before `ready`.
+  // A task waits for scheduler.yield() where there is one (Chromium; WebKit has none). A timeout,
+  // or a posted message, waits behind a whole frame of whatever else shares the thread: the
+  // Studio's hover preview is a hidden page beside its playing viewer, and with WebGL in software
+  // a dither look's four timeouts took 12-24 of the viewer's frames (1.4-3.1 s; now 35-57 ms).
+  const nextTask = globalThis.scheduler?.yield ? () => scheduler.yield() : () => new Promise((r) => setTimeout(r));
   const TILE = 512;
   const TILES = [];
   let maker = null;
@@ -591,14 +596,14 @@ void main() {
     })();
     TILES.push(maker());
   }
-  function tiles() {
-    while (TILES.length < 4) tile();
+  function tiles(n = 4) {
+    while (TILES.length < n) tile();
     return TILES;
   }
-  async function tilesSoon() {
-    while (TILES.length < 4) {
+  async function tilesSoon(n) {
+    while (TILES.length < n) {
       await nextTask();
-      if (TILES.length < 4) tile();
+      if (TILES.length < n) tile();
     }
   }
   const hash = (n) => {
@@ -900,7 +905,7 @@ void main() {
       }
       baked = c;
     })() : null;
-    const ready = Promise.all([baking, L.grain || L.dither ? tilesSoon() : null, glk && nextTask().then(glk)]);
+    const ready = Promise.all([baking, (L.grain || L.dither) && tilesSoon(L.grain ? 4 : 1), glk && nextTask().then(glk)]);
 
     const lcam = (cam, k) => ({ x: cam.x * k, y: cam.y * k, z: Math.pow(cam.z, k) });
     // identity on the device's own pixels, without film.js's subpixel jitter when it is installed
@@ -1058,7 +1063,7 @@ void main() {
       }
       if (spot) { const c = lcam(cam, spot.depth), [x, y] = place(spot.at, c); glow(ctx, x, y, spot.r * LONG * c.z, spot.rgb, spot.a); }
       ctx.globalCompositeOperation = 'source-over';
-      if (L.dither) noise(ctx, tiles()[0], 0, 0, L.dither); // static, so loopcheck keeps it
+      if (L.dither) noise(ctx, tiles(1)[0], 0, 0, L.dither); // static, so loopcheck keeps it
       if (L.grainOn !== 'frame') grain(ctx, t, opts);
       ctx.restore();
     }
