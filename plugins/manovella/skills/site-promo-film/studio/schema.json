@@ -394,38 +394,32 @@
         {
           "value": "calendar",
           "label": "Calendar",
-          "hint": "the days filling, one by one",
-          "seconds": 3
+          "hint": "the days filling, one by one"
         },
         {
           "value": "counters",
           "label": "Counters",
-          "hint": "contributions, commits, pull requests, releases, stars",
-          "seconds": 3
+          "hint": "contributions, commits, pull requests, releases, stars"
         },
         {
           "value": "months",
           "label": "Months",
-          "hint": "month by month, the busiest named",
-          "seconds": 2.5
+          "hint": "month by month, the busiest named"
         },
         {
           "value": "repos",
           "label": "Repositories",
-          "hint": "the top ones and their languages",
-          "seconds": 3
+          "hint": "the top ones and their languages"
         },
         {
           "value": "highlights",
           "label": "Highlights",
-          "hint": "longest streak, busiest day",
-          "seconds": 1.5
+          "hint": "longest streak, busiest day"
         },
         {
           "value": "closing",
           "label": "Closing card",
-          "hint": "the login and the year",
-          "seconds": 2
+          "hint": "the login and the year"
         }
       ]
     },

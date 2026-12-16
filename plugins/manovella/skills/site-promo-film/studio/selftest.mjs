@@ -76,7 +76,7 @@
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execSync } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
-import { mkdtempSync, readFileSync, readdirSync, mkdirSync, existsSync, rmSync, writeFileSync, chmodSync, statSync, realpathSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, mkdirSync, existsSync, rmSync, writeFileSync, chmodSync, statSync, realpathSync, copyFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1184,6 +1184,7 @@ check(spoken.voice?.kind === 'model' && spoken.voice?.captions === 'file', `prom
 // ---------------------------------------------------------------- a Year reel: a GitHub year, from a file on disk
 // the kit's sample year (a made-up account) is the file named; the data the template loads is what year.mjs makes of it
 const KIT = join(dirname(fileURLToPath(import.meta.url)), '..'), YEAR_JSON = join(KIT, 'template', 'year.json'), YEAR_MJS = join(KIT, 'scripts', 'year.mjs');
+const YEAR_NO_REPOS = join(TMP, 'year-no-repos.json'), YEAR_UTF16 = join(TMP, 'year-utf16le-bom.json'); // written below: a year with no repository, and the sample as Windows PowerShell 5.1 writes it
 {
   const made = join(TMP, 'year-data.js'), run = spawnSync(process.execPath, [YEAR_MJS, YEAR_JSON, '--out', made], { encoding: 'utf8' });
   const lf = (file) => readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); // a Windows checkout has the committed file with CRLF, year.mjs writes LF
@@ -1195,6 +1196,18 @@ const KIT = join(dirname(fileURLToPath(import.meta.url)), '..'), YEAR_JSON = joi
   const { yearData } = await import(pathToFileURL(YEAR_MJS).href), m = JSON.parse(readFileSync(YEAR_JSON, 'utf8')), cut = '2026-09-20';
   const days = m.days.filter((d) => d.day <= cut), d = yearData({ ...m, finished: false, through: cut, today: cut, elapsed: days.length, days, months: m.months.map((x, i) => (i > 8 ? { ...x, count: 0, future: true } : x)) });
   check(d.finished === false && d.through === cut && d.counts.length === 263 && d.levels.length === 263 && !('elapsed' in d) && d.months[11].future === true, `year: a year still running stops at its last day (${d.counts.length} days, through ${d.through})`);
+  // the file as other shells write it: Windows PowerShell 5.1's `>` is UTF-16 with a byte order mark, and an editor
+  // may leave UTF-8's. Each is read as the year it is, to the same data
+  const text = readFileSync(YEAR_JSON, 'utf8'), le = Buffer.from(text, 'utf16le');
+  const forms = { 'utf16le-bom': Buffer.concat([Buffer.from([0xFF, 0xFE]), le]), 'utf16be-bom': Buffer.concat([Buffer.from([0xFE, 0xFF]), Buffer.from(le).swap16()]), utf16le: le, 'utf8-bom': Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from(text, 'utf8')]) };
+  const wrong = [];
+  for (const [name, bytes] of Object.entries(forms)) {
+    const file = join(TMP, `year-${name}.json`), out = join(TMP, `year-${name}.js`); writeFileSync(file, bytes);
+    const r = spawnSync(process.execPath, [YEAR_MJS, file, '--out', out], { encoding: 'utf8' });
+    if (r.status !== 0 || lf(out) !== lf(made)) wrong.push(`${name}: ${r.stderr.trim().slice(0, 80) || 'other data'}`);
+  }
+  check(!wrong.length, `year: the file is read as UTF-16 with or without its mark (Windows PowerShell 5.1's redirect) and as UTF-8 with one (${wrong.join(' | ') || Object.keys(forms).join(', ')})`);
+  writeFileSync(YEAR_NO_REPOS, JSON.stringify({ ...m, topRepos: [] }));
 }
 const year = await wizard('year', async ({ page, idle, shot }) => {
   check(await page.locator('.card:has(.lbl:text-is("Year reel"))').count() === 1, 'year: the recipe has its card');
@@ -1221,20 +1234,31 @@ const year = await wizard('year', async ({ page, idle, shot }) => {
   await openFold(page, 'film');
   const at30 = await clock(30), at20 = await clock(20);
   check(/ \/ 30\.0 s$/.test(at30) && / \/ 20\.0 s$/.test(at20), `year: the preview runs the length chosen, all of it (30 s: ${at30}; 20 s: ${at20})`);
-  // each scene needs its time to be read: a length under what the five left need together (13.5 s) holds Continue,
+  // each scene needs its time to be read: a length under what the five left need together (11 s, by the page's own
+  // plan) holds Continue,
   // and the line under Scenes says what they need and the length to choose; a length that gives it lets go again
   const fit = () => page.$eval('#year-fit', (e) => ({ says: e.innerText.trim().replace(/\s+/g, ' '), warn: e.classList.contains('warn') }));
   const at10 = await clock(10), held = { off: await page.$eval('#next', (b) => b.disabled), why: (await page.textContent('#why')).trim() };
   check(/ \/ 10\.0 s$/.test(at10) && held.off && held.why === '10 s is short for these scenes: 15 s or longer, or fewer scenes', `year: a length too short for the scenes chosen holds Continue, which says why (${held.off ? 'held' : 'not held'}: ${held.why})`);
   await openFold(page, 'year');
   const short = await fit();
-  check(short.warn && short.says === 'These 5 scenes need 13.5 s to be read, and the film is 10 s. Make it 15 s or longer, or leave a scene out. Set the length', `year: under Scenes, what the ones chosen need and the length to choose (${short.says})`);
+  check(short.warn && short.says === 'These 5 scenes need 11 s to be read, and the film is 10 s. Make it 15 s or longer, or leave a scene out. Set the length', `year: under Scenes, what the ones chosen need and the length to choose (${short.says})`);
   await page.waitForTimeout(600); await shot('output-short');
   await page.click('#year-fit button'); await idle();
   check((await deckIds(page)).split(' ').includes('film*'), `year: Set the length opens the card the length is in (${await deckIds(page)})`);
   await clock(20); await openFold(page, 'year');
   const fits = await fit();
-  check(!(await page.$eval('#next', (b) => b.disabled)) && !(await page.textContent('#why')).trim() && !fits.warn && fits.says === 'These 5 scenes need 13.5 s to be read: 20 s gives it.', `year: a length that gives it lets Continue go (${fits.says})`);
+  check(!(await page.$eval('#next', (b) => b.disabled)) && !(await page.textContent('#why')).trim() && !fits.warn && fits.says === 'These 5 scenes need 11 s to be read: 20 s gives it.', `year: a length that gives it lets Continue go (${fits.says})`);
+  // a year with no repository: the page leaves that scene out, so the Studio counts the four it will show. 10 s, short
+  // for the five chosen, is enough for them, and the line says which scene is out; the sample named again, it is short again
+  const named = async (file, out) => { await page.fill('input[placeholder="~/year.json"]', file); await page.waitForFunction((o) => /left out/.test(document.querySelector('#year-fit')?.textContent || '') === o, out, { timeout: 15000 }).catch(() => {}); };
+  await openFold(page, 'film'); await clock(10); await openFold(page, 'year');
+  await named(YEAR_NO_REPOS, true);
+  const fewer = { ...await fit(), off: await page.$eval('#next', (b) => b.disabled) };
+  await named(YEAR_JSON, false);
+  const again = { ...await fit(), off: await page.$eval('#next', (b) => b.disabled) };
+  check(!fewer.off && !fewer.warn && fewer.says === 'This year has nothing to show for repositories: left out. These 4 scenes need 9 s to be read: 10 s gives it.' && again.off && again.warn && /^These 5 scenes need 11 s/.test(again.says), `year: a scene the year's file has nothing for is not counted (no repository: ${fewer.says}${fewer.off ? ' HELD' : ''}; the sample again: ${again.says.slice(0, 40)}…)`);
+  await openFold(page, 'film'); await clock(20); await openFold(page, 'year');
   // the look step and the review show the reel as well, on the look chosen
   await page.click('#steps li[data-step=look] button'); await idle();
   await page.click('.card:has(.lbl:text-is("paper"))'); await page.mouse.move(700, 40); await idle();
@@ -1277,7 +1301,7 @@ check(!!year.year?.data && year.year.data === join(year.work || '', 'src', 'year
       check(started, `year: a 6 s reel of ${what} starts in ${aspect}${started ? '' : ` (${a.errs.join(' | ') || JSON.stringify(a.meta)})`}`);
       if (started) {
         const last = (a.meta.fps * 6 - 1) / a.meta.fps, ts = [0.2, 0.75, 1.6, 2.9, 4.4, 5.6].map((t) => Math.round(t * a.meta.fps) / a.meta.fps);
-        if (loops) check(await same(await a.at(0), await a.at(last + 1 / a.meta.fps)) && (what === 'the closing card alone' || !await same(await a.at(0), await a.at(3))), `year: its seam closes: the frame after the last is the first (${what}, ${aspect})`);
+        if (loops) check(await same(await a.at(0), await a.at(last)) && (what === 'the closing card alone' || !await same(await a.at(0), await a.at(3))), `year: its seam closes: the last frame is the first, the card at rest (${what}, ${aspect})`); // never seek(6): the page wraps it to 0
         const b = await open(aspect, more), fwd = [], back = [];
         for (const t of ts) fwd.push(await a.at(t));
         for (const t of [...ts].reverse()) back.unshift(await b.at(t));
@@ -1289,19 +1313,42 @@ check(!!year.year?.data && year.year.data === join(year.work || '', 'src', 'year
     }
   }
   await cmp.close();
-  // the Studio's rule against the page's own plan: a set of scenes at the length the rule asks for it (each scene's
-  // seconds in the schema, summed, as whole seconds) has every title up long enough to be read, so PROMO_META.tight
-  // names none; and 6 s with every scene, which the Studio refuses, is short on the page too
-  const IDS = SCHEMA.fields.yearScenes.options.map((o) => o.value), SECS = Object.fromEntries(SCHEMA.fields.yearScenes.options.map((o) => [o.value, o.seconds]));
-  const sets = [...IDS.map((id) => [id]), ...IDS.map((id) => IDS.filter((x) => x !== id)), IDS, ['months', 'highlights'], ['calendar', 'highlights'], ['counters', 'closing']];
+  // One rule, the page's. The plan the Studio and its check() ask (template/year-plan.js, read here as they read it)
+  // is the plan the page lays its film by: for sets of scenes at the Studio's lengths, in three headline styles, the
+  // scenes the page calls too short and the pace of its titles are the plan's own answer. Among them, sets the
+  // Studio's sums used to refuse and the page reads (four scenes at 10 s, three at 6 s), and titles that arrive faster
+  await import(pathToFileURL(join(KIT, 'template', 'year-plan.js')).href);
+  const PLAN = globalThis.YEAR_PLAN, IDS = SCHEMA.fields.yearScenes.options.map((o) => o.value);
   const pg = await browser.newPage({ viewport: { width: 1080, height: 1080 }, deviceScaleFactor: 1 });
-  const tight = async (set, duration, n) => { await pg.goto(`${reel}?n=${n}#aspect=1:1&duration=${duration}&scenes=${set.join(',')}`); return pg.evaluate(() => window.ready.then(() => window.PROMO_META.tight)); };
-  const off = [];
-  for (const [i, set] of sets.entries()) { const need = set.reduce((a, id) => a + SECS[id], 0), t = await tight(set, Math.max(3, Math.ceil(need)), i); if (!Array.isArray(t) || t.length) off.push(`${set.join('+')} at ${Math.ceil(need)} s: ${t}`); }
-  check(IDS.every((id) => SECS[id] > 0) && !off.length, `year: every set of scenes tried is read at the length the Studio asks for it (${sets.length} sets${off.length ? `; short: ${off.join(' | ')}` : ''})`);
-  const six = await tight(IDS, 6, 'six');
-  check(Array.isArray(six) && six.length > 0 && IDS.reduce((a, id) => a + SECS[id], 0) <= 15, `year: every scene together asks for 15 s at most, and at 6 s the page names the ones too short to be read (${six})`);
+  const laid = async (set, duration, style, n) => { await pg.goto(`${reel}?n=${n}#aspect=1:1&duration=${duration}&scenes=${set.join(',')}&style=${style}`); return pg.evaluate(() => window.ready.then(() => ({ tight: window.PROMO_META.tight, pace: window.PROMO_META.titlePace, titles: window.PROMO_META.chapters.map((c) => c.title) }))).catch(() => null); };
+  const sets = [IDS, ['calendar', 'counters', 'months', 'repos'], ['calendar', 'highlights', 'closing'], ['months', 'highlights'], ['closing']], off = [];
+  let films = 0, quick = 0, short = 0, titles = null;
+  for (const set of sets) for (const duration of [6, 10, 15]) for (const style of ['rise', 'type', 'flap']) {
+    const ask = { duration, scenes: set, style, year: 2026 }, want = PLAN.plan(ask), got = await laid(set, duration, style, films++);
+    if (!got || JSON.stringify(got.tight) !== JSON.stringify(want.tight) || Math.abs(got.pace - want.pace) > 1e-9 || PLAN.fits(ask) !== !got.tight.length) off.push(`${set.join('+')} at ${duration} s in ${style}: the page ${JSON.stringify(got)}, the plan ${JSON.stringify({ tight: want.tight, pace: want.pace })}`);
+    if (want.tight.length) short++; else if (want.pace > 1) quick++;
+    if (set === IDS) titles = got?.titles;
+  }
+  check(JSON.stringify(IDS) === JSON.stringify(PLAN.ORDER) && JSON.stringify(titles) === JSON.stringify([...IDS.slice(0, -1).map((id) => (typeof PLAN.TITLE[id] === 'function' ? PLAN.TITLE[id](2026) : PLAN.TITLE[id])), 'Year in review']), `year: the plan knows the Studio's scenes and the page's titles (${titles})`);
+  check(!off.length && quick > 0 && short > 0, `year: the Studio's rule is the page's own plan, scene for scene and to the titles' pace (${films} films: ${short} too short, ${quick} with faster titles${off.length ? `; ${off.slice(0, 3).join(' | ')}` : ''})`);
+  const fit = (duration, scenes, style) => PLAN.fits({ duration, scenes, style });
+  check(fit(10, ['calendar', 'counters', 'months', 'repos']) && fit(6, ['calendar', 'highlights', 'closing']) && !fit(6, IDS) && !fit(10, IDS) && fit(15, IDS) && IDS.every((id) => fit(3, [id])) && PLAN.shortest({ scenes: IDS }) === 12 && PLAN.shortest({ scenes: IDS, style: 'type' }) === 14 && PLAN.plan({ duration: 15, scenes: IDS }).pace === 1 && PLAN.plan({ duration: 15, scenes: IDS, style: 'type' }).pace > 1 && PLAN.plan({ duration: 20, scenes: IDS, style: 'type' }).pace === 1,
+    `year: the plan's answers: 15 s takes every scene, 10 s four and 6 s three that the sums refused, every scene together needs ${PLAN.shortest({ scenes: IDS })} s (${PLAN.shortest({ scenes: IDS, style: 'type' })} s typed), and typed titles are quicker at 15 s only (${PLAN.plan({ duration: 15, scenes: IDS, style: 'type' }).pace.toFixed(2)} times)`);
   await pg.close();
+  // And the titles are read, by a measure that knows nothing of the plan: scripts/layoutcheck.mjs, which times each
+  // title as it is drawn, glyph by glyph, in a film's folder as a build makes it (the page and the scripts it loads,
+  // copied). Every scene at 15 s as the recipe has it, typed (its titles quicker) and at the shortest length the plan
+  // gives a flap board; and 9 s, which the plan calls short, fails it
+  const film = join(TMP, 'year-film'); mkdirSync(film);
+  for (const f of ['year.html', 'film.js', 'fx.js', 'type.js', 'year-plan.js', 'year-data.js']) copyFileSync(join(KIT, 'template', f), join(film, f));
+  copyFileSync(join(KIT, 'scripts', 'layoutcheck.mjs'), join(film, 'layoutcheck.mjs'));
+  symlinkSync(dirname(dirname(createRequire(join(process.cwd(), 'noop.js')).resolve('playwright-core/package.json'))), join(film, 'node_modules'), 'junction');
+  const read = (hash) => { const r = spawnSync(process.execPath, ['layoutcheck.mjs', `year.html#${hash}`], { cwd: film, encoding: 'utf8', env: { ...process.env, MOTION: '0' } }), out = r.stdout || ''; return { code: r.status, ok: (out.match(/ok {3}reading: /g) || []).length, fail: (out.match(/FAIL reading: /g) || []).length, says: out.trim().split('\n').pop() || (r.stderr || '').trim().slice(-200) }; };
+  const flapAt = PLAN.shortest({ scenes: IDS, style: 'flap' }), unread = [];
+  for (const hash of ['aspect=1:1&duration=15', 'aspect=16:9&duration=15&style=type', `aspect=9:16&duration=${flapAt}&style=flap`]) { const r = read(hash); if (r.code !== 0 || r.ok !== 5 || r.fail) unread.push(`${hash}: exit ${r.code}, ${r.ok} read, ${r.fail} not (${r.says.slice(0, 120)})`); }
+  check(!unread.length, `year: every title is read, by layoutcheck's own timing of what is drawn: 15 s in rise, 15 s typed, ${flapAt} s on a flap board${unread.length ? ` (${unread.join(' | ')})` : ''}`);
+  const tooShort = read('aspect=1:1&duration=9');
+  check(!fit(9, IDS) && tooShort.code === 1 && tooShort.fail > 0, `year: and a film the plan calls short is one layoutcheck fails on reading time (9 s, every scene: exit ${tooShort.code}, ${tooShort.fail} titles not read)`);
 }
 
 // Sara chosen in the voice step: the brief names Kokoro, her voice, her language, and no tone
@@ -1455,8 +1502,19 @@ check(goneYear.status === 400 && goneYearSays.length === 1 && /^yearData: .*no-s
 // that length, or fewer scenes at the short one, are not (the name is a bad one, so none of the three writes a brief)
 const yearAt = async (duration, yearScenes) => (await (await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'Bad Name', duration, yearData: YEAR_JSON, ...(yearScenes ? { yearScenes } : {}), product: { name: 'Acme', url: 'https://acme.example' } }) })).json()).errors || [];
 const shortYear = (await yearAt(6)).filter((e) => /^duration/.test(e)), longYear = await yearAt(15), fewYear = await yearAt(6, ['calendar', 'closing']);
-check(shortYear.length === 1 && shortYear[0] === 'duration: 6 s is short for these scenes (calendar, counters, months, repos, highlights, closing): they need 15 s to be read. A film of 15 s or longer, or fewer scenes', `a Year reel too short for its scenes is refused in words, with the length that would do (${shortYear.join(' | ')})`);
+check(shortYear.length === 1 && shortYear[0] === 'duration: 6 s is short for these scenes (calendar, counters, months, repos, highlights, closing): they need 12 s to be read. A film of 15 s or longer, or fewer scenes', `a Year reel too short for its scenes is refused in words, with the length that would do (${shortYear.join(' | ')})`);
 check(longYear.length === 1 && /^name: /.test(longYear[0]) && fewYear.length === 1 && /^name: /.test(fewYear[0]), `a Year reel is taken at the length its scenes need, and a short one with fewer scenes (15 s, every scene: ${longYear.filter((e) => !/^name/.test(e)).join(' | ') || 'no word on its length'}; 6 s, two: ${fewYear.filter((e) => !/^name/.test(e)).join(' | ') || 'no word on its length'})`);
+// the rule is the page's plan: sets the sums refused are taken (four scenes at 10 s, three at 6 s); a headline style
+// that takes longer to write a title needs longer (13 s: enough in rise, short typed); a scene the year's file has
+// nothing for is not counted (five chosen at 10 s: short with the sample, enough for a year with no repository), and
+// a year with nothing for any scene chosen is refused; a file written by Windows PowerShell 5.1 (UTF-16) is a year
+const yearBrief = async (o) => ((await (await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'Bad Name', yearData: YEAR_JSON, product: { name: 'Acme', url: 'https://acme.example' }, ...o }) })).json()).errors || []).filter((e) => !/^name: /.test(e));
+const FIVE = ['calendar', 'counters', 'months', 'repos', 'closing'];
+const taken = [await yearBrief({ duration: 10, yearScenes: ['calendar', 'counters', 'months', 'repos'] }), await yearBrief({ duration: 6, yearScenes: ['calendar', 'highlights', 'closing'] }), await yearBrief({ duration: 13 }), await yearBrief({ duration: 10, yearScenes: FIVE, yearData: YEAR_NO_REPOS }), await yearBrief({ duration: 20, yearData: YEAR_UTF16 })];
+const typed = await yearBrief({ duration: 13, motion: { text: 'type' } }), five = await yearBrief({ duration: 10, yearScenes: FIVE }), none = await yearBrief({ duration: 10, yearScenes: ['repos'], yearData: YEAR_NO_REPOS });
+check(taken.every((e) => !e.length), `a Year reel's length is judged by the page's own plan: taken at 10 s with four scenes, 6 s with three, 13 s with all, 10 s for a year with no repository, and from a UTF-16 file (${taken.map((e) => e.join('; ') || 'taken').join(' | ')})`);
+check(typed.length === 1 && typed[0] === 'duration: 13 s is short for these scenes (calendar, counters, months, repos, highlights, closing): they need 14 s to be read. A film of 15 s or longer, or fewer scenes' && five.length === 1 && /^duration: 10 s is short for these scenes \(calendar, counters, months, repos, closing\): they need 11 s/.test(five[0]) && none.length === 1 && /^yearScenes: .*year-no-repos\.json has nothing to show for repos: choose another scene$/.test(none[0]),
+  `and refused in words: typed titles need longer, a scene with data counts, a year with nothing for the scenes chosen (${[typed, five, none].map((e) => e.join('; ').slice(0, 90)).join(' | ')})`);
 const framed = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', name: 'acme-promo', frame: 'toaster', product: { name: 'Acme', url: 'https://acme.example' } }) });
 const framedSays = (await framed.json()).errors || [];
 check(framed.status === 400 && framedSays.length === 1 && framedSays[0] === `frame: "toaster" is not one of ${SCHEMA.frames.map((f) => f.id).join(', ')}`, `a brief whose frame the schema does not have is refused, with the frames it has (${framedSays.join('; ')})`);
