@@ -573,7 +573,7 @@ void main() {
   // or a posted message, waits behind a whole frame of whatever else shares the thread: the
   // Studio's hover preview is a hidden page beside its playing viewer, and with WebGL in software
   // a dither look's four timeouts took 12-24 of the viewer's frames (1.4-3.1 s; now 35-57 ms).
-  const nextTask = globalThis.scheduler?.yield ? () => scheduler.yield() : () => new Promise((r) => setTimeout(r));
+  const nextTask = globalThis.scheduler?.yield ? () => globalThis.scheduler.yield() : () => new Promise((r) => setTimeout(r));
   const TILE = 512;
   const TILES = [];
   let maker = null;
