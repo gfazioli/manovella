@@ -1,6 +1,6 @@
 ---
 name: site-promo-film
-description: Build a Dribbble-level product promo film FROM a real website or app, rendered as code — one HTML canvas whose every frame is a pure function seek(t), captured frame by frame in headless Chrome and encoded to mp4 with real motion blur and a seamless loop, on a look chosen from presets (backdrop, brand light, grid or dots in parallax, grain, vignette, frosted glass, click ripples). Use when — and only when — the user asks for a promo, launch, teaser, social, walkthrough or explainer video, animation or motion piece for a product, site or app — a 6 s loop or a 5-minute film in chapters — even if they only paste a URL and say "make a video of this", or wants to change such a film's background, lighting, texture, effects, format or length. Not for editing existing footage, and never a generative "video model". For a film of what one release changed, use release-film, which builds on this engine.
+description: Build a product promo film from a real website or app, rendered as code on a chosen look. Use when - and only when - the user asks for a promo, launch, teaser, social, walkthrough or explainer video or motion piece for a product, site or app (a 6 s loop to a 5-minute film), even with only a URL and "make a video of this", or to change such a film's look, format or length. Not for editing footage, never a generative video model; one release's changes go to release-film.
 argument-hint: "[studio | brief <path> | ? | a URL, or what the film is for]"
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: release-film
-description: Make a short "what's new" film for a release that changes features or UI — the changed surfaces recreated as vector from the app's own source at the release tag, shown changing in place with a real cursor and real shortcuts, rendered as code on the site-promo-film engine (a pure seek(t), 16-subframe motion blur, an exact loop). Use only when the user asks for a release video in words — never offered as a step of a release — for a release that ships something a person will see or do differently: a release video, update video, changelog or "what's new" clip, or a video for the release notes, the docs page, a newsletter or social posts. Not for a general product promo (site-promo-film), and not for a release of fixes with nothing on screen to show.
+description: Make a short "what's new" film for a release that changes features or UI - the changed surfaces recreated from the app's own source, with a real cursor and real shortcuts, on the site-promo-film engine. Use only when the user asks for a release video in words, never offered as a step of a release - a release, update, changelog or "what's new" clip, for the notes, docs, a newsletter or posts. Not for a general promo (site-promo-film), nor for a release of fixes with nothing on screen.
 argument-hint: "[? | the product and version]"
 ---
 
