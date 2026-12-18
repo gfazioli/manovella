@@ -109,4 +109,17 @@ export const FILMS: ShowcaseFilm[] = [
     youtube: 'WIKxhS-8y4U',
     short: 'zvro4OKDn48',
   },
+  {
+    slug: 'year-reel-2026',
+    title: 'A year on GitHub',
+    style: 'A dark mesh lit in orange, glass cards, big figures',
+    text: "A real GitHub year, @gfazioli's 2026 so far: the contribution calendar fills day by day, then come the year in numbers, the months, the repositories the commits went to and the highlights. Every figure comes from the JSON glancecard prints, read by the Year reel recipe, and the film ends on the frame it began with, so it loops with no seam.",
+    seconds: 20,
+    fps: 60,
+    wide: '1920 × 1080',
+    vertical: '1080 × 1920',
+    sound: 'Music only, no voice',
+    says: ['2026, day by day', 'Where the commits went'],
+    alt: "The first frame of A year on GitHub: its closing card, 2026 in large figures under The year so far, the handle @gfazioli, 27,234 contributions in 2026 so far, and the year's calendar in orange tiles, on a dark mesh lit in orange",
+  },
 ];
