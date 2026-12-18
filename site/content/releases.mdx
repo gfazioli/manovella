@@ -8,9 +8,20 @@ eyebrow: Reference
 
 <Lead>Every Manovella release, newest first.</Lead>
 
-<span id="releases" />27 releases, newest first. Click any version to unfold its notes.
+<span id="releases" />28 releases, newest first. Click any version to unfold its notes.
 
-<Release version="1.30.0" name="Antigravity CLI" date="December 2026" latest>
+<Release version="1.31.0" name="Year reel" date="18 December 2026" latest>
+
+- The Year reel, a new recipe: a year of GitHub activity as a loop for every feed. The calendar fills day by day, then come the counters, the months, the repositories with their languages, the highlights (longest streak, busiest day, active days) and a closing card. It is made from one JSON file, the one glancecard 1.1.0 or later prints for its year-in-review card: `npx glancecard year <login> --json > year.json`, run in your own terminal with your own token. Manovella never asks for a token and never calls GitHub: it reads the file from disk and the film’s page loads nothing from the network, so the card and the film agree, and a scene the file has nothing for is left out. The guide: [Year reel](/docs/year-reel).
+- 20&nbsp;s by default, in 16:9, 1:1 and 9:16, with six scenes that can each be left out, and an exact loop: the film opens on the closing card exactly as it ends on it. In the Studio, choose the Year reel recipe and name the file in the card “The year”, or ask for one in words.
+- A short film re-shares its length between its scenes first, and only then makes all its titles arrive faster together, at most twice as fast, so each one stays up long enough to be read. The Studio says when a length is too short for the scenes chosen, and names the minimum.
+- The home’s live player builds a look’s grain and WebGL backdrop in tasks of their own instead of one long one: the pixels are unchanged, and Lighthouse’s mobile Total Blocking Time on the home goes from 81–116&nbsp;ms to 13–56&nbsp;ms.
+- The header’s star count comes with the page, from the build, so the search box no longer shifts when the number arrives. The site’s 27 Dependabot alerts are cleared in its lockfile, with the static export unchanged.
+- Getting started says how to open the Studio in each agent, Antigravity CLI included. The two long skill descriptions are cut to their triggers, so every session pays less for their listing.
+
+</Release>
+
+<Release version="1.30.0" name="Antigravity CLI" date="8 December 2026">
 
 - Antigravity CLI, where Google moved its free, Google AI Pro and Google AI Ultra accounts from Gemini CLI, installs Manovella from this repository: `agy plugin install https://github.com/gfazioli/manovella`. Both skills come with it, and the Studio’s command arrives as the skill `manovella:manovella-cmd-studio`. Tried with agy 1.5.25 from the install through the Studio and the storyboards to a film’s looks sheet and checks, without one approval asked.
 - `site-promo-film` fits in the 24,000 bytes of a skill Antigravity loads: the body was 50,783 bytes, so an agent there saw nothing past §2b. Every step keeps its rules and its check in SKILL.md and names the file in `references/` that holds the rest of it, read when the step starts; nothing was dropped, and the selftest fails a body that grows past the limit.
@@ -20,7 +31,7 @@ eyebrow: Reference
 
 </Release>
 
-<Release version="1.29.0" name="Long renders that carry on" date="December 2026">
+<Release version="1.29.0" name="Long renders that carry on" date="4 December 2026">
 
 - A chunk that fails (a capture Chrome could not take, a page that crashed, a lost WebGL context, a subframe at another size) is done again on a fresh browser, up to three times, instead of stopping the render: one such capture stopped a 9:16 master 80 minutes in, and stopped it again at the same frames when resumed. A chunk only gets its final name once complete, so nothing half-done is kept.
 - From a chunk’s second failure the render goes on with one worker fewer each time, down to one, and the heat adds none back: those frames failed only with three 1080x1920 pages on one stretch at once, and the master got through by hand with `RESUME=1 WORKERS=2`.
@@ -30,7 +41,7 @@ eyebrow: Reference
 
 </Release>
 
-<Release version="1.28.0" name="Subtitles as files" date="December 2026">
+<Release version="1.28.0" name="Subtitles as files" date="2 December 2026">
 
 - A film that speaks ships its subtitles as files by default: `captions` is `file` in the Studio and in a brief, the Tutorial recipe’s included. The `.srt` and `.vtt` go beside the film, the `.srt` rides in the mp4 as a track the player turns on, and the frame carries none. Burned-in subtitles can never be turned off, and on YouTube or a YouTube embed they double the player’s own; as files, YouTube shows them on request, and a translation is one more file (`<name>.<lang>.srt`).
 - Burned in (`burned`, or `both` with the files) works as before, for a platform watched muted such as Instagram or TikTok. The Studio offers *As a file only* first and says under each choice what it is for; a brief remembered from before keeps the subtitles it had.
@@ -39,7 +50,7 @@ eyebrow: Reference
 
 </Release>
 
-<Release version="1.27.0" name="An Italian voice that reads like a person" date="December 2026">
+<Release version="1.27.0" name="An Italian voice that reads like a person" date="1 December 2026">
 
 - Qwen3-TTS is the fourth local voice model, and the one for a film in Italian: its voices Vivian, Serena and Ryan were heard in Italian on one passage against Kokoro’s Sara, a multilingual Chatterbox and Mistral’s Voxtral, and Vivian came first, Sara last. 4.5 GB, Apache 2.0, on an Apple Silicon Mac (MLX); it speaks ten languages, told by the story’s `lang`.
 - A line can be told how to sound: a step’s `direction`, in words (“Amused, dry irony, unhurried”), colours that line in the same voice, which is what one narrator needs to read a quote in character. A direction is part of the take, so a new one says only that line again.
@@ -49,19 +60,19 @@ eyebrow: Reference
 
 </Release>
 
-<Release version="1.26.2" name="A rounder sample model" date="November 2026">
+<Release version="1.26.2" name="A rounder sample model" date="29 November 2026">
 
 - The Acme Pod, the kit’s sample model, holds up in a macro shot: its shell is turned in 192 steps round the axis instead of 72, so a camera about one length of the model away no longer sees straight segments on the cap’s edge, and the fillets of the cap, the base and the dial are finer, so the dial’s rim catches the light without a kink. The band keeps its 72 ribs, the hard edges stay hard, and the names, materials, dimensions and the `Dial` clip are as they were. The model’s script grows from 278 to 460 KB.
 
 </Release>
 
-<Release version="1.26.1" name="A loop’s sound goes round" date="November 2026">
+<Release version="1.26.1" name="A loop’s sound goes round" date="29 November 2026">
 
 - A loop rendered whole keeps its sound to the last frame: the track is faded over 3 ms at each end, against a click at the seam, instead of over its last 0.6 s, which left a hole every time the loop came back. A film that ends, and a range rendered with `FROM`/`TO`, fade as before.
 
 </Release>
 
-<Release version="1.26.0" name="Checked in motion, heard, in 3D" date="November 2026">
+<Release version="1.26.0" name="Checked in motion, heard, in 3D" date="28 November 2026">
 
 Four steps since 1.22, released as one: checks that look at a film while it moves, sound and delivery, 3D, and a shorter skill.
 
@@ -99,7 +110,7 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.22.0" name="Any agent, any system" date="November 2026">
+<Release version="1.22.0" name="Any agent, any system" date="25 November 2026">
 
 - Codex CLI, GitHub Copilot CLI and Gemini CLI install Manovella too: the first two from the same marketplace, Gemini as an extension each release carries. Copilot CLI has made a film's way from the Studio to the stills; the README’s *Other coding agents* says how to install each and what a film needs from it.
 - The Studio, in an agent that is not woken by a background command, runs detached and is waited on (`--detach`, `--wait`), names that agent in its copy, and its end screen gives that agent’s command. `/manovella:studio` says so for the agents that read it.
@@ -108,14 +119,14 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.19.0" name="Big enough for a phone" date="November 2026">
+<Release version="1.19.0" name="Big enough for a phone" date="23 November 2026">
 
 - `layoutcheck.mjs` fails a headline that would read under 9 pt on a phone showing the film 390 pt wide: 45 px in a 1920-wide film, 25 px in a 1080-wide vertical one, at the height it is drawn through the camera; a headline not yet begun, leaving or drawn invisible is not judged, and text inside the product’s UI drawn with `TYPE.draw` takes `ui: true`: it keeps the UI’s own rule, checked by eye on the stills. A title card on a big backdrop looks fine in a still at full size and shrinks to a line on a phone.
 - The skill says so where it talks about type, and keeps scratch files (a probe’s output, a list, a test still) in the work folder, never in `/tmp`.
 
 </Release>
 
-<Release version="1.18.0" name="A dark catalogue" date="November 2026">
+<Release version="1.18.0" name="A dark catalogue" date="21 November 2026">
 
 - The six pictures of the catalogue are dark, for the dark README and the site: each sheet on `#15151b` with light captions; the cuts, the headline styles and the type sets on the `night` look; the parts on a dark floor. The looks and the reel keep their own frames.
 - `contact.mjs --dark` lays a sheet (or a `--compare`) on that dark ground; the light sheet stays the default.
@@ -124,20 +135,20 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.17.3" name="The docs catch up" date="November 2026">
+<Release version="1.17.3" name="The docs catch up" date="21 November 2026">
 
 - The Studio’s screenshot in the engine’s README (`docs/studio.jpg`) is retaken on 1.17.2: the mark and the version in the sidebar, nothing else changed.
 - The skill and the READMEs count what Kokoro added: three voice models chosen by ear, thirteen voices. The selftest runs about 260 checks.
 
 </Release>
 
-<Release version="1.17.2" name="The mark" date="November 2026">
+<Release version="1.17.2" name="The mark" date="20 November 2026">
 
 - The Studio’s sidebar shows Manovella’s mark beside its name, the camera alone in the Studio’s accent (`studio/mark.svg`), where it showed the icon’s square at 22 pixels. The tab’s icon (`brand-64.png`) is the flat version of the logo, which stays legible at that size.
 
 </Release>
 
-<Release version="1.17.1" name="A catalogue that fits" date="November 2026">
+<Release version="1.17.1" name="A catalogue that fits" date="20 November 2026">
 
 - The six pictures of the catalogue (the looks, the reel, the cuts, the type sets, the headlines and the parts) are redrawn at one shape, 1600 × 1000, 16:10: each shows whole in its frame on the home page, in the README’s table and in the guide, where the wide ones used to lose their sides and the looks its last row. Each is laid out for that shape, with larger labels that stay legible at 700 pixels wide.
 - `contact.mjs` takes `--size WxH` for a sheet of exactly that size, with `--font`, `--gap` and `--pad`; it never crops a still, says when a grid overflows, and writes a `.jpg` as a JPEG.
@@ -146,7 +157,7 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.17.0" name="A small voice, and Italian" date="November 2026">
+<Release version="1.17.0" name="A small voice, and Italian" date="20 November 2026">
 
 - Kokoro-82M is the third local voice model, beside Chatterbox and Orpheus: 330 MB where they are 3 GB and more, and quick, about a second a line once it is loaded. Its voices Heart, Bella and Michael were heard in US English, and Sara in Italian; the Studio’s voice step lists them, and each ▶ says the line through `voice.mjs` itself. In a story: `"mlx": { "model": "kokoro", "voice": "if_sara" }`.
 - A film in Italian can be told by a model: `if_sara` says an Italian line, and the Studio’s own sample for her is Italian. Kokoro needs its language beside the voice: it is taken from the voice’s first letter (`i` Italian, `a` American English), or set with `"lang"` in `"mlx"`. No other language was heard, so none is claimed.
@@ -156,13 +167,13 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.16.2" name="Its own address" date="November 2026">
+<Release version="1.16.2" name="Its own address" date="20 November 2026">
 
 - The Studio answers only to its own address: a request that asks for another host name, or that a page on another site sends it, is refused with a 403. The window, the Chrome app window and the printed link all use the address it gave, so nothing you do changes.
 
 </Release>
 
-<Release version="1.16.1" name="A tick in the clear" date="November 2026">
+<Release version="1.16.1" name="A tick in the clear" date="20 November 2026">
 
 - In the type step, a chosen set’s tick sits in the top-right corner of its card, clear of the specimen: it used to cover the first letter of the headline.
 - The Settings window says where it keeps them, *Saved in … as you change them*, with no full stop left alone on the last line.
@@ -171,7 +182,7 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.16.0" name="Device frames" date="November 2026">
+<Release version="1.16.0" name="Device frames" date="20 November 2026">
 
 - The format step has a second card, *Device*: what the product is shown in, whatever the format. A Mac window, a MacBook, an iMac, an iPhone, an iPad, a browser, a terminal, or *Just the UI*, the product’s interface on its own with no window and no device round it. Each is a tile of the stand-in product in that device, on your look, type and aspect; rest the pointer on one to watch it. Left to Claude, each format keeps the frame it was made for.
 - A release film and a tutorial have one format, and choose their device all the same: a tutorial of an iPhone app is told on an iPhone, the camera on the phone, and its subtitle says *tap*.
@@ -185,7 +196,7 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.15.0" name="A deck of cards" date="November 2026">
+<Release version="1.15.0" name="A deck of cards" date="20 November 2026">
 
 - Every step with more than one thing to choose is a deck of cards, each showing at a glance what is chosen in it: the product (a repository, a website, a release’s version, the brand colour, the name), the look (the looks, your picture, the palette), the type (the sets, any family with its weight), the motion (the headlines, the cuts, the pace and blur), the voice and the output. One card opens at a time into a panel right under its row; all closed, the step is an overview of its choices, with nothing to scroll.
 - The first card is open when a step arrives, and coming back shows the one you left open. A step’s cards stay the same whatever you choose in them: a part with nothing to set, the reading of a film with no voice say, keeps its place and says so.
@@ -205,7 +216,7 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.14.0" name="Settings" date="November 2026">
+<Release version="1.14.0" name="Settings" date="19 November 2026">
 
 - The Studio has Settings: the gear beside the logo, or Settings… (<kbd>⌘</kbd><kbd>,</kbd>) in the app menu. Project folders, picture folders, the music library and the work folder, each chosen with the Mac’s folder picker and saved at once. See [Settings](/docs/settings#studio-settings).
 - The brand library is now the music library: any audio file in it, with a folder per brand optional. Delivering finished films into it is an option in Settings, off unless you turn it on, and an older `settings.json` keeps working.
@@ -215,7 +226,7 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.13.0" name="Dark, with an About" date="November 2026">
+<Release version="1.13.0" name="Dark, with an About" date="19 November 2026">
 
 - The Studio is dark only, whatever the Mac’s appearance, and so is its window app.
 - An About: the logo at the top of the sidebar opens it, and so does the app menu’s About Manovella. It has the version, the links (the site, the guide, these notes, the source, issues, the blog, Discord, the legal notice and the privacy policy), the sponsors, and the maker’s other apps. The preview pauses behind it and plays again when it closes.
@@ -223,13 +234,13 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.12.1" name="A preview that did not start" date="November 2026">
+<Release version="1.12.1" name="A preview that did not start" date="19 November 2026">
 
 - In the Studio’s window, a preview whose page failed to start is loaded once more. A tile that still fails says it has no preview, and the viewer says the page did not start instead of quietly keeping the previous preview.
 
 </Release>
 
-<Release version="1.12.0" name="Transparent films" date="November 2026">
+<Release version="1.12.0" name="Transparent films" date="18 November 2026">
 
 - `ALPHA=1` keeps a film’s alpha, to lay it over footage in an editor: on the look `transparent`, which leaves the background clear, it comes out as `.mov` (ProRes 4444) or `.webm` (VP9 with alpha). `.mp4` and `.gif` carry no alpha and are refused.
 - The look `transparent` draws no backdrop, grain or vignette. It is not on the Studio’s sheet: it belongs to this kind of film only.
@@ -238,20 +249,20 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.11.0" name="Every headline checked" date="November 2026">
+<Release version="1.11.0" name="Every headline checked" date="18 November 2026">
 
 - `layoutcheck.mjs`: at each moment worth a still, the headlines drawn with `TYPE.draw` are checked against the safe area (5 % of the short side), each other, and a contrast estimated against what surrounds them (WCAG’s ratios, 3:1 from 24 px and 4.5:1 under, as its own heuristic). Exit 1 when one fails, 2 when nothing could be checked; a headline it cannot judge (inside a cut, fading out) is listed, not passed. The limits are in its header.
 - `TYPE.extent(spec, t)`: the block a headline rests in while it is on screen.
 
 </Release>
 
-<Release version="1.10.0" name="Stills side by side" date="November 2026">
+<Release version="1.10.0" name="Stills side by side" date="18 November 2026">
 
 - `node contact.mjs --compare A=<dir> B=<dir> [C=<dir>] out.png`: two or three folders of stills in columns, one row per file name they share (the same times, named alike), for an A/B choice on one image. A still missing from a folder is named, and stills of different sizes are refused.
 
 </Release>
 
-<Release version="1.9.0" name="The Studio in violet; music and voice apart" date="November 2026">
+<Release version="1.9.0" name="The Studio in violet; music and voice apart" date="17 November 2026">
 
 - The Studio’s window is Manovella’s violet whatever the product, with the logo in its sidebar. The product’s colour lives in the previews, and as a swatch beside its name.
 - Sound is two steps now, **Which music?** and **Which voice?**: ten steps in all.
@@ -259,7 +270,7 @@ Four steps since 1.22, released as one: checks that look at a film while it move
 
 </Release>
 
-<Release version="1.8.0" name="Manovella stands alone" date="November 2026">
+<Release version="1.8.0" name="Manovella stands alone" date="17 November 2026">
 
 Two things the product needed before anyone else can use it: its own face, and nothing of its author’s machine.
 
@@ -278,7 +289,7 @@ Two things the product needed before anyone else can use it: its own face, and n
 
 </Release>
 
-<Release version="1.7.0" name="The Film Studio becomes Manovella" date="November 2026">
+<Release version="1.7.0" name="The Film Studio becomes Manovella" date="17 November 2026">
 
 The film engine and its Studio become a plugin of their own, with a marketplace of their own.
 
