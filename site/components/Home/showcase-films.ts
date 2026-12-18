@@ -121,5 +121,7 @@ export const FILMS: ShowcaseFilm[] = [
     sound: 'Music only, no voice',
     says: ['2026, day by day', 'Where the commits went'],
     alt: "The first frame of A year on GitHub: its closing card, 2026 in large figures under The year so far, the handle @gfazioli, 27,234 contributions in 2026 so far, and the year's calendar in orange tiles, on a dark mesh lit in orange",
+    youtube: 'OfK9WnP0ado',
+    short: 'B-mg8lnFIfU',
   },
 ];
