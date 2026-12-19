@@ -7,8 +7,9 @@ the build like any other; the stops of §0 and §6 hold. The sections it names (
 
 ## The data: one JSON file, read from disk
 
-- **The file** is what `npx glancecard year <login> --json > year.json` prints (glancecard 1.1.0 or
+- **The file** is what `npx -y glancecard year <login> --json > year.json` prints (glancecard 1.1.0 or
   later): the model its year-in-review card draws, so the card and the film tell the same numbers.
+  Give it with `-y`: without it, npx asks whether to install glancecard, into the file.
   The user runs it, with their own token in their own shell; **this skill never asks for a token,
   never calls GitHub and never runs that command for them**. The brief names the file
   (`year.source`, and `year.data`, its copy in `src/year.json`); with neither, ask for it and wait.

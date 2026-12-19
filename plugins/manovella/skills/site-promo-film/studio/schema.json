@@ -372,7 +372,7 @@
       "showIf": {
         "recipe": "year"
       },
-      "description": "The file `npx glancecard year <login> --json > year.json` prints, read from disk. Left empty, Claude asks for it."
+      "description": "The file `npx -y glancecard year <login> --json > year.json` prints, read from disk. Left empty, Claude asks for it."
     },
     "yearScenes": {
       "type": "multi",

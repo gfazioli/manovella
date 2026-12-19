@@ -1192,6 +1192,10 @@ const YEAR_NO_REPOS = join(TMP, 'year-no-repos.json'), YEAR_UTF16 = join(TMP, 'y
   writeFileSync(join(TMP, 'not-a-year.json'), JSON.stringify({ login: 'acme', total: 3 }));
   const no = spawnSync(process.execPath, [YEAR_MJS, join(TMP, 'not-a-year.json'), '--out', join(TMP, 'no.js')], { encoding: 'utf8' });
   check(no.status === 1 && /glancecard year/.test(no.stderr) && !existsSync(join(TMP, 'no.js')), `year: a file that is not a year's model is refused, saying how to make one, and nothing is written (${no.status})`);
+  // npx's question, as the first `npx glancecard year … > year.json` writes it into the file instead of the terminal
+  writeFileSync(join(TMP, 'npx-asked.json'), 'Need to install the following packages:\nglancecard@1.2.0\nOk to proceed? (y) ');
+  const asked = spawnSync(process.execPath, [YEAR_MJS, join(TMP, 'npx-asked.json'), '--out', join(TMP, 'asked.js')], { encoding: 'utf8' });
+  check(asked.status === 1 && /npx's install question/.test(asked.stderr) && /`npx -y glancecard year /.test(asked.stderr) && !existsSync(join(TMP, 'asked.js')), `year: npx's question in the file is named, with -y as the answer (${asked.stderr.trim().slice(0, 90)})`);
   // a year still running: the model cut at 20 September, as glancecard prints one before the year is over
   const { yearData } = await import(pathToFileURL(YEAR_MJS).href), m = JSON.parse(readFileSync(YEAR_JSON, 'utf8')), cut = '2026-09-20';
   const days = m.days.filter((d) => d.day <= cut), d = yearData({ ...m, finished: false, through: cut, today: cut, elapsed: days.length, days, months: m.months.map((x, i) => (i > 8 ? { ...x, count: 0, future: true } : x)) });
@@ -1583,6 +1587,9 @@ for (const [kind, duration, ok] of [['promo', 61, false], ['promo', 7.5, false],
 const noYear = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'acme-year-reel', yearData: join(TMP, 'not-a-year.json'), yearScenes: ['calendar', 'credits'], product: { name: 'Acme', url: 'https://acme.example' } }) });
 const noYearSays = (await noYear.json()).errors || [];
 check(noYear.status === 400 && noYearSays.length === 2 && noYearSays.some((e) => /^yearData: .*not-a-year\.json: .*glancecard year/.test(e)) && noYearSays.some((e) => /^yearScenes: /.test(e)), `a Year reel's brief is refused for a file that is not a year, and for a scene there is not (${noYearSays.map((e) => e.slice(0, 60)).join(' | ')})`);
+const askedYear = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'acme-year-reel', duration: 20, yearData: join(TMP, 'npx-asked.json'), product: { name: 'Acme', url: 'https://acme.example' } }) });
+const askedYearSays = (await askedYear.json()).errors || [];
+check(askedYear.status === 400 && askedYearSays.length === 1 && /^yearData: .*npx-asked\.json: npx's install question.*`npx -y glancecard year /.test(askedYearSays[0]), `a Year reel's brief is refused for npx's question in place of a year, naming it (${askedYearSays.map((e) => e.slice(0, 80)).join(' | ')})`);
 const goneYear = await fetch(url.origin + '/api/brief', { method: 'POST', headers: { 'x-studio-key': k }, body: JSON.stringify({ kind: 'promo', recipe: 'year', name: 'acme-year-reel', duration: 20, yearData: join(TMP, 'no-such-year.json'), product: { name: 'Acme', url: 'https://acme.example' } }) });
 const goneYearSays = (await goneYear.json()).errors || [];
 check(goneYear.status === 400 && goneYearSays.length === 1 && /^yearData: .*no-such-year\.json: no such file$/.test(goneYearSays[0]), `a Year reel's brief is refused for a file that is not there, in words (${goneYearSays.map((e) => e.slice(0, 80)).join(' | ')})`);
