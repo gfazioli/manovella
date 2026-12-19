@@ -19,8 +19,10 @@ The six scenes on the kit’s sample year, a made-up account.
 The film is made from one JSON file, the one [glancecard](https://github.com/gfazioli/glancecard#readme) prints for its year-in-review card (version 1.1.0 or later). You make it, in your own terminal, with your own token:
 
 ```bash
-npx glancecard year acme --json > year.json
+npx -y glancecard year acme --json > year.json
 ```
+
+The `-y` matters: without it, npx's first run asks whether to install glancecard, into `year.json` rather than the terminal, so the command seems to hang and the file holds the question.
 
 - **Manovella never asks for a token and never calls GitHub**: it reads `year.json` from disk, and the film’s page loads nothing from the network.
 - **Every number on screen is the file’s own**, so the card and the film agree. A scene the file has nothing for is left out.

@@ -14,7 +14,7 @@ import { basename, resolve } from 'node:path';
 
 const LEVELS = { NONE: 0, FIRST_QUARTILE: 1, SECOND_QUARTILE: 2, THIRD_QUARTILE: 3, FOURTH_QUARTILE: 4 };
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const HOW = 'make it with `npx glancecard year <login> --json > year.json` (glancecard 1.1.0 or later)';
+const HOW = 'make it with `npx -y glancecard year <login> --json > year.json` (glancecard 1.1.0 or later)';
 const count = (v) => Number.isInteger(v) && v >= 0;
 const colour = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : /^#[0-9a-f]{3}$/i.test(c || '') ? '#' + [...c.slice(1)].map((x) => x + x).join('') : '#6e7681');
 
@@ -80,8 +80,12 @@ export function textOf(bytes) {
   return le ? units.toString('utf16le') : Buffer.from(units).swap16().toString('utf16le');
 }
 /** A year's data from its JSON file, or from that file's bytes (throws a SyntaxError for a file that is not JSON, and
- *  yearData's own). */
-export const yearOf = (bytes) => yearData(JSON.parse(textOf(bytes)));
+ *  yearData's own). A file that holds npx's install question, which `>` catches without -y, is named as such. */
+export function yearOf(bytes) {
+  const text = textOf(bytes);
+  if (/^\s*Need to install the following packages:/.test(text)) throw new Error(`npx's install question, not a year: with \`>\`, npx asks it in the file; ${HOW}`);
+  return yearData(JSON.parse(text));
+}
 export const readYear = (file) => yearOf(readFileSync(file));
 
 /** The line a run prints: whose year, how far it goes, its total. */
