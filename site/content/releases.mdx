@@ -8,9 +8,15 @@ eyebrow: Reference
 
 <Lead>Every Manovella release, newest first.</Lead>
 
-<span id="releases" />28 releases, newest first. Click any version to unfold its notes.
+<span id="releases" />29 releases, newest first. Click any version to unfold its notes.
 
-<Release version="1.31.0" name="Year reel" date="18 December 2026" latest>
+<Release version="1.31.1" name="Year reel, first run" date="19 December 2026" latest>
+
+- The Year reel’s command is now `npx -y glancecard year <login> --json > year.json`. Without `-y`, npx’s first run asks on stdout whether to install glancecard, so the `>` put that question into `year.json` and the terminal seemed to hang. When the file holds npx’s question, the Year reel now says so and points to `-y`, and so does the Studio’s brief.
+
+</Release>
+
+<Release version="1.31.0" name="Year reel" date="18 December 2026">
 
 - The Year reel, a new recipe: a year of GitHub activity as a loop for every feed. The calendar fills day by day, then come the counters, the months, the repositories with their languages, the highlights (longest streak, busiest day, active days) and a closing card. It is made from one JSON file, the one glancecard 1.1.0 or later prints for its year-in-review card: `npx -y glancecard year <login> --json > year.json`, run in your own terminal with your own token. Manovella never asks for a token and never calls GitHub: it reads the file from disk and the film’s page loads nothing from the network, so the card and the film agree, and a scene the file has nothing for is left out. The guide: [Year reel](/docs/year-reel).
 - 20&nbsp;s by default, in 16:9, 1:1 and 9:16, with six scenes that can each be left out. With the closing card kept, the film is an exact loop: it opens on that card exactly as it ends on it. In the Studio, choose the Year reel recipe and name the file in the card “The year”, or ask for one in words.
