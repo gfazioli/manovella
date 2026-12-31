@@ -42,6 +42,9 @@ folder, writes another year over `year-data.js`) into the same folder, beside th
 - A render's faults (a chunk that fails, a stop, a range beside it, `RESUME=1`): `node render.mjs
   --selftest`, on a 1 s, 160x90 page of its own (about 30 s). `CRASH_AT=f[:n]` crashes the page's
   renderer at frame f, n times, on any page: the real fault, for a check of your own.
+- A contact sheet: `node contact.mjs --selftest` (about 15 s, in the scratch folder): every form of the sheet, one
+  taller than any window, and a take whose rows repeat. The fault it answers, Chrome 159's, comes and goes: a right
+  sheet from an older copy proves nothing.
 - The Studio: `STUDIO_PREFS=<tmp> node studio/studio.mjs --no-open --out <tmp> --roots <a folder of git repositories>`
   prints `STUDIO <url>`; drive it with playwright-core in headless Chrome: the "Promo loop" card,
   `.plist button`, then `#next` to the step needed. Without `--roots` outside a repository the
