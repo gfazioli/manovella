@@ -65,7 +65,9 @@
 // motioncheck.mjs and `render.mjs sheet`: a second run on an unchanged page reads it (FRESH=1 measures again).
 //
 // The frame is copied into a canvas of its own and read there, never with getImageData on the film's
-// canvas: a second read moves that canvas to software raster.
+// canvas: a second read moves that canvas to software raster. A canvas with a picture from disk on it cannot be read by the
+// page at all: the frame is then a screenshot, as render.mjs takes it. Never launch with --allow-file-access-from-files
+// instead: a page that can read its photo picks another ink for it (fx.js's `photo`, tone auto) than the one rendered.
 //
 // The platforms' bands, as published for a 1080x1920 frame:
 //   Instagram Reels (Meta's Ads Guide, "Awareness Image Ad Specs on Instagram Reels":
@@ -201,14 +203,23 @@ try {
   const points = [...rest.map((p) => ({ ...p, rest: true })), ...moments.map((p) => ({ ...p, rest: false }))].sort((a, b) => a.t - b.t);
   let seen = 0, judged = 0, sized = 0, products = 0;
   for (const { t, label, rest: atRest } of points) {
-    const { rows, product } = await page.evaluate(async ([tt, L, resting]) => {
+    const closed = await page.evaluate(async (tt) => {
+      await window.seek(tt);
+      const g = document.createElement('canvas').getContext('2d'); g.drawImage(document.querySelector('canvas'), 0, 0, 1, 1);
+      try { g.getImageData(0, 0, 1, 1); return null; } catch { return { width: window.PROMO_META.width, height: window.PROMO_META.height }; } // the film's own window, as render.mjs has it
+    }, t);
+    if (closed) await page.setViewportSize(closed);
+    const shot = closed && `data:image/png;base64,${(await page.screenshot()).toString('base64')}`;
+    const { rows, product } = await page.evaluate(async ([tt, L, resting, shot]) => {
       await window.seek(tt); // (instrumented: it clears what the last frame drew)
       if (!window.__heads) return { rows: [], product: window.PROMO_META.box ?? null };
       const product = window.PROMO_META.box ?? null;
       const frame = document.querySelector('canvas'), W = frame.width, H = frame.height;
       const own = document.createElement('canvas'); own.width = W; own.height = H;
       const o = own.getContext('2d', { willReadFrequently: true });
-      o.drawImage(frame, 0, 0);
+      let picture = frame;
+      if (shot) { picture = new Image(); picture.src = shot; await picture.decode(); }
+      o.drawImage(picture, 0, 0, W, H);
       const data = o.getImageData(0, 0, W, H).data;
       const LIN = Array.from({ length: 256 }, (_, v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
       const lum = (r, g, b) => 0.2126 * LIN[r] + 0.7152 * LIN[g] + 0.0722 * LIN[b]; // WCAG relative luminance
@@ -282,7 +293,7 @@ try {
         if (worst < need) out.fails.push(`contrast ${worst.toFixed(2)}:1 (${which}), under ${need}:1 for ${Math.round(r.px)} px text`);
         return out;
       }) };
-    }, [t, LIMITS, atRest]);
+    }, [t, LIMITS, atRest, shot]);
     const shown = [];
     for (const r of rows) {
       seen++;

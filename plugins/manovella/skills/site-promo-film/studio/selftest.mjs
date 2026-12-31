@@ -1478,6 +1478,22 @@ check(!!year.year?.data && year.year.data === join(year.work || '', 'src', 'year
   check(!faint.length, `year: the card's total and name and the calendar's date read at 3:1 or more on a bright bloom, in every aspect${faint.length ? ` (${faint.join(' | ')})` : ''}`);
   const tooShort = read('aspect=1:1&duration=9');
   check(!fit(9, IDS) && tooShort.code === 1 && tooShort.fail > 0, `year: and a film the plan calls short is one layoutcheck fails on reading time (9 s, every scene: exit ${tooShort.code}, ${tooShort.fail} titles not read)`);
+  // A headline over a photo read from disk: the page cannot read that picture and keeps a dark ink, so on a dark photo the
+  // rendered film has words nobody can read. layoutcheck.mjs must judge that film, not stop, nor see another ink
+  const photo = async (shade) => {
+    const g = await browser.newPage({ viewport: { width: 640, height: 360 } }); await g.setContent(`<body style="background:${shade}">`);
+    writeFileSync(join(film, 'photo.png'), await g.screenshot()); await g.close();
+    writeFileSync(join(film, 'photo.html'), `<!doctype html><meta charset=utf-8><style>body{margin:0}</style><canvas id=c width=1080 height=1080></canvas><script src="film.js"></script><script src="fx.js"></script><script src="type.js"></script><script>
+const ctx = document.getElementById('c').getContext('2d'), S = FILM.stage(ctx), LOOK = FX.look({ preset: 'photo', base: { image: 'photo.png' } }, { W: 1080, H: 1080, fps: 60, duration: 3 });
+window.PROMO_META = { width: 1080, height: 1080, fps: 60, duration: 3, checkpoints: [{ t: 2, label: 'title settled' }] };
+window.seek = (t, o = {}) => { S.begin(o); LOOK.backdrop(ctx, t, { x: 540, y: 540, z: 1 }); TYPE.draw(ctx, t, { lines: ['Ship on Friday'], x: 540, y: 540, align: 'center', size: 90, color: LOOK.ink, at: 0.2 }); LOOK.finish(ctx, t); };
+window.ready = LOOK.ready.then(() => { seek(0); return true; });
+</script>`);
+    const r = spawnSync(process.execPath, ['layoutcheck.mjs', 'photo.html'], { cwd: film, encoding: 'utf8', env: { ...process.env, MOTION: '0' } });
+    return `exit ${r.status}, ${/contrast [\d.]+:1/.exec(r.stdout)?.[0] || (r.stdout + r.stderr).trim().split('\n').pop().slice(0, 80)}`;
+  };
+  const onDark = await photo('#12161a'), onLight = await photo('#f2efe8');
+  check(/^exit 1, contrast/.test(onDark) && /^exit 0, contrast/.test(onLight), `layoutcheck: a headline over a photo from disk is judged as it is rendered (dark photo: ${onDark}; light: ${onLight})`);
 }
 
 // Sara chosen in the voice step: the brief names Kokoro, her voice, her language, and no tone
