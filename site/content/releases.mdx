@@ -8,9 +8,20 @@ eyebrow: Reference
 
 <Lead>Every Manovella release, newest first.</Lead>
 
-<span id="releases" />29 releases, newest first. Click any version to unfold its notes.
+<span id="releases" />30 releases, newest first. Click any version to unfold its notes.
 
-<Release version="1.31.1" name="Year reel, first run" date="19 December 2026" latest>
+<Release version="1.32.0" name="Checks that look twice" date="31 December 2026" latest>
+
+- `contact.mjs` checks the contact sheet before it writes it: every cell is held to the still that belongs there, in the default sheet, `--phone`, `--compare` and `--size`. Chrome 159 now and then repeats the first rows of a sheet down the rest of it, so a review could pass on frames nobody saw. A sheet that comes out wrong is taken again; after three takes it is refused by name and no file is left, not even an older one. Very tall sheets, which Chrome got wrong every time, are taken in strips.
+- `motioncheck.mjs` finds dead air: half a second or more between two scenes with only the backdrop on stage. It names the stretch and the scenes round it, and fails, even when the backdrop moves. One that opens or ends the film passes, and so does one beside a transition. A pause you mean goes in `PROMO_META.blanks`. It knows the engine’s own backdrop: where a page paints its own, or has none, it does not look, and it says so.
+- A `fade` between two scenes on one backdrop passes `motioncheck.mjs` in 9:16 too, on how much it changes the picture. One between two identical scenes still fails.
+- `layoutcheck.mjs` reads a film that shows a picture from disk. It used to stop with an error and no verdict; now a headline over a photo is judged as it is rendered.
+- The Year reel reads over a bright backdrop: the closing card’s total, the running date and a long name were dim over its brightest part, down to 1.36:1. They are at 3.4:1 or more now, in all three aspects.
+- On this site, the Showcase’s row of films fades at the edge that has more to show, in a browser with scroll-driven animations.
+
+</Release>
+
+<Release version="1.31.1" name="Year reel, first run" date="19 December 2026">
 
 - The Year reel’s command is now `npx -y glancecard year <login> --json > year.json`. Without `-y`, npx’s first run asks on stdout whether to install glancecard, so the `>` put that question into `year.json` and the terminal seemed to hang. When the file holds npx’s question, the Year reel now says so and points to `-y`, and so does the Studio’s brief.
 

@@ -58,7 +58,7 @@ DRY=1 node deliver.mjs trash $W --kit <repo>/scripts/film                       
 | `contact.mjs` | A captioned contact sheet of a folder of stills; `--phone` shows each still 390 pt wide, as a phone does; `--compare A=<dir> B=<dir> [C=<dir>] out.png` puts two or three folders side by side, a row per file name they share, one size per call. |
 | `clickcheck.mjs` | Is every click seen: the camera still, the cursor at rest before the press and through it. |
 | `layoutcheck.mjs` | The headlines `TYPE.draw` draws, against the safe area (on a 9:16 page, Reels’ and Shorts’ own interface bands too), each other, their size on a phone (9 pt at least), the time they are up and what surrounds them; the marks a page keeps clear; the product’s size. At each moment worth a still and the busiest frame between two; exit 1 on a failure, 2 when nothing could be checked (its header lists what it cannot judge). |
-| `motioncheck.mjs` | Does the film move when it should: an unplanned hold over 1.5 s fails, a planned move that does not spike fails; `--draft` adds advisory freeze detection on a draft; the speed curve as `motion.png`. |
+| `motioncheck.mjs` | Does the film move when it should: an unplanned hold over 1.5 s fails, a planned move that does not spike fails; half a second between two scenes with only the backdrop on stage fails; `--draft` adds advisory freeze detection on a draft; the speed curve as `motion.png`. |
 | `fonts.mjs` | Another family for the kit, from Google Fonts with its licence; `check`, `list`. |
 | `thermo.swift` | The chip’s temperature without sudo, for the governor. |
 
