@@ -752,7 +752,7 @@ try {
   const writeAtomic = (file, text) => { mkdirSync(dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; writeFileSync(tmp, text); renameSync(tmp, file); }; // a reader never sees half a file
   async function speedsOf(F0, F1, file) {
     const h = createHash('sha1');
-    h.update('speeds-2'); h.update(PAGE_FILE + '#' + PAGE_HASH); h.update(readFileSync(PAGE));
+    h.update('speeds-3'); h.update(PAGE_FILE + '#' + PAGE_HASH); h.update(readFileSync(PAGE));
     const files = new Set([...SCRIPTS.filter((x) => !/^[a-z]+:/i.test(x)).map((x) => resolve(HERE, x.split('#')[0].split('?')[0])), ...OPENED]);
     for (const name of META.inputs || []) for (const f of filesUnder(resolve(HERE, name))) files.add(f);
     for (const f of [...files].sort()) { try { const st = statSync(f); h.update(`${f}|${st.mtimeMs}|${st.size}`); } catch { h.update(f + '|gone'); } }
@@ -765,8 +765,8 @@ try {
     const workers = Number(process.env.WORKERS || workersDefault()), heat = await startHeat(workers);
     const speeds = await frameSpeeds(browser, META, F0, F1, workers, heat);
     heat.stop();
-    const { checkpoints, holds, moves } = META;
-    const got = { key, page: basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH), fps: FPS, duration: DUR, F0, F1, speeds: speeds.map((x) => +x.toFixed(4)), checkpoints, holds, moves, holdMax: META.holdMax, pause: META.pause, loop: META.loop !== false };
+    const { checkpoints, holds, moves, blanks } = META;
+    const got = { key, page: basename(PAGE_FILE) + (PAGE_HASH && '#' + PAGE_HASH), fps: FPS, duration: DUR, F0, F1, speeds: speeds.map((x) => +x.toFixed(4)), checkpoints, holds, moves, blanks, holdMax: META.holdMax, pause: META.pause, loop: META.loop !== false };
     writeAtomic(file, JSON.stringify(got));
     return got;
   }
