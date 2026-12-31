@@ -41,6 +41,8 @@ const META = { width: FMT === 'square' ? 1080 : 1920, height: 1080, fps: 60, dur
 // three or more, each at least 10 s long): render.mjs writes them into the file and deliver.mjs
 // writes <name>-chapters.txt for the description. Shorter than that, YouTube shows none.
 // META.chapters = [{ t: 0, title: 'The new control' }, { t: 14, title: 'The new surface' }, { t: 26, title: 'Also new' }];
+// The version card closes the film and opens it again: motioncheck.mjs is told it rests there on purpose, across the loop's seam.
+META.holds = [{ t0: 14.7, t1: 17.1, label: 'the version card, left to be read' }];
 window.PROMO_META = META;
 const W = META.width, H = META.height, DUR = META.duration, BEAT = 60 / META.bpm;
 const cv = document.getElementById('c');
