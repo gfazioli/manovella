@@ -27,7 +27,8 @@ canvas{display:block}
  */
 const META = { width: 1920, height: 1080, fps: 60, duration: 8, bpm: 120 };
 // motioncheck.mjs fails a hold (nothing moving) longer than 1.5 s that the page did not plan: `holds: [{ t0, t1, label }]`
-// in PROMO_META names one on purpose (an end card left to be read), `moves: [{ t0, t1, label }]` a move that must show.
+// in PROMO_META names one on purpose (an end card left to be read), `moves: [{ t0, t1, label }]` a move that must show, `blanks: [{ t0, t1, label }]` a
+// stretch between two scenes with only the backdrop on stage.
 META.moves = [{ t0: 2.1, t1: 3.0, label: 'the logo opens into the card' }];
 window.PROMO_META = META;
 const W = META.width, H = META.height, DUR = META.duration, BEAT = 60 / META.bpm;

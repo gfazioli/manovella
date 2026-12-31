@@ -101,6 +101,7 @@ jobs:
           cd "$W" && node render.mjs seekcheck 4
           MOTION=0 node layoutcheck.mjs promo.html
           FROM=0 TO=3 node motioncheck.mjs promo.html --png ../motion.png
+          node motioncheck.mjs --selftest
       - name: Sound effects, from the demo's clicks (sample offsets one frame after each)
         run: |
           W="$RUNNER_TEMP/pw/film/src" && cp "$SKILL"/scripts/sfx.mjs "$SKILL"/scripts/narrate.mjs "$W"/
@@ -175,6 +176,7 @@ jobs:
           cd "$W" && node render.mjs seekcheck 4
           MOTION=0 node layoutcheck.mjs promo.html
           FROM=0 TO=3 node motioncheck.mjs promo.html --png ../motion.png
+          node motioncheck.mjs --selftest
       - name: Sound effects, from the demo's clicks (sample offsets one frame after each)
         run: |
           W="$RUNNER_TEMP/pw/film/src" && cp "$SKILL"/scripts/sfx.mjs "$SKILL"/scripts/narrate.mjs "$W"/

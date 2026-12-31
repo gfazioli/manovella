@@ -24,7 +24,8 @@ remnants (descenders, cut glyphs), slivers at the frame edge, empty holds, a rip
 that is not on the cursor's tip. Run `node clickcheck.mjs <page>`: a click it fails is a click
 the viewer will not see. Run `node layoutcheck.mjs <page>` too (headlines, the product's size, marks, reading time, and
 the busiest frames between checkpoints), and `node motioncheck.mjs <page>` (no unplanned hold, every
-move a spike). The stills `sheet` takes include the busiest frame between each two checkpoints
+planned move there, and no blank stretch: half a second or more between two scenes with only the backdrop
+on stage, which a viewer takes for dead air. One meant as a breath goes in `PROMO_META.blanks`). The stills `sheet` takes include the busiest frame between each two checkpoints
 (`MOTION=0` leaves them out): look at those first, a crossing happens there. For a vertical cut look
 at it as a phone does: `node contact.mjs sheet sheet-phone.png --phone`. Fix and re-render, then have it reviewed (§6b). Then show the user the contact
 sheet with one line per scene — and the looks sheet (§4) while the look is still

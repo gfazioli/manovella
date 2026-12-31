@@ -45,6 +45,8 @@ folder, writes another year over `year-data.js`) into the same folder, beside th
 - A contact sheet: `node contact.mjs --selftest` (about 15 s, in the scratch folder): every form of the sheet, one
   taller than any window, and a take whose rows repeat. The fault it answers, Chrome 159's, comes and goes: a right
   sheet from an older copy proves nothing.
+- The motion check: `node motioncheck.mjs --selftest` (nineteen small films of its own: a blank stretch in every place it may lie, a
+  fade that changes the picture and one that does not).
 - The Studio: `STUDIO_PREFS=<tmp> node studio/studio.mjs --no-open --out <tmp> --roots <a folder of git repositories>`
   prints `STUDIO <url>`; drive it with playwright-core in headless Chrome: the "Promo loop" card,
   `.plist button`, then `#next` to the step needed. Without `--roots` outside a repository the
