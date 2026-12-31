@@ -118,8 +118,7 @@ order, sharing the film's length by weight. At 20 s:
    data's: translate or reword there, in the film's language.
 3. **The cut**: `push` by default. With `fade`, `dip`, `push`, `frost`, `snap`, `tiles` or a
    shader kind the backdrop stays still behind the scenes and only the data travels; any other
-   kind lays one scene over the other, so every scene then draws the backdrop itself. A plain
-   `fade` between two scenes on one backdrop moves too little for `motioncheck` in 1:1 and 9:16.
+   kind lays one scene over the other, so every scene then draws the backdrop itself.
 4. **Stills, then the checks, per aspect** (§6): `PAGE='year.html#aspect=9:16' node render.mjs
    sheet sheet-916`, `contact.mjs`, then `layoutcheck.mjs`, `motioncheck.mjs`, `loopcheck` and
    `seekcheck` with the same page and hash. The sheet has one still the timeline does not name,

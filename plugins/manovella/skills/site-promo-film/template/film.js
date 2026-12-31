@@ -849,7 +849,8 @@ void main(){
    * it goes at once on the cut's last frame (transcheck.mjs --sheer measures each). The transition's `ease` is 'ease' (symmetric, ease5) or
    * 'spring' (critically damped, settled exactly at the end); each kind has its own default.
    * TL.chapters → [{ t, title }] for the mp4's chapter marks and a YouTube description;
-   * TL.checkpoints → times worth a still (each scene settled, each transition half way).
+   * TL.checkpoints → times worth a still (each scene settled, each transition half way, with `cut`, when it
+   * begins and ends).
    */
   function timeline(cfg) {
     const { W, H, use = () => {}, under = null, over = null } = cfg;
@@ -929,7 +930,7 @@ void main(){
       if (next && next.tr && next.tr.dur > 0) { // where it is half done: a spring is, well before half its time
         let lo = 0, hi = next.tr.dur;
         for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (progress(next.tr, m) < 0.5) lo = m; else hi = m; }
-        checkpoints.push({ t: +(next.start + hi).toFixed(3), label: `${s.id || i} → ${next.id || i + 1} (${next.tr.kind})` });
+        checkpoints.push({ t: +(next.start + hi).toFixed(3), label: `${s.id || i} → ${next.id || i + 1} (${next.tr.kind})`, cut: [+next.start.toFixed(3), +(next.start + next.tr.dur).toFixed(3)] });
       }
     });
     return { draw, duration, scenes, chapters, checkpoints, at };
