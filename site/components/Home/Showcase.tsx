@@ -154,6 +154,11 @@ export function Showcase() {
   const [picked, setPicked] = useState<string | null>(null);
   const chosen = picked ?? FILMS[0].slug;
   const tabbed = FILMS.length > 1;
+  // a tab half past the strip's edge is brought in whole: focus alone leaves it cut
+  const pick = (slug: string) => {
+    setPicked(slug);
+    document.getElementById(tabId(slug))?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
 
   return (
     <section className="sec wrap" id="showcase" aria-labelledby="showcase-h">
@@ -173,7 +178,7 @@ export function Showcase() {
           onKeyDown={tablistKeys(
             FILMS.map((film) => film.slug),
             chosen,
-            setPicked,
+            pick,
             tabId
           )}
           data-reveal
@@ -188,7 +193,7 @@ export function Showcase() {
               aria-selected={film.slug === chosen}
               aria-controls={panelId(film.slug)}
               tabIndex={film.slug === chosen ? 0 : -1}
-              onClick={() => setPicked(film.slug)}
+              onClick={() => pick(film.slug)}
             >
               <img
                 src={`${MEDIA}/${film.slug}-640.jpg`}
