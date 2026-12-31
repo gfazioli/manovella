@@ -1439,6 +1439,43 @@ check(!!year.year?.data && year.year.data === join(year.work || '', 'src', 'year
     await lp.close();
   }
   check(!cut.length, `year: a name too long for the card's line is cut, and the day a year still running was counted through stays, on the card and clear of the total, with a login of 39 characters (${cut.join(' | ') || '16:9, 1:1, 9:16'})`);
+  // The lines with no plate under them read on a look whose bloom lies behind them (meshdark in orange): the card's total and
+  // its long name line, and the calendar's date as the year fills. Each is held to 3:1 against what is under it, the frame
+  // drawn again without that one text, on the worst twelfth of its width
+  const faint = [];
+  for (const aspect of ['16:9', '1:1', '9:16']) {
+    const [width, height] = SIZE[aspect], cp = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
+    await cp.goto(`${pathToFileURL(join(so, 'year.html')).href}#aspect=${aspect}&look=meshdark&accent=ff8c00`);
+    const r = await cp.evaluate(async () => {
+      await window.ready;
+      const P = CanvasRenderingContext2D.prototype, fill = P.fillText, film = document.querySelector('canvas');
+      let seen = [], left = null; // what the frame wrote, and the text it leaves out
+      P.fillText = function (s, x, y, ...rest) {
+        if (this.canvas === film) {
+          const m = this.getTransform(), q = this.measureText(s);
+          seen.push({ s: String(s), ink: this.fillStyle, alpha: this.globalAlpha, x: m.a * (x - q.actualBoundingBoxLeft) + m.e, y: m.d * (y - q.actualBoundingBoxAscent) + m.f, w: m.a * (q.actualBoundingBoxLeft + q.actualBoundingBoxRight), h: m.d * (q.actualBoundingBoxAscent + q.actualBoundingBoxDescent) });
+          if (left === String(s)) return undefined;
+        }
+        return fill.call(this, s, x, y, ...rest);
+      };
+      const own = Object.assign(document.createElement('canvas'), { width: film.width, height: film.height }).getContext('2d', { willReadFrequently: true });
+      const lum = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => { const v = c[i] / 255; return sum + k * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
+      const mean = (x, y, w, h) => { const d = own.getImageData(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))).data, c = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) c[k] += (d[i + k] * 4) / d.length; return c; };
+      const contrast = (t, match) => {
+        seen = []; window.seek(t); const q = seen.find((z) => match.test(z.s) && z.alpha > 0.98);
+        if (!q) return 0;
+        left = q.s; window.seek(t); left = null; own.drawImage(film, 0, 0);
+        const ink = q.ink.startsWith('#') ? [1, 3, 5].map((i) => parseInt(q.ink.slice(i, i + 2), 16)) : q.ink.match(/[\d.]+/g).slice(0, 3).map(Number);
+        return Math.min(...Array.from({ length: 12 }, (_, i) => { const a = lum(ink), b = lum(mean(q.x + (i * q.w) / 12, q.y, q.w / 12, q.h)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }));
+      };
+      const filled = window.PROMO_META.checkpoints.find((c) => c.label === 'calendar filled').t, date = [];
+      for (let t = 1.6; t < filled; t += 0.8) date.push(contrast(t, /^[A-Z][a-z]{2} \d+$/));
+      return { total: contrast(0, /contributions in 2026/), name: contrast(0, /through Sep 20$/), date: Math.min(...date) };
+    }).catch((e) => ({ [e.message.slice(0, 80)]: 0 }));
+    for (const [what, v] of Object.entries(r)) if (!(v >= 3)) faint.push(`${aspect}, ${what}: ${v.toFixed(2)}:1`);
+    await cp.close();
+  }
+  check(!faint.length, `year: the card's total and name and the calendar's date read at 3:1 or more on a bright bloom, in every aspect${faint.length ? ` (${faint.join(' | ')})` : ''}`);
   const tooShort = read('aspect=1:1&duration=9');
   check(!fit(9, IDS) && tooShort.code === 1 && tooShort.fail > 0, `year: and a film the plan calls short is one layoutcheck fails on reading time (9 s, every scene: exit ${tooShort.code}, ${tooShort.fail} titles not read)`);
 }

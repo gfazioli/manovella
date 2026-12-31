@@ -331,7 +331,7 @@ function drawCalendar(lt, dur) {
   arrive(lt, 0.4, () => {
     TN(fmtN(countAt(front)), B.x, by, sized(TOTAL, big, B.w - (WIDE ? 500 : 250)), { col: ink() });
     T(COPY.inYear(Y.year, Y.finished), B.x + 4, by + (WIDE ? 68 : 48), lab, { w: 500, col: dim() });
-    T(dateOf(day, month), B.x + B.w, by, WIDE ? 92 : 52, { w: 600, fam: DISPLAY, col: front >= N ? ink() : dim(), align: 'right' });
+    T(dateOf(day, month), B.x + B.w, by, WIDE ? 92 : 52, { w: 600, fam: DISPLAY, col: ink(), align: 'right' }); // off the plate, as the card's lines: dim is lost on a bright bloom
   });
 }
 
@@ -494,11 +494,12 @@ function drawCard(lt, dur, rest) {
     rr(B.x, pill.y, pill.w, pill.h, pill.h / 2); ctx.fillStyle = rgba(C.accent); ctx.fill();
     T(L.login, B.x + ls * 0.45, pill.y + pill.h / 2 + ls * 0.34, ls, { w: 700, fam: DISPLAY, col: pill.ink });
   });
-  part(0.44, () => T(L.line, B.x + 4, L.ly, L.lsz, { w: 500, col: dim() }));
+  // no plate under the card: a line that reaches the look's bloom is in ink, where dim measured 1.4 to 1.6 to 1 (selftest.mjs holds them to 3)
+  part(0.44, () => T(L.line, B.x + 4, L.ly, L.lsz, { w: 500, col: WIDE ? dim() : ink() }));
   part(0.62, () => {
     days(L.cal, null);
-    if (WIDE) T(L.total, B.x + B.w - 4, L.ly, 34, { w: 500, col: dim(), align: 'right' });
-    else T(L.total, B.x + 2, L.totalY, 28, { w: 500, col: dim() });
+    if (WIDE) T(L.total, B.x + B.w - 4, L.ly, 34, { w: 500, col: ink(), align: 'right' });
+    else T(L.total, B.x + 2, L.totalY, 28, { w: 500, col: ink() });
   });
 }
 
