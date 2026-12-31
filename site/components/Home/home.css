@@ -804,8 +804,50 @@
   color: var(--mv-ink);
   font-weight: 500;
 }
-/* from two films on: a row of tabs, a strip that scrolls sideways past four; its padding is the
-   focus ring's room in the scroller, taken back by the margins */
+/* from two films on: a row of tabs, a strip that scrolls sideways when they do not fit; its padding is
+   the focus ring's room in the scroller, taken back by the margins. An edge with more tabs past it
+   fades over 48px, driven by the scroll itself: a strip with nothing to scroll has no fade, and
+   neither does a browser without scroll timelines. The scroll padding reaches past the fade, so a tab
+   snapped into place is clear of it */
+@property --reel-more-before {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --reel-more-after {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes mv-reel-more {
+  0% {
+    --reel-more-before: 0px;
+    --reel-more-after: 48px;
+  }
+  15% {
+    --reel-more-before: 48px;
+  }
+  85% {
+    --reel-more-after: 48px;
+  }
+  100% {
+    --reel-more-before: 48px;
+    --reel-more-after: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .home .reel-tabs {
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 var(--reel-more-before),
+      #000 calc(100% - var(--reel-more-after)),
+      transparent
+    );
+    animation: mv-reel-more linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
 .home .reel-tabs {
   display: flex;
   gap: 10px;
@@ -813,14 +855,14 @@
   padding: 6px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
-  scroll-padding-inline: 6px;
+  scroll-padding-inline: 54px;
   scrollbar-width: none;
 }
 .home .reel-tabs::-webkit-scrollbar {
   display: none;
 }
 .home .reel-tab {
-  flex: 1 0 220px;
+  flex: 1 0 200px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2106,7 +2148,6 @@
   .home .reel-tabs {
     margin-inline: calc(-1 * var(--mv-gutter));
     padding-inline: var(--mv-gutter);
-    scroll-padding-inline: var(--mv-gutter);
   }
   .home .reel-tab {
     flex: 0 0 72%;
