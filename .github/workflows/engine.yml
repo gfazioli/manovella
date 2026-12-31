@@ -92,6 +92,8 @@ jobs:
           ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of compact ../preview.mp4
       - name: A render's faults, on a tiny page (a renderer crashed once, then every time; a range beside the stopped render; RESUME=1)
         run: cd "$RUNNER_TEMP/pw/film/src" && node render.mjs --selftest
+      - name: The contact sheet, every form of it taller than its window (each still where it belongs)
+        run: cp "$SKILL"/scripts/contact.mjs "$RUNNER_TEMP/pw/film/src"/ && cd "$RUNNER_TEMP/pw/film/src" && node contact.mjs --selftest
       - name: The checks on the demo (seek, layout and marks, motion)
         run: |
           W="$RUNNER_TEMP/pw/film/src"
@@ -164,6 +166,8 @@ jobs:
           ffprobe -v error -show_entries stream=codec_name,width,height:format=duration -of compact ../preview.mp4
       - name: A render's faults, on a tiny page (a renderer crashed once, then every time; a range beside the stopped render; RESUME=1)
         run: cd "$RUNNER_TEMP/pw/film/src" && node render.mjs --selftest
+      - name: The contact sheet, every form of it taller than its window (each still where it belongs)
+        run: cp "$SKILL"/scripts/contact.mjs "$RUNNER_TEMP/pw/film/src"/ && cd "$RUNNER_TEMP/pw/film/src" && node contact.mjs --selftest
       - name: The checks on the demo (seek, layout and marks, motion)
         run: |
           W="$RUNNER_TEMP/pw/film/src"
