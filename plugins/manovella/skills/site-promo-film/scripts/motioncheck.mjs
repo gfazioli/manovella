@@ -26,7 +26,10 @@
 // however it is centred), and the "a -> b (kind)" checkpoint (a
 // transition half way) is a planned move. Every planned move must show as a spike, a frame at SPIKE (default
 // 1) or more, in the window round it (declared: its own; a transition: 0.25 s either side), or it fails: a
-// cut that was meant to move and did not. A window that FROM/TO cuts is not measured (no verdict) unless the
+// cut that was meant to move and did not. A fade has no fast frame to show, least of all between two scenes on one
+// backdrop in a tall frame (0.7 at 9:16, measured): it passes too when the picture it leaves and the one it reaches
+// differ by 2 levels or more, the speeds of its frames summed, less what the backdrop was doing
+// (measured: 12 to 42 for a fade, 4 for one of two small lines, about 0 between two scenes alike). A window that FROM/TO cuts is not measured (no verdict) unless the
 // part sampled already holds a spike. Exit 1 on an unplanned hold or a planned move without its spike, 2
 // when nothing could be measured.
 //
@@ -58,7 +61,7 @@ const pngAt = argv.indexOf('--png') >= 0 ? argv[argv.indexOf('--png') + 1] : nul
 const target = argv.find((a, i) => !a.startsWith('--') && argv[i - 1] !== '--png') || process.env.PAGE || 'promo.html';
 const [file, hash = ''] = target.split('#');
 const pageFile = resolve(file), here = dirname(pageFile);
-const L = { hold: Number(process.env.HOLD || 0.05), holdMin: 0.5, spike: Number(process.env.SPIKE || 1), moveWindow: 0.25, holdMax: 3, pause: 1.5 };
+const L = { hold: Number(process.env.HOLD || 0.05), holdMin: 0.5, spike: Number(process.env.SPIKE || 1), fade: 2, moveWindow: 0.25, holdMax: 3, pause: 1.5 };
 const render = join(dirname(fileURLToPath(import.meta.url)), 'render.mjs');
 const env = { ...process.env, PAGE: target };
 const scratchRoot = join(here, '.motioncheck.noindex');
@@ -101,7 +104,7 @@ const declaredHolds = (S.holds || []).flatMap((h) => [[h.t0, h.t1, h.label || 'd
 const restTimes = cps.filter((c) => /settled|rest/i.test(c.label || '')).flatMap((c) => [c.t, c.t + S.duration]);
 const moves = [
   ...(S.moves || []).map((m) => ({ a: m.t0, b: m.t1, label: m.label || 'declared' })),
-  ...cps.filter((c) => /→|->/.test(c.label || '')).map((c) => ({ a: c.t - L.moveWindow, b: c.t + L.moveWindow, label: c.label })),
+  ...cps.filter((c) => /→|->/.test(c.label || '')).map((c) => ({ a: c.t - L.moveWindow, b: c.t + L.moveWindow, label: c.label, cut: c.cut || [c.t - L.moveWindow, c.t + L.moveWindow], fade: /\(fade\)$/.test(c.label) })),
 ];
 
 /** What of a hold [from, to] the page did not plan. A declared hold is planned whole, however long. What is left is a pause
@@ -129,8 +132,19 @@ const judge = (list) => list.map((h) => ({ ...h, bad: unplanned(h.from, h.to) })
 const byS = judge(holds), byF = freezes && judge(freezes);
 
 const peak = (a, b) => { let m = 0; for (let k = Math.max(0, Math.floor((a - t0) * fps)); k < Math.min(speeds.length, Math.ceil((b - t0) * fps)); k++) m = Math.max(m, speeds[k]); return m; };
+const span = (a, b) => speeds.slice(Math.max(0, Math.round((a - t0) * fps)), Math.max(0, Math.round((b - t0) * fps)));
+/** How far the picture goes over a fade [a, b]: its frames' speeds summed, less the backdrop's own, frame by frame: the
+ *  slowest of the 0.4 s before it, the 0.4 s after (a scene's data may be arriving there) and its own slowest frame. */
+function travel([a, b]) {
+  const sides = [span(a - 0.4, a), span(b, b + 0.4)].filter((v) => v.length).map((v) => v.sort((x, y) => x - y)[v.length >> 1]);
+  const over = span(a, b), own = Math.min(...sides, ...over);
+  return over.reduce((sum, v) => sum + v - own, 0);
+}
 // a window the range cuts is judged only by a spike already in the part sampled: no spike there says nothing of the rest
-const checked = moves.filter((m) => m.b > t0 && m.a < t1).map((m) => ({ ...m, peak: peak(m.a, m.b), cut: m.a < t0 - 1e-9 || m.b > t1 + 1e-9 }));
+const checked = moves.filter((m) => m.b > t0 && m.a < t1).map((m) => {
+  const top = peak(m.a, m.b), total = m.fade ? travel(m.cut) : 0, moved = top >= L.spike || total >= L.fade;
+  return { ...m, peak: top, total, moved, unmeasured: !moved && (m.a < t0 - 1e-9 || m.b > t1 + 1e-9) };
+});
 
 // ---------------------------------------------------------------- said
 const secs = (x) => `${x.toFixed(2)} s`;
@@ -138,7 +152,7 @@ const level = ' .:-=+*#%@';
 let line = '';
 console.log(`motion, one character a quarter second from ${secs(t0)} (' .:-=+*#%@': mean speed 0.25 to 8 and beyond)`);
 for (let a = t0; a < t1 - 1e-9; a += 0.25) {
-  const part = speeds.slice(Math.round((a - t0) * fps), Math.round((a + 0.25 - t0) * fps));
+  const part = span(a, a + 0.25);
   const mean = part.reduce((x, y) => x + y, 0) / Math.max(1, part.length);
   line += level[Math.max(0, Math.min(9, Math.round(Math.log2(Math.max(mean, 0.25) / 0.25) / Math.log2(32) * 9)))];
   if (line.length === 120) { console.log(`  ${line}`); line = ''; }
@@ -158,16 +172,15 @@ const say = (name, list, advisory = false) => {
 say('speeds', byS);
 say('freezedetect (advisory)', byF, true);
 for (const m of checked) {
-  const spiked = m.peak >= L.spike, unmeasured = m.cut && !spiked;
-  if (!spiked && !unmeasured) code = 1;
-  console.log(`${spiked ? 'ok  ' : unmeasured ? '--  ' : 'FAIL'} move "${m.label}" ${secs(m.a)} to ${secs(m.b)}: ${spiked ? `spike ${m.peak.toFixed(1)}` : unmeasured ? `not measured: the range ${secs(t0)} to ${secs(t1)} cuts it, and no spike in the part seen (top speed ${m.peak.toFixed(2)})` : `top speed ${m.peak.toFixed(2)}, under ${L.spike}: nothing moves`}`);
+  if (!m.moved && !m.unmeasured) code = 1;
+  console.log(`${m.moved ? 'ok  ' : m.unmeasured ? '--  ' : 'FAIL'} move "${m.label}" ${secs(m.a)} to ${secs(m.b)}: ${m.peak >= L.spike ? `spike ${m.peak.toFixed(1)}` : m.moved ? `a fade that changes the picture by ${m.total.toFixed(1)} levels` : m.unmeasured ? `not measured: the range ${secs(t0)} to ${secs(t1)} cuts it, and no spike in the part seen (top speed ${m.peak.toFixed(2)})` : `top speed ${m.peak.toFixed(2)}, under ${L.spike}${m.fade ? `, and the picture changes by ${m.total.toFixed(1)} levels in all, under ${L.fade}` : ''}: nothing moves`}`);
 }
 if (!checked.length) console.log('--   no planned move to look for (PROMO_META.moves, or a timeline\'s cuts)');
 
 // ---------------------------------------------------------------- drawn
 if (!flags.has('--no-png')) {
   const out = resolve(pngAt || join(here, 'motion.png'));
-  const data = { t0, t1, fps, speeds, holds: byS, freezes: byF || [], moves: checked, spike: L.spike, hold: L.hold, cps };
+  const data = { t0, t1, fps, speeds, holds: byS, freezes: byF || [], moves: checked, hold: L.hold, cps };
   const browser = await launchChrome();
   try {
     const page = await browser.newPage({ viewport: { width: 1600, height: 420 } });
@@ -183,7 +196,7 @@ if (!flags.has('--no-png')) {
       const band = (a, b, col) => { g.fillStyle = col; g.fillRect(x(a), T, Math.max(1, x(b) - x(a)), H - T - B); };
       for (const h of D.holds) { band(h.from, h.to, 'rgba(120,120,120,0.16)'); for (const [a, b] of h.bad) band(a, b, 'rgba(220,40,40,0.28)'); }
       for (const q of D.freezes) for (const [a, b] of q.bad) { g.fillStyle = 'rgba(220,40,40,0.9)'; g.fillRect(x(a), H - B + 30, Math.max(1, x(b) - x(a)), 5); }
-      for (const m of D.moves) { g.fillStyle = m.peak >= D.spike ? 'rgba(40,160,80,0.22)' : 'rgba(220,40,40,0.3)'; g.fillRect(x(Math.max(m.a, D.t0)), T, Math.max(2, x(Math.min(m.b, D.t1)) - x(Math.max(m.a, D.t0))), H - T - B); }
+      for (const m of D.moves) { g.fillStyle = m.moved ? 'rgba(40,160,80,0.22)' : 'rgba(220,40,40,0.3)'; g.fillRect(x(Math.max(m.a, D.t0)), T, Math.max(2, x(Math.min(m.b, D.t1)) - x(Math.max(m.a, D.t0))), H - T - B); }
       g.strokeStyle = '#2a62d9'; g.lineWidth = 1.4; g.beginPath();
       D.speeds.forEach((v, k) => { const px = x(D.t0 + k / D.fps); k ? g.lineTo(px, y(v)) : g.moveTo(px, y(v)); });
       g.stroke();
@@ -195,7 +208,7 @@ if (!flags.has('--no-png')) {
       D.cps.filter((p) => p.t >= D.t0 && p.t <= D.t1).forEach((p, i) => { g.fillStyle = '#444'; g.fillRect(x(p.t), T - 8, 1, 8); if (p.label) { g.fillText(p.label.length > 22 ? p.label.slice(0, 21) + '…' : p.label, x(p.t) + 3, T - 24 + (i % 2) * 11); } });
       g.restore();
       g.fillStyle = '#222'; g.font = '13px system-ui'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-      g.fillText('speed of each frame (mean level difference to the next, 0-255, square-root scale); dashed: a hold under ' + D.hold + '; grey: planned hold, red: unplanned; green: a planned move that spikes, red: one that does not', L, H - 8);
+      g.fillText('speed of each frame (mean level difference to the next, 0-255, square-root scale); dashed: a hold under ' + D.hold + '; grey: planned hold, red: unplanned; green: a planned move that shows, red: one that does not', L, H - 8);
     }, data);
     mkdirSync(dirname(out), { recursive: true });
     await page.screenshot({ path: out });
@@ -203,6 +216,7 @@ if (!flags.has('--no-png')) {
   } finally { await browser.close(); }
 }
 if (scratch) { rmSync(scratch, { recursive: true, force: true }); try { rmdirSync(scratchRoot); } catch { /* another run's folder is in it */ } }
+const unseen = checked.filter((m) => m.unmeasured).length;
 console.log(code ? 'the film holds where it did not plan to, or a planned move does not move: see above (declare a hold in PROMO_META.holds, or fix the motion)'
-  : `${speeds.length} frames (${secs(t0)} to ${secs(t1)}): every hold planned, every planned move a spike${checked.some((m) => m.cut && m.peak < L.spike) ? ` (${checked.filter((m) => m.cut && m.peak < L.spike).length} cut by the range, not measured)` : ''}`);
+  : `${speeds.length} frames (${secs(t0)} to ${secs(t1)}): every hold planned, every planned move a spike${unseen ? ` (${unseen} cut by the range, not measured)` : ''}`);
 process.exit(code);
